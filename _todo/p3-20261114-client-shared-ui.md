@@ -122,10 +122,11 @@ Acceptance for each: the listed tests pass unchanged, `pnpm build` and `pnpm che
    DiffQuickMenu.test.ts, DiffQuickMenu.positioning.test.ts, RevisionSelector.test.tsx,
    RevisionDetailModal.test.tsx.
 5. **One blob URL builder and shared response types.** Move `blobUrl(path, source)`
-   (useExpandedLines.ts) beside `apiFetch` in `client/utils/accessToken.ts`, and
-   use it at the other four blob-URL sites. Add no `apiJson` / `apiText`: the callers
-   below use five error styles, so a shared reader would either throw, forcing the three
-   null-returning callers to add try/catch, or take an error-style option. Call sites and
+   (useExpandedLines.ts, which useFileLevelTokens.ts already imports) beside `apiFetch` in
+   `client/utils/accessToken.ts`, and use it at the other blob-URL sites. Add no
+   `apiJson` / `apiText`: the callers below use different error styles, so a shared reader
+   would either throw, forcing the null-returning callers to add try/catch, or take an
+   error-style option. Call sites and
    their current error handling: throw `statusText` (`fetchBlob` in MarkdownDiffViewer.tsx,
    `fetchFileContent` and `fetchLineCount` in useExpandedLines.ts); return null
    (`fetchNotebookContent` in NotebookDiffViewer.tsx, `fetchBlobText` in
@@ -133,9 +134,9 @@ Acceptance for each: the listed tests pass unchanged, `pnpm build` and `pnpm che
    `${status} ${statusText}` (`send` and `refresh` in useReviewOps.ts); server `body.error`
    (`fetchDiffData` in App.tsx); fixed message (`refresh` in useReviewApproval.ts and in
    useReviewSummary.ts, `saveAutoViewedPatterns` in services/autoViewedPatterns.ts).
-   Blob URLs built in five places: the local `blobUrl` in ImageDiffViewer.tsx,
+   Blob URLs are built in the local `blobUrl` in ImageDiffViewer.tsx,
    `fetchNotebookContent` in NotebookDiffViewer.tsx, `fetchBlob` in MarkdownDiffViewer.tsx,
-   `fetchBlobText` in useFileLevelTokens.ts, `blobUrl` in useExpandedLines.ts.
+   `blobUrl` in useExpandedLines.ts.
    ImageDiffViewer's URL feeds an `<img src>`, so it is wrapped in `withAccessTokenQuery`
    and falls back to `HEAD~1` / `HEAD` (its local `blobUrl`); it resolves the fallback and
    wraps the result itself, so `blobUrl` takes no option.
