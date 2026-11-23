@@ -725,18 +725,19 @@ describe('comment and verdict changes the server has not confirmed', () => {
 
   // The toast's next step answers the confirmed approval; under a waiting Reject it read
   // "Rejected You can close this page." while the server still held the approval.
-  it('closes the next step for a confirmed verdict when a new verdict waits', async () => {
+  // The toast opens at the click; its Close page waits for the server to accept the verdict.
+  it('shows the next step at once for a new verdict that waits for the server', async () => {
     const state = server();
     mount();
     await waitForServerThreads();
     await userEvent.click(approveButton());
-    expect(await screen.findByRole('dialog', { name: 'Next step' })).toBeVisible();
+    expect(await screen.findByRole('dialog', { name: 'Next step' })).toHaveTextContent('Approved');
     state.fail = 'network';
 
     await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
 
     await findNotSavedAlert();
-    expect(screen.queryByRole('dialog', { name: 'Next step' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Next step' })).toHaveTextContent('Rejected');
     expect(state.verdict).toBe('approve');
   });
 

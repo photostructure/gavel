@@ -25,6 +25,7 @@ describe('verdict follow-up notice', () => {
         anchor={anchor()}
         verdict="approve"
         delivery={undefined}
+        saving={false}
         busy={false}
         onDismiss={vi.fn()}
         onProceed={vi.fn()}
@@ -153,10 +154,11 @@ describe('verdict follow-up notice', () => {
     expect(glyph).toHaveClass('text-verdict-reject');
   });
 
-  // Browsers honour window.close() only in a tab a script opened or one with a single history
-  // entry, and comment links and the revision picker add entries, so the toast says the page can be
-  // closed instead of offering a button that usually fails. "Page" holds on phones and tablets, where readers may not see tabs.
-  it('says the page can be closed once every review has a verdict, with no close button', () => {
+  // Browsers ignore window.close() in a tab with more history than one entry, such as one the
+  // reader pasted gavel's URL into, so the toast says the page can be closed instead of offering a
+  // button that would do nothing. "Page" holds on phones and tablets, where readers may not see
+  // tabs.
+  it('says a tab it cannot close can be closed once every review has a verdict, with no button', () => {
     const { rerender } = render(notice({ step: { kind: 'close', reviews: 3 } }));
     expect(toast()).toHaveTextContent('Approved');
     expect(toast()).toHaveTextContent('All 3 reviews have a verdict, so you can close this page.');
@@ -168,6 +170,19 @@ describe('verdict follow-up notice', () => {
     rerender(notice({ step: { kind: 'close', reviews: 1 } }));
     expect(toast()).toHaveTextContent('You can close this page.');
     expect(toast()).not.toHaveTextContent('reviews have a verdict');
+  });
+
+  it('offers Close page in a tab it can close, and closes on click', () => {
+    const onProceed = vi.fn();
+    render(notice({ step: { kind: 'close', reviews: 3, closable: true }, onProceed }));
+    expect(toast()).toHaveTextContent('All 3 reviews have a verdict, so you can close this page.');
+    expect(
+      within(toast())
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Undo', 'Close page', '']);
+    fireEvent.click(screen.getByRole('button', { name: 'Close page' }));
+    expect(onProceed).toHaveBeenCalledOnce();
   });
 
   describe('delivery to the agent', () => {
@@ -188,6 +203,16 @@ describe('verdict follow-up notice', () => {
       rerender(notice({ step, delivery: sent }));
       expect(line()).toHaveTextContent(/^Approved Sent to the agent\. You can close this page\.$/);
       expect(report()).toHaveClass('text-github-text-primary/75');
+    });
+
+    // Until the server accepts the verdict, the delivery report belongs to an earlier comment.
+    it('shows no delivery report or close text until the server accepts the verdict', () => {
+      const step = { kind: 'close', reviews: 1, closable: true } as const;
+      const { rerender } = render(notice({ step, delivery: sent, saving: true }));
+      expect(line()).toHaveTextContent(/^Approved$/);
+      expect(screen.getByRole('button', { name: 'Close page' })).toBeVisible();
+      rerender(notice({ step, delivery: sent }));
+      expect(line()).toHaveTextContent(/^Approved Sent to the agent\. You can close this page\.$/);
     });
 
     // Switching reviews keeps the page, so it never waits for the send.
@@ -461,6 +486,29 @@ describe('verdict follow-up notice', () => {
       );
     });
 
+    it('focuses Close page in a tab it can close, so Shift+A and then Return close it', async () => {
+      const user = userEvent.setup();
+      const onProceed = vi.fn();
+      render(notice({ step: { kind: 'close', reviews: 1, closable: true }, onProceed }));
+      const close = screen.getByRole('button', { name: 'Close page' });
+      await waitFor(() => expect(close).toHaveFocus());
+      expect(close).toHaveAttribute('title', 'Close this page (Return)');
+      await user.keyboard('{Enter}');
+      expect(onProceed).toHaveBeenCalledOnce();
+    });
+
+    // A disabled button would drop focus to the page while the verdict is still being sent.
+    it('keeps focus on Close page while it waits for the verdict to be sent', async () => {
+      const step = { kind: 'close', reviews: 1, closable: true } as const;
+      const { rerender } = render(notice({ step, delivery: { status: 'pending' } }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Close page' })).toHaveFocus());
+      rerender(notice({ step: { ...step, closing: true }, delivery: { status: 'pending' } }));
+      const closing = screen.getByRole('button', { name: 'Closing…' });
+      expect(closing).not.toBeDisabled();
+      expect(closing).toHaveAttribute('aria-disabled', 'true');
+      expect(closing).toHaveFocus();
+    });
+
     // Never Undo: Return there would clear the verdict.
     it('focuses the X when there is no next step to take', async () => {
       render(notice({ step: { kind: 'close', reviews: 1 } }));
@@ -493,26 +541,6 @@ describe('verdict follow-up notice', () => {
       expect(copying).toHaveFocus();
       rerender(notice({ step: { kind: 'resume', reviews: 1, status: 'error' } }));
       expect(screen.getByRole('button', { name: 'Copy resume prompt' })).toHaveFocus();
-    });
-
-    // A retried send can open the toast long after the click; typing in a comment then must not
-    // land on the toast, where Space would switch reviews.
-    it('leaves focus in a text field the reviewer is typing in, while it stays open', async () => {
-      const field = document.createElement('textarea');
-      const help = document.createElement('button');
-      document.body.append(field, help);
-      field.focus();
-      const step = { kind: 'switch', name: 'task-b', waiting: 1 } as const;
-      const { rerender } = render(notice({ step }));
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(field).toHaveFocus();
-      // Leaving the field, say for Help, must not hand focus to the toast on its next render.
-      help.focus();
-      rerender(notice({ step: { ...step } }));
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(help).toHaveFocus();
-      field.remove();
-      help.remove();
     });
 
     it('dismisses on Escape', async () => {

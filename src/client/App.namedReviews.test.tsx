@@ -118,6 +118,10 @@ function fixture(initialThreads: DiffCommentThread[] = []) {
     delta: undefined as DiffResponse['delta'],
     // Holds the answer to a since=N request until it resolves.
     deltaGate: undefined as Promise<void> | undefined,
+    // While set, the server holds its answer to a verdict until this settles.
+    verdictAnswer: undefined as Promise<void> | undefined,
+    // While set, the server refuses every verdict with this error, as for a stale capture.
+    refuseVerdict: undefined as string | undefined,
   };
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const url = new URL(String(input), window.location.origin);
@@ -174,9 +178,12 @@ function fixture(initialThreads: DiffCommentThread[] = []) {
       };
     } else if (url.pathname === '/api/review-ops') {
       const { ops } = JSON.parse(String(init?.body)) as { ops: Array<ReviewOp & { id: string }> };
+      if (ops.some((op) => op.type === 'verdict.set')) await state.verdictAnswer;
       const key = reviewName === 'task-b' ? 'verdictB' : 'verdict';
+      const refused = new Set<string>();
       for (const op of ops) {
-        if (op.type === 'verdict.set') {
+        if (op.type === 'verdict.set' && state.refuseVerdict) refused.add(op.id);
+        else if (op.type === 'verdict.set') {
           state[key] = op.verdict === 'clear' ? undefined : op.verdict;
           // The session inbox marks a verdict pending before the server answers.
           if (state.inbox && state.inbox.status !== 'unavailable' && key === 'verdict')
@@ -192,7 +199,11 @@ function fixture(initialThreads: DiffCommentThread[] = []) {
       payload = {
         version: ++state.commentVersion,
         cursor: `test:${state.commentVersion}`,
-        results: ops.map(({ id }) => ({ id, status: 'applied' })),
+        results: ops.map(({ id }) =>
+          refused.has(id)
+            ? { id, status: 'rejected', error: state.refuseVerdict }
+            : { id, status: 'applied' },
+        ),
         threads: reviewName === 'task-b' ? [] : structuredClone(state.threads),
       };
     } else if (url.pathname === '/api/review-summary') {
@@ -2060,6 +2071,105 @@ describe('after a verdict', () => {
       await watch.inboxChanged?.();
     });
     expect(nextStep()).toHaveTextContent('Sent to the agent. You can close this page.');
+  });
+
+  // Shift+A, then Return, as fast as the reviewer types: the toast opens at the click, and the page
+  // closes only once the server has accepted the verdict.
+  it('offers Close page at the click, and closes once the server accepts the verdict', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const state = fixture();
+    state.showReviewB = false;
+    let answer = () => {};
+    state.verdictAnswer = new Promise((resolve) => {
+      answer = resolve;
+    });
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    renderApp();
+    await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
+    await user.keyboard('{Shift>}A{/Shift}');
+    await waitFor(() =>
+      expect(within(nextStep()).getByRole('button', { name: 'Close page' })).toHaveFocus(),
+    );
+    await user.keyboard('{Enter}');
+    expect(within(nextStep()).getByRole('button', { name: 'Closing…' })).toHaveFocus();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+    expect(close).not.toHaveBeenCalled();
+    await act(async () => answer());
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  });
+
+  // The review keeps its earlier Reject; Close page must not close over a verdict the server kept.
+  it('closes the toast instead of the page when the server refuses the new verdict', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const state = fixture();
+    state.showReviewB = false;
+    state.verdict = 'reject';
+    state.refuseVerdict = 'Review capture or summary changed; reload it before choosing a verdict';
+    let answer = () => {};
+    state.verdictAnswer = new Promise((resolve) => {
+      answer = resolve;
+    });
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    renderApp();
+    await waitFor(() => expect(verdictButton('Reject')).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
+    await user.keyboard('{Shift>}A{/Shift}');
+    await waitFor(() =>
+      expect(within(nextStep()).getByRole('button', { name: 'Close page' })).toHaveFocus(),
+    );
+    await user.keyboard('{Enter}');
+    await act(async () => answer());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Next step' })).not.toBeInTheDocument(),
+    );
+    expect(close).not.toHaveBeenCalled();
+    expect(state.verdict).toBe('reject');
+  });
+
+  it('switches to the next review on Return before the server answers the verdict', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const state = fixture();
+    state.verdictAnswer = new Promise(() => {});
+    renderApp();
+    await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
+    await user.keyboard('{Shift>}A{/Shift}');
+    await waitFor(() =>
+      expect(within(nextStep()).getByRole('button', { name: 'Switch to task-b' })).toHaveFocus(),
+    );
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
+  });
+
+  // Shift+A, then Return, on the last review: gavel's CLI opened the tab, and the page adds no
+  // history entries, so window.close() works there.
+  it('closes the page on Return after the last verdict, once the verdict reaches the agent', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const state = fixture();
+    state.showReviewB = false;
+    state.inbox = { status: 'ready' };
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    renderApp();
+    await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
+    await user.keyboard('{Shift>}A{/Shift}');
+    await waitFor(() =>
+      expect(within(nextStep()).getByRole('button', { name: 'Close page' })).toHaveFocus(),
+    );
+    expect(nextStep()).toHaveTextContent('Sending to the agent…');
+    await user.keyboard('{Enter}');
+    expect(within(nextStep()).getByRole('button', { name: 'Closing…' })).toHaveFocus();
+    expect(close).not.toHaveBeenCalled();
+    state.inbox = { status: 'sent', at: '2026-11-12T17:00:00.000Z', via: 'inbox' };
+    await act(async () => {
+      await watch.inboxChanged?.();
+    });
+    expect(close).toHaveBeenCalledOnce();
+    // With every verdict given, closing asks nothing first.
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(false);
   });
 
   describe('a Codex review', () => {

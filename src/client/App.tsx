@@ -190,6 +190,9 @@ function App() {
   const [copyFailure, setCopyFailure] = useState<number | null>(null);
   useEffect(() => onCopyFailure(() => setCopyFailure((count) => (count ?? 0) + 1)), []);
   const [isShipping, setIsShipping] = useState(false);
+  // From a verdict click until the server has answered it and the page has read the review list
+  // and the delivery report that follow; Close page waits for it.
+  const [verdictSaving, setVerdictSaving] = useState(false);
   const approvalControlRef = useRef<HTMLDivElement>(null);
   // The same element, as state, so the header's toast stack re-renders once it can anchor to it.
   const [verdictAnchor, setVerdictAnchor] = useState<HTMLDivElement | null>(null);
@@ -495,15 +498,21 @@ function App() {
           settings.approvalAnimations,
         );
       }
-      // The next step depends on the other reviews' verdicts. start() sees the list from the
-      // click's render; the hook corrects the step from the refreshed list on the next one. The
-      // server marked the verdict pending before it answered, so reading the delivery now keeps
-      // an earlier receipt from showing as the verdict's.
+      // The next step, which opened at the click, depends on the other reviews' verdicts; the
+      // hook corrects it from the refreshed list. The server marked the verdict pending before it
+      // answered, so reading the delivery now keeps an earlier receipt from showing as the
+      // verdict's.
       listed = true;
       await Promise.all([loadRecentReviewsRef.current?.(), inboxDelivery.refresh()]);
-      if (stillGiven()) verdictFollowUp.start();
     } finally {
       if (!listed) await loadRecentReviewsRef.current?.();
+      if (verdictClickRef.current === click) {
+        // The next step opened at the click. A verdict the server refused, or another tab
+        // replaced, takes it along, in the same render that lets Close page act, so the page never
+        // closes over the verdict the server kept.
+        if (verdict !== 'clear' && approval.servedVerdict() !== verdict) verdictFollowUp.cancel();
+        setVerdictSaving(false);
+      }
     }
   };
   const finishVerdictRef = useRef(finishVerdict);
@@ -522,8 +531,7 @@ function App() {
       return;
     }
 
-    // The shown next step answers the earlier verdict; the server's answer to this one starts
-    // its own.
+    // The shown next step answers the earlier verdict; this one opens its own once it is queued.
     verdictFollowUp.cancel();
     setIsShipping(true);
     try {
@@ -537,6 +545,11 @@ function App() {
         ...(diffData?.diffDigest !== undefined ? { diffDigest: diffData.diffDigest } : {}),
       });
       const click = ++verdictClickRef.current;
+      // The reviewer can take the next step at once; Close page waits for the server's answer.
+      if (verdict !== 'clear') {
+        setVerdictSaving(true);
+        verdictFollowUp.start();
+      }
       const finished = answer.then((result) =>
         finishVerdictRef.current(verdict, result, click, commentsGeneration, shownVerdict),
       );
@@ -1819,15 +1832,20 @@ function App() {
   const verdictFollowUp = useVerdictFollowUp({
     reviews: approvalRequests,
     current: resolvedSelection,
-    currentHasVerdict: shownVerdict !== undefined,
+    // A verdict the server accepts leaves the review-ops queue before finishVerdict records it,
+    // so a verdict still being saved counts; one the server rejects ends with verdictSaving.
+    currentHasVerdict: shownVerdict !== undefined || verdictSaving,
     // The reviewer hands the review back with the resume prompt when the verdict did not reach
     // the owning session: the send failed or went unconfirmed, or nothing reaches a Codex chat
     // (a server without an inbox, or no queue). The send settles after the verdict, so the
-    // follow-up also reads this while it says the page can be closed.
+    // follow-up also reads this while it says the page can be closed. Until the server answers
+    // the verdict, the delivery report is an earlier one's.
     requiresResume:
-      deliveryStatus === 'failed' ||
-      deliveryStatus === 'uncertain' ||
-      (codexReview && (deliveryStatus === undefined || deliveryStatus === 'unavailable')),
+      !verdictSaving &&
+      (deliveryStatus === 'failed' ||
+        deliveryStatus === 'uncertain' ||
+        (codexReview && (deliveryStatus === undefined || deliveryStatus === 'unavailable'))),
+    sending: verdictSaving || deliveryStatus === 'pending',
     review: diffData?.reviewContext,
     onSwitch: openReviewFromTab,
   });
@@ -2384,6 +2402,7 @@ function App() {
                   step={verdictFollowUp.step}
                   verdict={shownVerdict}
                   delivery={inboxDelivery.delivery}
+                  saving={verdictSaving}
                   busy={isShipping || captureReloading}
                   onDismiss={verdictFollowUp.cancel}
                   onProceed={verdictFollowUp.proceed}

@@ -11,10 +11,12 @@ import { needsVerdict, nextReviewNeedingVerdict } from '../utils/verdict';
 const PULSE_MS = 6400;
 
 type CopyStatus = 'ready' | 'copying' | 'error';
-// review: the key of the review that was open when the phase began.
+// review: the key of the review that was open when the phase began. closing: Close page was
+// pressed while the verdict was still on its way.
 type Phase =
   | ((
-      | { kind: 'switch' | 'close' }
+      | { kind: 'switch' }
+      | { kind: 'close'; closing?: true }
       | { kind: 'resume'; status: CopyStatus }
       | { kind: 'copied' }
     ) & {
@@ -25,8 +27,10 @@ type Phase =
 export type VerdictFollowUpStep =
   // waiting: the reviews without a verdict, the named one among them.
   | { kind: 'switch'; name: string; waiting: number }
-  // Every review has a verdict, so the reviewer can close the page.
-  | { kind: 'close'; reviews: number }
+  // Every review has a verdict, so the reviewer can close the page. closable: the tab's history
+  // holds one entry, so Close page can close it; closing: Close page waits for the verdict to be
+  // accepted and delivered.
+  | { kind: 'close'; reviews: number; closable?: true; closing?: true }
   | { kind: 'resume'; reviews: number; status: CopyStatus }
   // The resume prompt is on the clipboard.
   | { kind: 'copied' };
@@ -35,10 +39,14 @@ export type VerdictFollowUpStep =
  * After a verdict, offers the next review without one, or says the page can be closed when every
  * review has one; only the reviewer's click takes a step, since they may still be reading. A
  * verdict that did not reach the agent (requiresResume) offers the resume prompt instead. A review
- * that arrives in the meantime takes over the follow-up. Nothing closes the page: browsers honour
- * window.close() only in a tab a script opened or one whose history holds a single entry, and
- * review switches, comment links, the revision picker, and pages the tab showed before gavel all
- * add entries.
+ * that arrives in the meantime takes over the follow-up.
+ *
+ * Close page calls window.close(), which browsers honour in a tab that no script opened only while
+ * its history holds a single entry. The page adds no entries (see reviewNavigation.ts), so a tab
+ * gavel's CLI opened qualifies, while one the reader pasted the URL into after other pages does
+ * not, and gets no Close page. Pressed while the verdict is on its way, Close page waits for the
+ * server to accept it and the agent to receive it: a send that fails needs the resume prompt,
+ * which a closed page cannot show.
  */
 export function useVerdictFollowUp<
   T extends {
@@ -52,6 +60,7 @@ export function useVerdictFollowUp<
   current,
   currentHasVerdict,
   requiresResume = false,
+  sending = false,
   review,
   onSwitch,
 }: {
@@ -62,6 +71,9 @@ export function useVerdictFollowUp<
   // which is fresher than its entry in reviews.
   currentHasVerdict: boolean;
   requiresResume?: boolean;
+  // The open review's verdict is on its way: the server has not answered it yet, or the agent
+  // has not received it.
+  sending?: boolean;
   // The open review, which the resume prompt names; undefined until it loads.
   review?: ReviewContext;
   onSwitch: (selection: DiffSelection) => void;
@@ -147,6 +159,14 @@ export function useVerdictFollowUp<
       offer(targetRef.current);
   }, [phase, hasTarget, requiresResume, offer]);
 
+  // Close page closes here, once the verdict has arrived. A failed send (requiresResume)
+  // or a review that arrived (hasTarget) replaces the close phase in the effect above instead.
+  const closeNow =
+    phase?.kind === 'close' && phase.closing === true && !sending && !requiresResume && !hasTarget;
+  useEffect(() => {
+    if (closeNow) window.close();
+  }, [closeNow]);
+
   const copyPrompt = async () => {
     if (phase?.kind !== 'resume' || phase.status === 'copying') return;
     const copying: Phase = { ...phase, status: 'copying' };
@@ -163,6 +183,7 @@ export function useVerdictFollowUp<
   };
 
   const count = Math.max(reviews.length, 1);
+  const closable = window.history.length === 1;
   const step: VerdictFollowUpStep | null = !phase
     ? null
     : phase.kind === 'copied'
@@ -178,20 +199,26 @@ export function useVerdictFollowUp<
                 (entry) => needsVerdict(entry) && !diffSelectionsEqual(entry.selection, current),
               ).length,
             }
-          : { kind: 'close', reviews: count };
+          : {
+              kind: 'close',
+              reviews: count,
+              ...(closable ? { closable: true as const } : {}),
+              ...(phase.kind === 'close' && phase.closing ? { closing: true as const } : {}),
+            };
 
   return {
     step,
     pulse: pulsing ? pulse : 0,
     start: () => offer(target),
     cancel,
-    // Takes the next step: opens the next review, or copies the resume prompt in the handoff.
+    // Takes the next step: opens the next review, copies the resume prompt in the handoff, or
+    // closes the page once the verdict has arrived.
     proceed: () => {
       if (phase?.kind === 'resume') void copyPrompt();
       else if (phase?.kind === 'switch' && target) {
         setPhase(null);
         onSwitch(target.selection);
-      }
+      } else if (phase?.kind === 'close' && closable) setPhase({ ...phase, closing: true });
     },
     pulseNow,
   };

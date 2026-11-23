@@ -1,6 +1,6 @@
 import { FloatingFocusManager, useFloating } from '@floating-ui/react';
 import { Check, CornerDownLeft, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import type { ReviewVerdict } from '../../types/conversation';
 import { useDismissOnEscape } from '../hooks/useDismissOnEscape';
@@ -46,15 +46,16 @@ function describeDelivery(
 
 /**
  * A toast after a verdict: it names the verdict, says whether it reached the agent, and then what
- * is left: the next review to open, the resume prompt to copy, or that the page can be closed.
- * Undo sits beside the next step. It opens in the header's toast stack, just below the verdict
- * buttons, where the reviewer is looking.
+ * is left: the next review to open, the resume prompt to copy, or that the page can be closed,
+ * with Close page where the browser lets the page close itself. Undo sits beside the next step. It
+ * opens in the header's toast stack, just below the verdict buttons, where the reviewer is looking.
  */
 export function VerdictFollowUpNotice({
   anchor,
   step,
   verdict,
   delivery,
+  saving,
   busy,
   onDismiss,
   onProceed,
@@ -67,10 +68,12 @@ export function VerdictFollowUpNotice({
   verdict: ReviewVerdict | undefined;
   // The open review's delivery to the agent session that owns it.
   delivery: ClientInboxDelivery | undefined;
+  // The server has not yet answered the verdict, so the delivery report is an earlier one's.
+  saving: boolean;
   // The verdict buttons are saving or a capture is reloading, which ignores Undo.
   busy: boolean;
   onDismiss: () => void;
-  // Takes the next step.
+  // Takes the next step, closing the page included.
   onProceed: () => void;
   // Clears the verdict, as clicking its pressed button does.
   onUndo: () => void;
@@ -83,25 +86,15 @@ export function VerdictFollowUpNotice({
   const detailId = useId();
   const nextRef = useRef<HTMLButtonElement>(null);
   const dismissRef = useRef<HTMLButtonElement>(null);
-  const hasNext = step?.kind === 'switch' || step?.kind === 'resume';
+  const hasNext =
+    step?.kind === 'switch' ||
+    step?.kind === 'resume' ||
+    (step?.kind === 'close' && step.closable === true);
   // A next step that goes away while focused (another tab gave the last verdict, or the prompt
   // was copied) drops focus to the page; the X takes it, so Return and Tab still work.
   useEffect(() => {
     if (!hasNext && document.activeElement === document.body) dismissRef.current?.focus();
   }, [hasNext]);
-  // A retried send can open the toast long after the click; a reviewer typing a comment by then
-  // keeps their focus, or their keystrokes would land on the toast. Decided once as it opens:
-  // Floating UI re-runs its initial focus whenever this changes.
-  const [typing, setTyping] = useState(false);
-  const [shown, setShown] = useState(false);
-  if (shown !== (step !== null)) {
-    setShown(step !== null);
-    const active = document.activeElement;
-    setTyping(
-      active instanceof HTMLElement &&
-        (active.isContentEditable || active.matches('input, textarea, select')),
-    );
-  }
   useDismissOnEscape(step !== null, onDismiss);
   if (!step) return null;
   const allDone =
@@ -109,12 +102,12 @@ export function VerdictFollowUpNotice({
     (step.reviews === 1
       ? 'This review has a verdict.'
       : `All ${step.reviews} reviews have a verdict.`);
-  const report = describeDelivery(delivery);
+  const report = saving ? undefined : describeDelivery(delivery);
   // An undone verdict, say from another tab, leaves a gray toast with no glyph.
   const kind: ToastKind = verdict ?? 'info';
   const Glyph = verdict === 'approve' ? Check : verdict === 'reject' ? X : undefined;
   // A failed send, which needs the resume prompt, may still arrive; what is left waits for it.
-  const sending = delivery?.status === 'pending';
+  const sending = saving || delivery?.status === 'pending';
   const others = step.kind === 'switch' ? step.waiting - 1 : 0;
   // On its own line under the verdict and its delivery, so a delivery report that changes does
   // not reflow it.
@@ -154,7 +147,7 @@ export function VerdictFollowUpNotice({
       <FloatingFocusManager
         context={context}
         modal={false}
-        initialFocus={typing ? -1 : hasNext ? nextRef : dismissRef}
+        initialFocus={hasNext ? nextRef : dismissRef}
         returnFocus={false}
         closeOnFocusOut={false}
       >
@@ -217,11 +210,17 @@ export function VerdictFollowUpNotice({
                 onClick={onProceed}
                 // Not disabled: a disabled button drops focus to the page, so Return could not
                 // retry a failed copy. The hook ignores a click while a copy is under way.
-                aria-disabled={(step.kind === 'resume' && step.status === 'copying') || undefined}
+                aria-disabled={
+                  (step.kind === 'resume' && step.status === 'copying') ||
+                  (step.kind === 'close' && step.closing) ||
+                  undefined
+                }
                 title={
                   step.kind === 'switch'
                     ? `Switch to ${step.name} (Return)`
-                    : 'Copy resume prompt (Return)'
+                    : step.kind === 'close'
+                      ? 'Close this page (Return)'
+                      : 'Copy resume prompt (Return)'
                 }
                 className="group inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 whitespace-nowrap rounded-md border border-blue-600 bg-blue-600 px-3 text-sm font-medium text-white hover:opacity-90 aria-disabled:opacity-60"
               >
@@ -229,6 +228,12 @@ export function VerdictFollowUpNotice({
                   <>
                     Switch to <code className="min-w-0 truncate font-semibold">{step.name}</code>
                   </>
+                ) : step.kind === 'close' ? (
+                  step.closing ? (
+                    'Closing…'
+                  ) : (
+                    'Close page'
+                  )
                 ) : step.status === 'copying' ? (
                   'Copying…'
                 ) : (

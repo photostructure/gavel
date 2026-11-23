@@ -31,6 +31,8 @@ type Props = {
   // Omitted: the open review has a verdict, as it does right after one saves.
   currentHasVerdict?: boolean;
   requiresResume?: boolean;
+  // The open review's verdict is on its way to the agent.
+  sending?: boolean;
   review?: ReviewContext;
 };
 
@@ -38,15 +40,15 @@ describe('verdict follow-up', () => {
   let onSwitch: ReturnType<typeof vi.fn<(selection: DiffSelection) => void>>;
   let close: ReturnType<typeof vi.fn<() => void>>;
 
-  // close() is spied so every test can check the hook never calls it: browsers honour it only in a
-  // tab a script opened or one with a single history entry, and comment links and the revision
-  // picker add entries.
+  // Unless a test says otherwise, the tab has two history entries, where browsers ignore
+  // window.close(), so the hook must never call it; close() is spied to check that.
   beforeEach(() => {
     vi.useFakeTimers();
     vi.mocked(copyTextToClipboard).mockReset().mockResolvedValue(undefined);
     onSwitch = vi.fn<(selection: DiffSelection) => void>();
     close = vi.fn<() => void>();
     vi.spyOn(window, 'close').mockImplementation(close);
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2);
   });
 
   afterEach(() => {
@@ -56,12 +58,20 @@ describe('verdict follow-up', () => {
 
   const render = (initial: Props) =>
     renderHook(
-      ({ reviews, current, currentHasVerdict = true, requiresResume = false, review }: Props) =>
+      ({
+        reviews,
+        current,
+        currentHasVerdict = true,
+        requiresResume = false,
+        sending = false,
+        review,
+      }: Props) =>
         useVerdictFollowUp({
           reviews,
           current,
           currentHasVerdict,
           requiresResume,
+          sending,
           review,
           onSwitch,
         }),
@@ -96,7 +106,7 @@ describe('verdict follow-up', () => {
     expect(result.current.step).toEqual({ kind: 'switch', name: 'c', waiting: 2 });
   });
 
-  it('says the page can be closed once every review has a verdict, and never closes it', () => {
+  it('says a tab with more history can be closed once every review has a verdict, and never closes it', () => {
     const queue = [review('a'), review('b', approved)];
     const { result } = render({ reviews: queue, current: queue[0]!.selection });
     act(() => result.current.start());
@@ -105,6 +115,63 @@ describe('verdict follow-up', () => {
     act(() => result.current.proceed());
     expect(close).not.toHaveBeenCalled();
     expect(result.current.step).toEqual({ kind: 'close', reviews: 2 });
+  });
+
+  describe('in a tab whose history holds one entry', () => {
+    // gavel's CLI opens such a tab, and the page adds no entries to it.
+    beforeEach(() => vi.spyOn(window.history, 'length', 'get').mockReturnValue(1));
+
+    it('offers Close page, and closes the tab only when asked', () => {
+      const queue = [review('a'), review('b', approved)];
+      const { result } = render({ reviews: queue, current: queue[0]!.selection });
+      act(() => result.current.start());
+      expect(result.current.step).toEqual({ kind: 'close', reviews: 2, closable: true });
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(close).not.toHaveBeenCalled();
+      act(() => result.current.proceed());
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    // A send that fails needs the resume prompt, which a closed page cannot show.
+    it('waits for the verdict to reach the agent before closing', () => {
+      const queue = [review('a')];
+      const props = { reviews: queue, current: queue[0]!.selection, sending: true };
+      const { result, rerender } = render(props);
+      act(() => result.current.start());
+      act(() => result.current.proceed());
+      expect(result.current.step).toEqual({
+        kind: 'close',
+        reviews: 1,
+        closable: true,
+        closing: true,
+      });
+      expect(close).not.toHaveBeenCalled();
+      rerender({ ...props, sending: false });
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('offers the resume prompt instead of closing when the send fails', () => {
+      const queue = [review('a')];
+      const props = { reviews: queue, current: queue[0]!.selection, sending: true };
+      const { result, rerender } = render(props);
+      act(() => result.current.start());
+      act(() => result.current.proceed());
+      rerender({ ...props, sending: false, requiresResume: true });
+      expect(result.current.step).toEqual({ kind: 'resume', reviews: 1, status: 'ready' });
+      expect(close).not.toHaveBeenCalled();
+    });
+
+    it('offers a review that arrives while it waits to close, and stays open', () => {
+      const queue = [review('a')];
+      const props = { reviews: queue, current: queue[0]!.selection, sending: true };
+      const { result, rerender } = render(props);
+      act(() => result.current.start());
+      act(() => result.current.proceed());
+      rerender({ ...props, reviews: [...queue, review('b')] });
+      expect(result.current.step).toEqual({ kind: 'switch', name: 'b', waiting: 1 });
+      rerender({ ...props, reviews: [...queue, review('b')], sending: false });
+      expect(close).not.toHaveBeenCalled();
+    });
   });
 
   // The send settles 2 seconds after the verdict, so a failure can arrive while the offer shows.
