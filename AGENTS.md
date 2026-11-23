@@ -65,6 +65,8 @@ Use `pnpm` for dependency management (avoid mixing with `npm` or `yarn`) and rel
 
 Technical Project Plans live in `_todo/` until they are finished, then move to `_done/` under the same name. Name a new plan `p<N>-YYYYMMDD-short-description.md`: `N` is its priority (1 high-impact work to start soon, 2 planned near-term work, 3 worthwhile but not imminent, 4 nice-to-have with no timeline), and the date is the day it was written. Its frontmatter carries a matching `priority: p<N>` line. To change a plan's priority, rename the file, update that line, and rewrite every link to the old name. Link to other plans by basename.
 
+In plans, docs and code comments, name the items of a list instead of counting them ("the other blob-URL sites", not "the other three"), and name a step by what it does, not its number. A count or step number goes stale when an item is added or removed, and nothing flags it. A measured result or a limit is not such a count.
+
 ## Upstream PRs and Issues
 
 Before examining or adopting upstream changes, read [UPSTREAM.md](UPSTREAM.md).
