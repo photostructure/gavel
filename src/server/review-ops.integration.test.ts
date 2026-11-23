@@ -518,6 +518,17 @@ describe('POST /api/review-ops', () => {
       expect((await approval()).verdict).toBe('approve');
     });
 
+    // Every named review of uncommitted work targets ".", so the log names the review instead.
+    it('logs a verdict with the name of its review', async () => {
+      // The server picks its log function as it starts.
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await startNamed();
+
+      await send([await setVerdict('approve')]);
+
+      expect(log).toHaveBeenCalledWith(`Verdict: approved (${NAME})`);
+    });
+
     it('applies a verdict after the comments before it in the batch', async () => {
       await startNamed();
 

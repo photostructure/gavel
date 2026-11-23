@@ -2193,7 +2193,7 @@ export async function startServer(options: ServerOptions): Promise<{
     approvals.set(getDiffSelectionKey(selection), approval);
     if (previous?.cursor === approval.cursor && previous?.verdict === approval.verdict) return;
     humanLog(
-      `Verdict: ${approval.verdict ? VERDICT_LOG_NAMES[approval.verdict] : 'cleared'} (${selection.targetCommitish})`,
+      `Verdict: ${approval.verdict ? VERDICT_LOG_NAMES[approval.verdict] : 'cleared'} (${selection.reviewName ?? selection.targetCommitish})`,
     );
     fileWatcher.broadcast({ type: 'approvalChanged', timestamp: new Date().toISOString() });
   }
