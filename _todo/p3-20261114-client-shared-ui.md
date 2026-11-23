@@ -151,7 +151,7 @@ Acceptance for each: the listed tests pass unchanged, `pnpm build` and `pnpm che
    LineCommentComposer.tsx (only `lastLineOf` exported). Inline copies: last line
    (`findCommentPosition` and `findSidePosition` in navigation/positionHelpers.ts;
    `getThreadsForLine` in SideBySideDiffChunk.tsx), range (`hideWhitespaceChanges` in
-   ignoreWhitespace.ts, `normalizeCommentRanges` in DiffViewer.tsx), first line
+   ignoreWhitespace.ts), first line
    (`compareThreadsByPosition` in CommentsListModal.tsx; `commentIndex` in
    useKeyboardNavigation.ts keys on the first line, which is the Shift+N/P defect in
    `p3-20261114-keyboard-nav-defects.md`, not intended behavior). Move
