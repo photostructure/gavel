@@ -191,7 +191,7 @@ function App() {
   useEffect(() => onCopyFailure(() => setCopyFailure((count) => (count ?? 0) + 1)), []);
   const [isShipping, setIsShipping] = useState(false);
   // From a verdict click until the server has answered it and the page has read the review list
-  // and the delivery report that follow; Close page waits for it.
+  // and the delivery report that follow; the toast's Switch and Close page wait for it.
   const [verdictSaving, setVerdictSaving] = useState(false);
   const approvalControlRef = useRef<HTMLDivElement>(null);
   // The same element, as state, so the header's toast stack re-renders once it can anchor to it.
@@ -545,7 +545,7 @@ function App() {
         ...(diffData?.diffDigest !== undefined ? { diffDigest: diffData.diffDigest } : {}),
       });
       const click = ++verdictClickRef.current;
-      // The reviewer can take the next step at once; Close page waits for the server's answer.
+      // The reviewer can press the next step at once; it acts once the server has answered.
       if (verdict !== 'clear') {
         setVerdictSaving(true);
         verdictFollowUp.start();
@@ -1845,7 +1845,8 @@ function App() {
       (deliveryStatus === 'failed' ||
         deliveryStatus === 'uncertain' ||
         (codexReview && (deliveryStatus === undefined || deliveryStatus === 'unavailable'))),
-    sending: verdictSaving || deliveryStatus === 'pending',
+    saving: verdictSaving,
+    sending: deliveryStatus === 'pending',
     review: diffData?.reviewContext,
     onSwitch: openReviewFromTab,
   });

@@ -509,6 +509,19 @@ describe('verdict follow-up notice', () => {
       expect(closing).toHaveFocus();
     });
 
+    it('keeps focus on Switch while it waits for the server to accept the verdict', async () => {
+      const step = { kind: 'switch', name: 'task-b', waiting: 1 } as const;
+      const { rerender } = render(notice({ step, saving: true }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Switch to task-b' })).toHaveFocus(),
+      );
+      rerender(notice({ step: { ...step, switching: true }, saving: true }));
+      const switching = screen.getByRole('button', { name: 'Switching to task-b' });
+      expect(switching).not.toBeDisabled();
+      expect(switching).toHaveAttribute('aria-disabled', 'true');
+      expect(switching).toHaveFocus();
+    });
+
     // Never Undo: Return there would clear the verdict.
     it('focuses the X when there is no next step to take', async () => {
       render(notice({ step: { kind: 'close', reviews: 1 } }));

@@ -11,11 +11,11 @@ import { needsVerdict, nextReviewNeedingVerdict } from '../utils/verdict';
 const PULSE_MS = 6400;
 
 type CopyStatus = 'ready' | 'copying' | 'error';
-// review: the key of the review that was open when the phase began. closing: Close page was
-// pressed while the verdict was still on its way.
+// review: the key of the review that was open when the phase began. switching and closing: the
+// next step was taken while the verdict was still on its way.
 type Phase =
   | ((
-      | { kind: 'switch' }
+      | { kind: 'switch'; switching?: true }
       | { kind: 'close'; closing?: true }
       | { kind: 'resume'; status: CopyStatus }
       | { kind: 'copied' }
@@ -25,8 +25,9 @@ type Phase =
   | null;
 
 export type VerdictFollowUpStep =
-  // waiting: the reviews without a verdict, the named one among them.
-  | { kind: 'switch'; name: string; waiting: number }
+  // waiting: the reviews without a verdict, the named one among them. switching: Switch waits for
+  // the server to accept the verdict.
+  | { kind: 'switch'; name: string; waiting: number; switching?: true }
   // Every review has a verdict, so the reviewer can close the page. closable: the tab's history
   // holds one entry, so Close page can close it; closing: Close page waits for the verdict to be
   // accepted and delivered.
@@ -46,7 +47,8 @@ export type VerdictFollowUpStep =
  * gavel's CLI opened qualifies, while one the reader pasted the URL into after other pages does
  * not, and gets no Close page. Pressed while the verdict is on its way, Close page waits for the
  * server to accept it and the agent to receive it: a send that fails needs the resume prompt,
- * which a closed page cannot show.
+ * which a closed page cannot show. Switch waits for the server alone: it reports a refused verdict
+ * only on the open review.
  */
 export function useVerdictFollowUp<
   T extends {
@@ -60,6 +62,7 @@ export function useVerdictFollowUp<
   current,
   currentHasVerdict,
   requiresResume = false,
+  saving = false,
   sending = false,
   review,
   onSwitch,
@@ -71,8 +74,9 @@ export function useVerdictFollowUp<
   // which is fresher than its entry in reviews.
   currentHasVerdict: boolean;
   requiresResume?: boolean;
-  // The open review's verdict is on its way: the server has not answered it yet, or the agent
-  // has not received it.
+  // The server has not answered the open review's verdict yet.
+  saving?: boolean;
+  // The agent has not received the open review's verdict yet.
   sending?: boolean;
   // The open review, which the resume prompt names; undefined until it loads.
   review?: ReviewContext;
@@ -159,13 +163,25 @@ export function useVerdictFollowUp<
       offer(targetRef.current);
   }, [phase, hasTarget, requiresResume, offer]);
 
-  // Close page closes here, once the verdict has arrived. A failed send (requiresResume)
-  // or a review that arrived (hasTarget) replaces the close phase in the effect above instead.
+  // Switch and Close page act here, once the verdict has arrived. A failed send (requiresResume)
+  // or a change in which review is next (hasTarget) replaces the phase in the effect above instead,
+  // and a refused verdict ends it.
   const closeNow =
-    phase?.kind === 'close' && phase.closing === true && !sending && !requiresResume && !hasTarget;
+    phase?.kind === 'close' &&
+    phase.closing === true &&
+    !saving &&
+    !sending &&
+    !requiresResume &&
+    !hasTarget;
   useEffect(() => {
     if (closeNow) window.close();
   }, [closeNow]);
+  const switchTo = phase?.kind === 'switch' && phase.switching && !saving ? target : undefined;
+  useEffect(() => {
+    if (!switchTo) return;
+    setPhase(null);
+    onSwitch(switchTo.selection);
+  }, [switchTo, onSwitch]);
 
   const copyPrompt = async () => {
     if (phase?.kind !== 'resume' || phase.status === 'copying') return;
@@ -198,6 +214,7 @@ export function useVerdictFollowUp<
               waiting: reviews.filter(
                 (entry) => needsVerdict(entry) && !diffSelectionsEqual(entry.selection, current),
               ).length,
+              ...(phase.switching ? { switching: true as const } : {}),
             }
           : {
               kind: 'close',
@@ -211,14 +228,12 @@ export function useVerdictFollowUp<
     pulse: pulsing ? pulse : 0,
     start: () => offer(target),
     cancel,
-    // Takes the next step: opens the next review, copies the resume prompt in the handoff, or
+    // Takes the next step: copies the resume prompt in the handoff, or opens the next review or
     // closes the page once the verdict has arrived.
     proceed: () => {
       if (phase?.kind === 'resume') void copyPrompt();
-      else if (phase?.kind === 'switch' && target) {
-        setPhase(null);
-        onSwitch(target.selection);
-      } else if (phase?.kind === 'close' && closable) setPhase({ ...phase, closing: true });
+      else if (phase?.kind === 'switch' && target) setPhase({ ...phase, switching: true });
+      else if (phase?.kind === 'close' && closable) setPhase({ ...phase, closing: true });
     },
     pulseNow,
   };

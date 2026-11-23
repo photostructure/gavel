@@ -31,6 +31,8 @@ type Props = {
   // Omitted: the open review has a verdict, as it does right after one saves.
   currentHasVerdict?: boolean;
   requiresResume?: boolean;
+  // The server has not answered the open review's verdict yet.
+  saving?: boolean;
   // The open review's verdict is on its way to the agent.
   sending?: boolean;
   review?: ReviewContext;
@@ -63,6 +65,7 @@ describe('verdict follow-up', () => {
         current,
         currentHasVerdict = true,
         requiresResume = false,
+        saving = false,
         sending = false,
         review,
       }: Props) =>
@@ -71,6 +74,7 @@ describe('verdict follow-up', () => {
           current,
           currentHasVerdict,
           requiresResume,
+          saving,
           sending,
           review,
           onSwitch,
@@ -96,6 +100,30 @@ describe('verdict follow-up', () => {
     act(() => result.current.proceed());
     expect(onSwitch).toHaveBeenCalledExactlyOnceWith(queue[2]!.selection);
     expect(result.current.step).toBeNull();
+  });
+
+  // A verdict the server refuses is reported only on its own review, so the switch waits for it.
+  it('switches only once the server accepts the verdict', () => {
+    const queue = [review('a'), review('b')];
+    const props = { reviews: queue, current: queue[0]!.selection, saving: true };
+    const { result, rerender } = render(props);
+    act(() => result.current.start());
+    act(() => result.current.proceed());
+    expect(result.current.step).toEqual({ kind: 'switch', name: 'b', waiting: 1, switching: true });
+    expect(onSwitch).not.toHaveBeenCalled();
+    rerender({ ...props, saving: false });
+    expect(onSwitch).toHaveBeenCalledExactlyOnceWith(queue[1]!.selection);
+  });
+
+  it('stays on the review when the server refuses the verdict the switch waits on', () => {
+    const queue = [review('a'), review('b')];
+    const props = { reviews: queue, current: queue[0]!.selection, saving: true };
+    const { result, rerender } = render(props);
+    act(() => result.current.start());
+    act(() => result.current.proceed());
+    rerender({ ...props, saving: false, currentHasVerdict: false });
+    expect(result.current.step).toBeNull();
+    expect(onSwitch).not.toHaveBeenCalled();
   });
 
   // The open review's entry may not show its verdict yet, right after the verdict saves.
@@ -129,6 +157,17 @@ describe('verdict follow-up', () => {
       act(() => void vi.advanceTimersByTime(60_000));
       expect(close).not.toHaveBeenCalled();
       act(() => result.current.proceed());
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('waits for the server to accept the verdict before closing', () => {
+      const queue = [review('a')];
+      const props = { reviews: queue, current: queue[0]!.selection, saving: true };
+      const { result, rerender } = render(props);
+      act(() => result.current.start());
+      act(() => result.current.proceed());
+      expect(close).not.toHaveBeenCalled();
+      rerender({ ...props, saving: false });
       expect(close).toHaveBeenCalledOnce();
     });
 

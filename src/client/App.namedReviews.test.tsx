@@ -2128,10 +2128,13 @@ describe('after a verdict', () => {
     expect(state.verdict).toBe('reject');
   });
 
-  it('switches to the next review on Return before the server answers the verdict', async () => {
+  it('switches to the next review on Return once the server accepts the verdict', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const state = fixture();
-    state.verdictAnswer = new Promise(() => {});
+    let answer = () => {};
+    state.verdictAnswer = new Promise((resolve) => {
+      answer = resolve;
+    });
     renderApp();
     await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
     await user.keyboard('{Shift>}A{/Shift}');
@@ -2139,7 +2142,38 @@ describe('after a verdict', () => {
       expect(within(nextStep()).getByRole('button', { name: 'Switch to task-b' })).toHaveFocus(),
     );
     await user.keyboard('{Enter}');
+    expect(within(nextStep()).getByRole('button', { name: 'Switching to task-b' })).toHaveFocus();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+    expect(window.location.search).toBe('?review=task-a');
+    await act(async () => answer());
     await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
+  });
+
+  // The server reports a refusal only on the open review, so Return must not leave it first.
+  it('stays on the review with the refusal when the server refuses the verdict', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const state = fixture();
+    state.verdict = 'reject';
+    state.refuseVerdict = 'Review capture or summary changed; reload it before choosing a verdict';
+    let answer = () => {};
+    state.verdictAnswer = new Promise((resolve) => {
+      answer = resolve;
+    });
+    renderApp();
+    await waitFor(() => expect(verdictButton('Reject')).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
+    await user.keyboard('{Shift>}A{/Shift}');
+    await waitFor(() =>
+      expect(within(nextStep()).getByRole('button', { name: 'Switch to task-b' })).toHaveFocus(),
+    );
+    await user.keyboard('{Enter}');
+    await act(async () => answer());
+    await waitFor(() =>
+      expect(screen.getByText(/The server refused a change: Review capture/)).toBeVisible(),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Next step' })).not.toBeInTheDocument();
+    expect(window.location.search).toBe('?review=task-a');
+    expect(state.verdict).toBe('reject');
   });
 
   // Shift+A, then Return, on the last review: gavel's CLI opened the tab, and the page adds no

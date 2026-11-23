@@ -212,6 +212,7 @@ export function VerdictFollowUpNotice({
                 // retry a failed copy. The hook ignores a click while a copy is under way.
                 aria-disabled={
                   (step.kind === 'resume' && step.status === 'copying') ||
+                  (step.kind === 'switch' && step.switching) ||
                   (step.kind === 'close' && step.closing) ||
                   undefined
                 }
@@ -226,7 +227,8 @@ export function VerdictFollowUpNotice({
               >
                 {step.kind === 'switch' ? (
                   <>
-                    Switch to <code className="min-w-0 truncate font-semibold">{step.name}</code>
+                    {step.switching ? 'Switching to' : 'Switch to'}{' '}
+                    <code className="min-w-0 truncate font-semibold">{step.name}</code>
                   </>
                 ) : step.kind === 'close' ? (
                   step.closing ? (
