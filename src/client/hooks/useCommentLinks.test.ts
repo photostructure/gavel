@@ -26,7 +26,7 @@ function setup(overrides: { threads?: CommentThread[]; jumps?: boolean } = {}) {
   const calls = {
     // As the App's openReviewFromTab does.
     switchReview: vi.fn((selection: DiffSelection) =>
-      writeReviewLocation({ ...selection, retained: true }, 'push'),
+      writeReviewLocation({ ...selection, retained: true }),
     ),
     canShowLine: vi.fn(() => overrides.jumps ?? true),
     jumpToLine: vi.fn(),
@@ -50,10 +50,10 @@ describe('useCommentLinks', () => {
   beforeEach(() => window.history.replaceState(null, '', '/?review=here#gavel-token=k'));
   afterEach(() => window.history.replaceState(null, '', '/'));
 
-  it('jumps to a thread and records both ends in history, leaving the access token out', () => {
+  it('jumps to a thread in the same history entry, leaving the access token out', () => {
     const { result, calls } = setup();
     const before = window.history.length;
-    act(() => result.current.follow('#thread=t2', { threadId: 't1' }));
+    act(() => result.current.follow('#thread=t2', {}));
     // One jump for the line and its comment card, so the view scrolls once, to the card.
     expect(calls.jumpToThread).toHaveBeenCalledWith(
       { kind: 'line', filePath: 'src/a.ts', side: 'new', lineNumber: [7, 9] },
@@ -61,25 +61,7 @@ describe('useCommentLinks', () => {
     );
     expect(calls.jumpToLine).not.toHaveBeenCalled();
     expect(window.location.hash).toBe('#thread=t2');
-    expect(window.history.length).toBe(before + 1);
-  });
-
-  it('marks the entry it leaves with the thread the link was in', async () => {
-    const { result, calls } = setup();
-    act(() => result.current.follow('#thread=t2', { threadId: 't1' }));
-    calls.jumpToThread.mockClear();
-    await act(async () => {
-      const popped = new Promise((resolve) =>
-        window.addEventListener('popstate', resolve, { once: true }),
-      );
-      window.history.back();
-      await popped;
-    });
-    expect(window.location.hash).toBe('#thread=t1');
-    expect(calls.jumpToThread).toHaveBeenCalledWith(
-      expect.objectContaining({ filePath: 'src/a.ts', lineNumber: 4 }),
-      't1',
-    );
+    expect(window.history.length).toBe(before);
   });
 
   it('opens review-wide threads, and threads whose line cannot be shown, in Conversation', () => {
@@ -136,7 +118,7 @@ describe('useCommentLinks', () => {
   ])('reports %s without touching history', (href, notice) => {
     const { result, calls } = setup();
     const before = window.location.href;
-    act(() => result.current.follow(href, { threadId: 't1' }));
+    act(() => result.current.follow(href, {}));
     expect(result.current.notice).toBe(notice);
     expect(window.location.href).toBe(before);
     expect(calls.switchReview).not.toHaveBeenCalled();
@@ -147,7 +129,7 @@ describe('useCommentLinks', () => {
   it('reports a line that the diff cannot show, without touching history', () => {
     const { result, calls } = setup({ jumps: false });
     const before = window.location.href;
-    act(() => result.current.follow('#file=src/a.ts&line=40-52', { threadId: 't1' }));
+    act(() => result.current.follow('#file=src/a.ts&line=40-52', {}));
     expect(window.location.href).toBe(before);
     expect(calls.jumpToLine).not.toHaveBeenCalled();
     expect(result.current.notice).toBe('Lines 40-52 of "src/a.ts" are not in this diff.');
@@ -158,12 +140,11 @@ describe('useCommentLinks', () => {
   it('switches review, then jumps once that review has loaded', () => {
     const { result, calls, rerender, props } = setup();
     const before = window.history.length;
-    act(() => result.current.follow('?review=there#thread=t5', { threadId: 't1' }));
+    act(() => result.current.follow('?review=there#thread=t5', {}));
     expect(calls.switchReview).toHaveBeenCalledWith(other);
     expect(window.location.search).toBe('?review=there');
     expect(window.location.hash).toBe('#thread=t5');
-    // The switch adds the link's one entry.
-    expect(window.history.length).toBe(before + 1);
+    expect(window.history.length).toBe(before);
     // The App shows the new review's comments only after loading them.
     rerender({ ...props, ready: false });
     expect(calls.jumpToThread).not.toHaveBeenCalled();
@@ -174,38 +155,22 @@ describe('useCommentLinks', () => {
     );
   });
 
-  it('returns on Back from another review to the thread the link was in', async () => {
-    const { result } = setup();
-    act(() => result.current.follow('?review=there#thread=t5', { threadId: 't1' }));
-    await act(async () => {
-      const popped = new Promise((resolve) =>
-        window.addEventListener('popstate', resolve, { once: true }),
-      );
-      window.history.back();
-      await popped;
-    });
-    expect(window.location.search).toBe('?review=here');
-    expect(window.location.hash).toBe('#thread=t1');
-  });
-
   it('resolves a relative link in another review against that review', () => {
     const { result, calls } = setup();
-    act(() => result.current.follow('#thread=t5', { threadId: 't4', review: other }));
+    act(() => result.current.follow('#thread=t5', { review: other }));
     expect(calls.switchReview).toHaveBeenCalledWith(other);
   });
 
   it('follows no relative link written in a deleted review, and says why', () => {
     const { result, calls } = setup();
-    act(() =>
-      result.current.follow('#thread=t5', { threadId: 't4', review: other, deleted: true }),
-    );
+    act(() => result.current.follow('#thread=t5', { review: other, deleted: true }));
     expect(calls.switchReview).not.toHaveBeenCalled();
     expect(calls.jumpToThread).not.toHaveBeenCalled();
     expect(result.current.notice).toMatch(/deleted/);
     expect(window.location.search).toBe('?review=here');
   });
 
-  it('follows the page URL on load and on Back or Forward', async () => {
+  it('follows the page URL on load and when the reader changes its fragment', async () => {
     window.history.replaceState(null, '', '/?review=here#thread=t2');
     const { calls } = setup();
     expect(calls.jumpToThread).toHaveBeenCalledWith(
@@ -235,17 +200,6 @@ describe('useCommentLinks', () => {
       side: 'new',
       lineNumber: Number.MAX_SAFE_INTEGER,
     });
-  });
-
-  it('adds no history entry for a link to the place already shown', () => {
-    const { result } = setup();
-    act(() => result.current.follow('#thread=t2', { threadId: 't1' }));
-    const length = window.history.length;
-    act(() => result.current.follow('#thread=t2', { threadId: 't2' }));
-    // The same link clicked again in t1, which is still on screen beside t2.
-    act(() => result.current.follow('#thread=t2', { threadId: 't1' }));
-    expect(window.history.length).toBe(length);
-    expect(window.location.hash).toBe('#thread=t2');
   });
 
   it('clears an earlier notice when a later link works', () => {

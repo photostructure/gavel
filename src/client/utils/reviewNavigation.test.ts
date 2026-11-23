@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  readReviewHistoryLocation,
-  readReviewLocation,
-  writeLocationHash,
-  writeReviewLocation,
-} from './reviewNavigation';
+import { readReviewLocation, writeLocationHash, writeReviewLocation } from './reviewNavigation';
 
 describe('review browser locations', () => {
   beforeEach(() =>
@@ -30,30 +25,28 @@ describe('review browser locations', () => {
   );
 
   it('keeps named history stable across capture base changes while preserving unrelated state', () => {
-    writeReviewLocation(
-      { baseCommitish: 'old-base', targetCommitish: '.', reviewName: 'task-a', retained: true },
-      'replace',
-    );
+    writeReviewLocation({
+      baseCommitish: 'old-base',
+      targetCommitish: '.',
+      reviewName: 'task-a',
+      retained: true,
+    });
     expect(window.location.search).toBe('?theme=dark&review=task-a');
     expect(window.location.hash).toBe('#gavel-token=token');
     expect(window.history.state).toEqual({ kept: true });
     const first = window.location.href;
-    writeReviewLocation(
-      { baseCommitish: 'new-base', targetCommitish: '.', reviewName: 'task-a' },
-      'replace',
-    );
+    writeReviewLocation({ baseCommitish: 'new-base', targetCommitish: '.', reviewName: 'task-a' });
     expect(window.location.href).toBe(first);
   });
 
   it('removes named scope when navigating to an ordinary Git comparison', () => {
-    writeReviewLocation(
-      { baseCommitish: 'base', targetCommitish: '.', reviewName: 'task-a' },
-      'replace',
-    );
-    writeReviewLocation(
-      { baseCommitish: 'main', targetCommitish: '.', baseMode: 'merge-base', retained: true },
-      'push',
-    );
+    writeReviewLocation({ baseCommitish: 'base', targetCommitish: '.', reviewName: 'task-a' });
+    writeReviewLocation({
+      baseCommitish: 'main',
+      targetCommitish: '.',
+      baseMode: 'merge-base',
+      retained: true,
+    });
     expect(new URLSearchParams(window.location.search).has('review')).toBe(false);
     expect(readReviewLocation()).toEqual({
       baseCommitish: 'main',
@@ -63,27 +56,21 @@ describe('review browser locations', () => {
     });
   });
 
-  it('keeps the resolved review of an entry whose fragment a comment link rewrites', () => {
-    window.history.replaceState(null, '', '/?base=HEAD&target=.');
-    writeReviewLocation({ baseCommitish: 'HEAD', targetCommitish: '.' }, 'replace', {
-      baseCommitish: 'abc123',
-      targetCommitish: '.',
-    });
-    writeLocationHash('#thread=t1', 'replace');
-    writeLocationHash('#thread=t2', 'push');
+  it('writes reviews and fragments into the current history entry, keeping its state', () => {
+    const entries = window.history.length;
+    writeReviewLocation({ baseCommitish: '', targetCommitish: '', reviewName: 'task-b' });
+    writeLocationHash('#thread=t2');
+    expect(window.location.search).toBe('?theme=dark&review=task-b');
     expect(window.location.hash).toBe('#thread=t2');
-    expect(readReviewHistoryLocation()).toEqual({
-      baseCommitish: 'abc123',
-      targetCommitish: '.',
-      retained: true,
-    });
+    expect(window.history.state).toEqual({ kept: true });
+    expect(window.history.length).toBe(entries);
   });
 
   it("drops a comment link's place when the review changes, and keeps it otherwise", () => {
     window.history.replaceState(null, '', '/?review=a#gavel-token=k&thread=t2');
-    writeReviewLocation({ baseCommitish: '', targetCommitish: '', reviewName: 'a' }, 'replace');
+    writeReviewLocation({ baseCommitish: '', targetCommitish: '', reviewName: 'a' });
     expect(window.location.hash).toBe('#gavel-token=k&thread=t2');
-    writeReviewLocation({ baseCommitish: '', targetCommitish: '', reviewName: 'b' }, 'replace');
+    writeReviewLocation({ baseCommitish: '', targetCommitish: '', reviewName: 'b' });
     expect(window.location.search).toBe('?review=b');
     expect(window.location.hash).toBe('#gavel-token=k');
   });

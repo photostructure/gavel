@@ -1430,8 +1430,9 @@ describe('App Component - Approval celebration', () => {
         approvalReadGate = verdict ? null : approvalReadGate;
         return (gate ?? Promise.resolve()).then(() => Response.json(verdict ? { verdict } : {}));
       }
+      // The revision menu, which switches comparisons, needs these.
       if (url.includes('/api/revisions')) {
-        return Promise.resolve(new Response(null, { status: 404 }));
+        return Promise.resolve(Response.json({ specialOptions: [], branches: [], commits: [] }));
       }
       if (url.startsWith('/api/diff')) {
         const params = new URL(url, 'http://localhost').searchParams;
@@ -1457,28 +1458,29 @@ describe('App Component - Approval celebration', () => {
     vi.restoreAllMocks();
   });
 
-  const navigate = (search: string) => {
-    act(() => {
-      window.history.pushState(null, '', `/${search}`);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
+  // Opens another comparison from the revision menu, as the reviewer would.
+  const pickRevision = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /^Revision menu:/ }));
+    fireEvent.click(await screen.findByRole('button', { name }));
   };
+  const requestedBase = () => new URLSearchParams(window.location.search).get('base');
   const approveButton = () => screen.getByRole('button', { name: /^(Approve|Approved)$/ });
 
   // Before the burst was fired from the click handler, returning to an approved
   // review remounted the celebration and fired a second burst with no click.
   it('fires one burst per approval, not again when returning to an approved review', async () => {
+    window.history.replaceState(null, '', '/?base=HEAD%5E&target=HEAD');
     renderApp();
     await waitFor(() => expect(approveButton()).toBeEnabled());
     fireEvent.click(approveButton());
     await waitFor(() => expect(approveButton()).toHaveTextContent(/^Approved$/));
     expect(bursts).toBe(1);
 
-    navigate('?base=main&target=feature');
-    await waitFor(() => expect(window.location.search).toContain('base=main'));
+    await pickRevision('HEAD...Uncommitted (merge-base)');
+    await waitFor(() => expect(requestedBase()).toBe('HEAD'));
     await waitFor(() => expect(approveButton()).toHaveTextContent(/^Approve$/));
 
-    navigate(`?base=${mockDiffResponse.baseCommitish}&target=HEAD`);
+    await pickRevision('HEAD');
     await waitFor(() => expect(approveButton()).toHaveTextContent(/^Approved$/));
     expect(bursts).toBe(1);
 
@@ -1501,8 +1503,8 @@ describe('App Component - Approval celebration', () => {
     );
     await waitFor(() => expect(approvalReadGate).toBeNull());
 
-    navigate('?base=main&target=feature');
-    await waitFor(() => expect(window.location.search).toContain('base=main'));
+    await pickRevision('HEAD');
+    await waitFor(() => expect(requestedBase()).toBe('HEAD^'));
     await waitFor(() => expect(approveButton()).toHaveTextContent(/^Approve$/));
     await act(async () => releaseRead());
 
@@ -1522,8 +1524,8 @@ describe('App Component - Approval celebration', () => {
       expect(sentOps()).toEqual([expect.objectContaining({ verdict: 'approve' })]),
     );
 
-    navigate('?base=main&target=feature');
-    await waitFor(() => expect(window.location.search).toContain('base=main'));
+    await pickRevision('HEAD');
+    await waitFor(() => expect(requestedBase()).toBe('HEAD^'));
     await waitFor(() => expect(approveButton()).toHaveTextContent(/^Approve$/));
     await act(async () => {
       releaseApprovalPost();
@@ -2652,7 +2654,7 @@ describe('App Component - Review navigation', () => {
     expect(commentContext().slice(0, 2)).toEqual(['base-a', '.']);
   });
 
-  it('restores the earlier comment context with browser Back and Forward', async () => {
+  it('picks a revision from the menu without adding a history entry', async () => {
     const reviewA = {
       ...mockDiffResponse,
       baseCommitish: 'base-a',
@@ -2683,146 +2685,12 @@ describe('App Component - Review navigation', () => {
     });
     renderApp();
     fireEvent.click(await screen.findByRole('button', { name: /Revision menu:/ }));
+    const entries = window.history.length;
     fireEvent.click(await screen.findByRole('button', { name: 'HEAD' }));
     await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-b', 'tip-b']));
-    await act(async () => window.history.back());
-    await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-a', '.']));
-    await act(async () => window.history.forward());
-    await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-b', 'tip-b']));
+    expect(new URLSearchParams(window.location.search).get('target')).toBe('HEAD');
+    expect(window.history.length).toBe(entries);
   });
-
-  it.each([undefined, 'merge-base'] as const)(
-    'restores resolved history after refs advance (mode=%s)',
-    async (baseMode) => {
-      let refsMoved = false;
-      const reviewA = {
-        ...mockDiffResponse,
-        baseCommitish: 'base-a',
-        targetCommitish: '.',
-        requestedBaseCommitish: 'HEAD',
-        requestedTargetCommitish: '.',
-        requestedBaseMode: baseMode,
-      };
-      const reviewB = {
-        ...mockDiffResponse,
-        baseCommitish: 'base-b',
-        targetCommitish: 'tip-b',
-        requestedBaseCommitish: 'HEAD^',
-        requestedTargetCommitish: 'HEAD',
-      };
-      vi.mocked(global.fetch).mockImplementation((input) => {
-        const url = new URL(String(input), window.location.origin);
-        let payload: unknown = {};
-        if (url.pathname === '/api/diff') {
-          payload = ['HEAD', 'tip-b'].includes(url.searchParams.get('target') ?? '')
-            ? {
-                ...reviewB,
-                targetCommitish:
-                  refsMoved && url.searchParams.get('target') === 'HEAD' ? 'moved-tip' : 'tip-b',
-              }
-            : {
-                ...reviewA,
-                requestedBaseCommitish: url.searchParams.get('base') ?? 'HEAD',
-                baseCommitish:
-                  refsMoved &&
-                  (url.searchParams.get('base') !== 'base-a' ||
-                    (baseMode === 'merge-base' && url.searchParams.get('retainedReview') !== '1'))
-                    ? 'moved-base'
-                    : 'base-a',
-              };
-        } else if (url.pathname === '/api/revisions') {
-          payload = { specialOptions: [], branches: [], commits: [] };
-        } else if (url.pathname === '/api/comments-json') {
-          payload = { version: 0, cursor: 'test:0', threads: [] };
-        }
-        return Promise.resolve({ ok: true, json: async () => payload } as Response);
-      });
-      renderApp();
-      fireEvent.click(await screen.findByRole('button', { name: /Revision menu:/ }));
-      fireEvent.click(await screen.findByRole('button', { name: 'HEAD' }));
-      await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-b', 'tip-b']));
-      refsMoved = true;
-      await act(async () => window.history.back());
-      await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-a', '.']));
-      expect(new URLSearchParams(window.location.search).get('base')).toBe('HEAD');
-      await act(async () => window.history.forward());
-      await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-b', 'tip-b']));
-    },
-  );
-
-  it.each([undefined, 'merge-base'] as const)(
-    'preserves symbolic refs on refresh after history restoration (mode=%s)',
-    async (baseMode) => {
-      let refsMoved = false;
-      const reviewA = {
-        ...mockDiffResponse,
-        baseCommitish: 'base-a',
-        targetCommitish: '.',
-        requestedBaseCommitish: 'HEAD',
-        requestedTargetCommitish: '.',
-        requestedBaseMode: baseMode,
-      };
-      const reviewB = {
-        ...mockDiffResponse,
-        baseCommitish: 'base-b',
-        targetCommitish: 'tip-b',
-        requestedBaseCommitish: 'HEAD^',
-        requestedTargetCommitish: 'HEAD',
-      };
-      vi.mocked(global.fetch).mockImplementation((input) => {
-        const url = new URL(String(input), window.location.origin);
-        let payload: unknown = {};
-        if (url.pathname === '/api/diff') {
-          payload = ['HEAD', 'tip-b'].includes(url.searchParams.get('target') ?? '')
-            ? {
-                ...reviewB,
-                targetCommitish:
-                  refsMoved && url.searchParams.get('target') === 'HEAD' ? 'moved-tip' : 'tip-b',
-              }
-            : {
-                ...reviewA,
-                requestedBaseCommitish: url.searchParams.get('base') ?? 'HEAD',
-                baseCommitish:
-                  refsMoved &&
-                  (url.searchParams.get('base') !== 'base-a' ||
-                    (baseMode === 'merge-base' && url.searchParams.get('retainedReview') !== '1'))
-                    ? 'moved-base'
-                    : 'base-a',
-              };
-        } else if (url.pathname === '/api/revisions') {
-          payload = { specialOptions: [], branches: [], commits: [] };
-        } else if (url.pathname === '/api/comments-json') {
-          payload = { version: 0, cursor: 'test:0', threads: [] };
-        }
-        return Promise.resolve({ ok: true, json: async () => payload } as Response);
-      });
-      const view = renderApp();
-      fireEvent.click(await screen.findByRole('button', { name: /Revision menu:/ }));
-      fireEvent.click(await screen.findByRole('button', { name: 'HEAD' }));
-      await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-b', 'tip-b']));
-      refsMoved = true;
-      await act(async () => window.history.back());
-      await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-a', '.']));
-      expect(new URLSearchParams(window.location.search).get('base')).toBe('HEAD');
-      await openDiffSettings();
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore Whitespace' }));
-      await waitFor(() => {
-        const calls = vi
-          .mocked(global.fetch)
-          .mock.calls.filter(([url]) => String(url).startsWith('/api/diff'));
-        expect(
-          new URL(String(calls.at(-1)?.[0]), window.location.origin).searchParams.get(
-            'ignoreWhitespace',
-          ),
-        ).toBe('false');
-      });
-      await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-a', '.']));
-      expect(new URLSearchParams(window.location.search).get('base')).toBe('HEAD');
-      view.unmount();
-      renderApp();
-      await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['moved-base', '.']));
-    },
-  );
 });
 
 describe('App Component - Retained conversation contexts', () => {
@@ -3014,7 +2882,10 @@ describe('App Component - Retained conversation contexts', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'HEAD' }));
       await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-b', 'tip-b']));
       if (returnToOriginal) {
-        await act(async () => window.history.back());
+        fireEvent.click(screen.getByRole('button', { name: /Revision menu:/ }));
+        fireEvent.click(
+          await screen.findByRole('button', { name: 'HEAD...Uncommitted (merge-base)' }),
+        );
         await waitFor(() => expect(commentContext().slice(0, 2)).toEqual(['base-a', '.']));
       }
       vi.mocked(useDiffComments).mockClear();

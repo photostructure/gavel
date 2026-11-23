@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -83,7 +83,8 @@ describe('review conversation navigation with browser storage', () => {
     await waitFor(() => expect(loadingOtherReview).toBe(true));
     serverThreads.push(thread('concurrent', 'Agent replied while this review was away'));
     version += 1;
-    await act(async () => window.history.back());
+    fireEvent.click(screen.getByRole('button', { name: /Revision menu:/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'HEAD...Uncommitted (merge-base)' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Conversation' }));
     expect(await screen.findByText('Agent replied while this review was away')).toBeVisible();
     expect(serverThreads.map((entry) => entry.id)).toContain('concurrent');

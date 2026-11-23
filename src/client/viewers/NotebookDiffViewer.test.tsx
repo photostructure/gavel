@@ -148,6 +148,23 @@ describe('NotebookDiffViewer', () => {
     expect(rel).not.toHaveAttribute('target');
   });
 
+  // A native fragment navigation adds a history entry, after which the verdict toast cannot close
+  // the page; rendered cells give their headings no IDs to scroll to anyway.
+  it('follows no same-page fragment link, so it adds no history entry', async () => {
+    const linkNotebook = JSON.stringify({
+      cells: [{ cell_type: 'markdown', source: ['[Install](#install)\n'], metadata: {} }],
+      metadata: {},
+      nbformat: 4,
+      nbformat_minor: 5,
+    });
+    (global.fetch as any).mockResolvedValue({ ok: true, text: async () => linkNotebook });
+    renderViewer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Full Preview' }));
+    const install = await screen.findByRole('link', { name: 'Install' });
+    expect(install).toHaveAttribute('href', '#install');
+    expect(fireEvent.click(install)).toBe(false);
+  });
+
   it('does not show Full Preview tab when notebook content cannot be fetched', async () => {
     (global.fetch as any).mockResolvedValue({
       ok: false,

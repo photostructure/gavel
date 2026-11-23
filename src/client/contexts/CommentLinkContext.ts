@@ -2,9 +2,8 @@ import { createContext } from 'react';
 
 import type { DiffSelection } from '../../types/diff';
 
-/** The thread a link was written in, and its review when that is not the open one. */
+/** Where a link was written: the review of its thread when that is not the open one. */
 export interface CommentLinkSource {
-  threadId: string;
   review?: DiffSelection;
   /** The thread belongs to a review an agent deleted, so its relative links point nowhere. */
   deleted?: true;

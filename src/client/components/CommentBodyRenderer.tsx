@@ -11,6 +11,7 @@ import { parseCommentLink } from '../utils/commentLinks';
 import { reviewHref } from '../utils/reviewNavigation';
 import {
   extractMarkdownText,
+  fragmentLinkClick,
   isElementWithCodeProps,
   isExternalUrl,
   isSafeUrl,
@@ -181,6 +182,7 @@ const getCommentMarkdownComponents = (
         href={safeHref}
         target={isExternal ? '_blank' : undefined}
         rel={isExternal ? 'noreferrer' : undefined}
+        onClick={fragmentLinkClick(safeHref)}
         className={LINK_CLASS}
       >
         {children}
@@ -272,7 +274,7 @@ const getCommentMarkdownComponents = (
 
 interface CommentBodyRendererProps {
   body: string;
-  // The thread this body belongs to, so a followed link can bring Back here.
+  // Set for a comment in a thread, so its relative links point into the thread's review.
   linkSource?: CommentLinkSource;
   originalCode?: string;
   filename?: string;
@@ -330,11 +332,11 @@ export function CommentBodyRenderer({
   }, [body, originalCode]);
 
   const follow = useContext(CommentLinkContext);
-  const threadId = linkSource?.threadId;
+  const inThread = linkSource !== undefined;
   const linkReview = linkSource?.review;
   const links = useMemo(() => {
     if (!follow) return null;
-    const source = threadId === undefined ? undefined : { threadId, review: linkReview };
+    const source = inThread ? { review: linkReview } : undefined;
     return {
       follow: (href: string) => follow(href, source),
       // A relative link in another review's comment points into that review, so a modified
@@ -342,7 +344,7 @@ export function CommentBodyRenderer({
       linkHref: (href: string) =>
         linkReview && href.startsWith('#') ? reviewHref(linkReview, href) : href,
     };
-  }, [follow, threadId, linkReview]);
+  }, [follow, inThread, linkReview]);
   const markdownComponents = useMemo(
     () => getCommentMarkdownComponents(syntaxTheme, links),
     [syntaxTheme, links],

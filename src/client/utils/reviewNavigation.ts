@@ -25,69 +25,15 @@ export function readReviewLocation(): ReviewSelection | null {
   };
 }
 
-/** Restore a resolved history entry; initial page loads keep following the URL refs. */
-export function readReviewHistoryLocation(): ReviewSelection | null {
-  const state: unknown = window.history.state;
-  if (state && typeof state === 'object' && 'gavelReview' in state) {
-    const saved = state.gavelReview;
-    if (
-      saved &&
-      typeof saved === 'object' &&
-      'href' in saved &&
-      saved.href === window.location.href &&
-      'selection' in saved
-    ) {
-      const selection = saved.selection;
-      if (
-        selection &&
-        typeof selection === 'object' &&
-        'baseCommitish' in selection &&
-        typeof selection.baseCommitish === 'string' &&
-        'targetCommitish' in selection &&
-        typeof selection.targetCommitish === 'string' &&
-        (!('baseMode' in selection) ||
-          selection.baseMode === 'direct' ||
-          selection.baseMode === 'merge-base')
-      ) {
-        return {
-          ...createDiffSelection(
-            selection.baseCommitish,
-            selection.targetCommitish,
-            'baseMode' in selection && selection.baseMode === 'merge-base'
-              ? 'merge-base'
-              : undefined,
-            'reviewName' in selection && typeof selection.reviewName === 'string'
-              ? selection.reviewName
-              : undefined,
-          ),
-          retained: true,
-        };
-      }
-    }
-  }
-  return readReviewLocation();
-}
+// Navigating within the page replaces the current history entry and never adds one, so a script
+// can still close the tab: Chrome honours window.close() in a tab that no script opened only
+// while its history holds a single entry. Unrelated history state is kept.
 
-/**
- * Sets the URL fragment (a comment link's place) in a new or the current history entry. An
- * entry that remembered its resolved review keeps it, since the review has not changed.
- */
-export function writeLocationHash(hash: string, mode: 'push' | 'replace'): void {
+/** Sets the URL fragment (a comment link's place). */
+export function writeLocationHash(hash: string): void {
   const url = new URL(window.location.href);
   url.hash = hash;
-  const previous: unknown = window.history.state;
-  const state =
-    previous &&
-    typeof previous === 'object' &&
-    'gavelReview' in previous &&
-    previous.gavelReview &&
-    typeof previous.gavelReview === 'object' &&
-    'href' in previous.gavelReview &&
-    previous.gavelReview.href === window.location.href
-      ? { ...previous, gavelReview: { ...previous.gavelReview, href: url.href } }
-      : previous;
-  if (mode === 'push') window.history.pushState(state, '', url);
-  else window.history.replaceState(state, '', url);
+  window.history.replaceState(window.history.state, '', url);
 }
 
 function setReviewParams(params: URLSearchParams, selection: ReviewSelection): void {
@@ -114,24 +60,12 @@ export function reviewHref(selection: DiffSelection, fragment: string): string {
   return `?${params}${fragment}`;
 }
 
-export function writeReviewLocation(
-  selection: ReviewSelection,
-  mode: 'push' | 'replace',
-  resolvedSelection?: ReviewSelection,
-): void {
+export function writeReviewLocation(selection: ReviewSelection): void {
   const url = new URL(window.location.href);
   setReviewParams(url.searchParams, selection);
-  // Preserve unrelated URL parameters, fragments and history state, except that a comment
-  // link's place belongs to the review it was in.
+  // Preserve unrelated URL parameters and fragments, except that a comment link's place belongs
+  // to the review it was in.
   if (url.search !== window.location.search) url.hash = withoutLinkPlace(url.hash);
-  if (mode === 'replace' && url.href === window.location.href && !resolvedSelection) return;
-  const previous: unknown = window.history.state;
-  const state = resolvedSelection
-    ? {
-        ...(previous && typeof previous === 'object' ? previous : {}),
-        gavelReview: { href: url.href, selection: resolvedSelection },
-      }
-    : previous;
-  if (mode === 'push') window.history.pushState(state, '', url);
-  else window.history.replaceState(state, '', url);
+  if (url.href === window.location.href) return;
+  window.history.replaceState(window.history.state, '', url);
 }

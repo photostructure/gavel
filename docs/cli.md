@@ -135,11 +135,10 @@ to a thread posted later. Gavel assumes thread IDs are unique across a server's
 reviews, so prefix them with the review name. A link in another review's comment,
 shown in **Conversation**, points into that comment's review.
 
-Each jump adds a browser history entry, so Back returns to the comment the link was
-in, and the page URL keeps the place. For a link in another review's comment, Back
-returns to the review you were reading instead. When gavel cannot follow a link (no
-such thread, file, or named review, or a line the diff cannot show), it says why at
-the bottom of the page. A named review holds only its captured hunks, so link only
+A jump writes its place into the page URL without adding a browser history entry, so
+Back does not return to the comment the link was in. When gavel cannot follow a link
+(no such thread, file, or named review, or a line the diff cannot show), it says why
+at the bottom of the page. A named review holds only its captured hunks, so link only
 to lines inside them. A line past the end of a file is not detected: the view waits
 at the top of the file. The cursor lands on the last line of a range, where a
 comment on that range shows. A range link opens hidden context around that last line;

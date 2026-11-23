@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type MouseEventHandler } from 'react';
 
 import { getFileExtension } from '../../utils/fileUtils';
 
@@ -15,6 +15,16 @@ export const isSafeUrl = (url: string) =>
   /^(https?:|mailto:|#|\.{0,2}\/(?![/\\]))/i.test(url.trim());
 
 export const isExternalUrl = (url: string) => /^https?:/i.test(url);
+
+const cancelClick: MouseEventHandler<HTMLAnchorElement> = (event) => event.preventDefault();
+
+/**
+ * The click handler for a rendered link: a same-page `#fragment` link goes nowhere. A native
+ * fragment navigation would add a history entry, after which the verdict toast cannot close the
+ * page (see reviewNavigation.ts), and rendered Markdown gives its headings no IDs to scroll to.
+ */
+export const fragmentLinkClick = (url: string): MouseEventHandler<HTMLAnchorElement> | undefined =>
+  url.startsWith('#') ? cancelClick : undefined;
 
 export const isElementWithCodeProps = (
   node: React.ReactNode,

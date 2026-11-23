@@ -359,7 +359,7 @@ function ThreadMessageItem({
             )}
             <CommentBodyRenderer
               body={message.body}
-              linkSource={{ threadId, review: linkReview }}
+              linkSource={{ review: linkReview }}
               originalCode={originalCode}
               filename={filename}
               syntaxTheme={syntaxTheme}

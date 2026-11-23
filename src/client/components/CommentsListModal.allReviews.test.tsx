@@ -185,10 +185,7 @@ describe('conversations across reviews', () => {
     );
     fireEvent.click(screen.getByRole('radio', { name: 'All reviews' }));
     fireEvent.click(screen.getByRole('link', { name: 'next' }));
-    expect(follow).toHaveBeenCalledWith(
-      '#thread=t9',
-      expect.objectContaining({ threadId: 'linked', deleted: true }),
-    );
+    expect(follow).toHaveBeenCalledWith('#thread=t9', expect.objectContaining({ deleted: true }));
   });
 
   it("labels a deleted review's threads and does not open them", () => {

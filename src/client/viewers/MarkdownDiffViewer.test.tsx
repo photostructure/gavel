@@ -394,6 +394,21 @@ describe('MarkdownDiffViewer', () => {
     expect(rel).not.toHaveAttribute('target');
   });
 
+  // A native fragment navigation adds a history entry, after which the verdict toast cannot close
+  // the page; the preview's headings have no IDs to scroll to anyway.
+  it('follows no same-page fragment link, so it adds no history entry', async () => {
+    (global.fetch as any).mockResolvedValue({
+      ok: true,
+      text: async () => '[Install](#install) [rel](./docs/a.md)',
+    });
+    renderViewer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Full Preview' }));
+    const install = await screen.findByRole('link', { name: 'Install' });
+    expect(install).toHaveAttribute('href', '#install');
+    expect(fireEvent.click(install)).toBe(false);
+    expect(fireEvent.click(screen.getByRole('link', { name: 'rel' }))).toBe(true);
+  });
+
   it('falls back to code when Mermaid rendering fails', async () => {
     document.documentElement.setAttribute('data-theme', 'dark');
     vi.mocked(mermaid.render).mockRejectedValueOnce(new Error('Parse error'));

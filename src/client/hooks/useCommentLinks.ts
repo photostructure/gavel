@@ -56,9 +56,8 @@ function placeFromLocation(): CommentLinkPlace | { error: string } | null {
 
 /**
  * Follows gavel links in comment bodies (see commentLinks.ts) and the place the page URL
- * names. Each followed link to a new place adds a history entry and marks the entry it
- * leaves with the link's own thread, so Back returns there. A link in another review's comment (shown in
- * Conversation) leaves that entry as it was, since the open review lacks that thread.
+ * names, including a fragment the reader types into the address bar. A followed link writes its
+ * place into the current history entry rather than adding one (see reviewNavigation.ts).
  */
 export function useCommentLinks(options: UseCommentLinksOptions) {
   const latest = useRef(options);
@@ -174,22 +173,10 @@ export function useCommentLinks(options: UseCommentLinksOptions) {
         run = resolution.run;
       }
       setNotice(null);
+      if (switches && target) switchReview(target);
+      // Switching review drops the old review's place from the URL; this link's is the new one's.
       const hash = linkPlaceFragment(link.place);
-      // A link to the place already shown adds no entry and leaves the current one alone.
-      if (switches || hash !== window.location.hash) {
-        if (source && !source.review)
-          writeLocationHash(
-            linkPlaceFragment({ kind: 'thread', threadId: source.threadId }),
-            'replace',
-          );
-        // Switching review adds the link's entry itself.
-        if (!switches) writeLocationHash(hash, 'push');
-      }
-      if (switches && target) {
-        switchReview(target);
-        // Switching review drops the old review's place from the URL; this link's is the new one's.
-        writeLocationHash(hash, 'replace');
-      }
+      if (switches || hash !== window.location.hash) writeLocationHash(hash);
       if (run) run();
       else if (link.place) setPending({ place: link.place, afterSwitch: switches });
     },

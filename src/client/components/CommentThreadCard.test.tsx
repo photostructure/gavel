@@ -942,7 +942,7 @@ describe('reply read state', () => {
     it('still follows the gavel link', () => {
       const { follow } = renderLinked();
       fireEvent.click(screen.getByRole('link', { name: 'the parser' }));
-      expect(follow).toHaveBeenCalledWith('#thread=tour-2', { threadId: 'thread-1' });
+      expect(follow).toHaveBeenCalledWith('#thread=tour-2', { review: undefined });
     });
 
     it("leaves another review's reply to its read controls, as a click on its text does", () => {

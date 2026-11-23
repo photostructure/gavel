@@ -208,7 +208,7 @@ describe('CommentBodyRenderer', () => {
       render(
         <CommentLinkContext.Provider value={follow}>
           <div onClick={outerClick}>
-            <CommentBodyRenderer body={body} linkSource={{ threadId: 'tour-1' }} />
+            <CommentBodyRenderer body={body} linkSource={{}} />
           </div>
         </CommentLinkContext.Provider>,
       );
@@ -216,17 +216,27 @@ describe('CommentBodyRenderer', () => {
     };
 
     it.each(['#thread=tour-2', '?review=api-split#thread=tour-1', '#file=a.ts&line=x'])(
-      'hands %s to the router with the thread it is in, and keeps the click from the card',
+      'hands %s to the router as written in a thread, and keeps the click from the card',
       (href) => {
         const { follow, outerClick } = renderWithRouter(`[next](${href})`);
         const anchor = screen.getByRole('link', { name: 'next' });
         expect(anchor).toHaveAttribute('href', href);
         expect(anchor).not.toHaveAttribute('target');
         expect(fireEvent.click(anchor)).toBe(false);
-        expect(follow).toHaveBeenCalledWith(href, { threadId: 'tour-1' });
+        expect(follow).toHaveBeenCalledWith(href, { review: undefined });
         expect(outerClick).not.toHaveBeenCalled();
       },
     );
+
+    // A native fragment navigation adds a history entry, after which the verdict toast cannot close
+    // the page; comment headings have no IDs to scroll to anyway.
+    it('follows no same-page fragment link that is not a gavel link', () => {
+      const { follow } = renderWithRouter('[Usage](#usage)');
+      const anchor = screen.getByRole('link', { name: 'Usage' });
+      expect(anchor).toHaveAttribute('href', '#usage');
+      expect(fireEvent.click(anchor)).toBe(false);
+      expect(follow).not.toHaveBeenCalled();
+    });
 
     it("points a relative link in another named review's comment into that review", () => {
       const follow = vi.fn();
@@ -235,7 +245,7 @@ describe('CommentBodyRenderer', () => {
         <CommentLinkContext.Provider value={follow}>
           <CommentBodyRenderer
             body="[next](#thread=t5) [api](?review=api#thread=t1)"
-            linkSource={{ threadId: 't4', review }}
+            linkSource={{ review }}
           />
         </CommentLinkContext.Provider>,
       );
@@ -249,7 +259,7 @@ describe('CommentBodyRenderer', () => {
         '?review=api#thread=t1',
       );
       fireEvent.click(screen.getByRole('link', { name: 'next' }));
-      expect(follow).toHaveBeenCalledWith('#thread=t5', { threadId: 't4', review });
+      expect(follow).toHaveBeenCalledWith('#thread=t5', { review });
     });
 
     it("points a relative link in another Git comparison's comment into that comparison", () => {
@@ -259,7 +269,6 @@ describe('CommentBodyRenderer', () => {
           <CommentBodyRenderer
             body="[next](#thread=t5)"
             linkSource={{
-              threadId: 't4',
               review: { baseCommitish: 'abc123', targetCommitish: '.', baseMode: 'merge-base' },
             }}
           />

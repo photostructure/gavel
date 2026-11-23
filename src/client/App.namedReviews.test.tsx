@@ -396,10 +396,12 @@ describe('named captures in the browser', () => {
         }
       }
       if (switchTask) {
-        await act(async () => {
-          window.history.pushState(null, '', '/?review=task-b');
-          window.dispatchEvent(new PopStateEvent('popstate'));
-        });
+        fireEvent.click(
+          within(screen.getByRole('navigation', { name: 'Reviews on this server' })).getByRole(
+            'button',
+            { name: /^task-b,/ },
+          ),
+        );
         await waitFor(() =>
           expect(screen.getByRole('status', { name: 'Named review capture' })).toHaveTextContent(
             'task-b',
@@ -492,10 +494,12 @@ describe('named captures in the browser', () => {
     try {
       await user.hover(viewed.closest('[data-file-path]')!);
       await user.keyboard('v');
-      await act(async () => {
-        window.history.pushState(null, '', '/?review=task-b');
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      });
+      await user.click(
+        within(screen.getByRole('navigation', { name: 'Reviews on this server' })).getByRole(
+          'button',
+          { name: /^task-b,/ },
+        ),
+      );
       await waitFor(() =>
         expect(screen.getByRole('status', { name: 'Named review capture' })).toHaveTextContent(
           'task-b',
@@ -1597,38 +1601,19 @@ describe('named captures in the browser', () => {
     ).toBeVisible();
   });
 
-  it('switches reviews from the tabs with a history entry, so Back returns to the previous review', async () => {
+  // A tab whose history holds one entry is one the verdict toast's Close page can close.
+  it('switches reviews from the tabs without adding a history entry', async () => {
     fixture();
     renderApp();
     const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
     const entries = window.history.length;
     fireEvent.click(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' }));
-    await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
-    expect(window.history.length).toBe(entries + 1);
-    await act(async () => {
-      const popped = new Promise((resolve) =>
-        window.addEventListener('popstate', resolve, { once: true }),
-      );
-      window.history.back();
-      await popped;
-    });
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Named review capture' })).toHaveTextContent(
-        'task-a',
+        'task-b',
       ),
     );
-  });
-
-  it('adds no history entry when the tab of the open review is clicked', async () => {
-    fixture();
-    renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    await waitFor(() =>
-      expect(JSON.stringify(window.history.state)).toContain('"reviewName":"task-a"'),
-    );
-    const entries = window.history.length;
-    fireEvent.click(within(bar).getByRole('button', { name: /^task-a,/ }));
-    await act(async () => {});
+    expect(window.location.search).toBe('?review=task-b');
     expect(window.history.length).toBe(entries);
   });
 
@@ -1884,7 +1869,7 @@ describe('after a verdict', () => {
     const entries = window.history.length;
     fireEvent.click(within(nextStep()).getByRole('button', { name: 'Switch to task-b' }));
     await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
-    expect(window.history.length).toBe(entries + 1);
+    expect(window.history.length).toBe(entries);
     expect(screen.queryByRole('dialog', { name: 'Next step' })).not.toBeInTheDocument();
   });
 

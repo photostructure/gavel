@@ -176,9 +176,9 @@ lines, use the user's language, and exclude credentials.
 For more than a few hunks, link comments into a tour. Prefix thread `id`s with
 the review name so they are unique across the server. Links can target
 `[next](#thread=<id>)`, `[parser](#file=<path>&line=40-52)` (add `&side=old` for
-deletions), or `[API half](?review=<name>#thread=<id>)`. Back returns to the source;
-unfollowable links show a notice. Link only to captured hunks. End `--why` with
-the tour's first link, such as `Start here: [parser](#thread=<id>)`.
+deletions), or `[API half](?review=<name>#thread=<id>)`. Unfollowable links show a
+notice. Link only to captured hunks. End `--why` with the tour's first link, such as
+`Start here: [parser](#thread=<id>)`.
 
 Supply a Conventional Commit via `--commit-message`, and via `--why` the summary
 that [the `--why` summary](references/summary.md) describes. Identify inferred

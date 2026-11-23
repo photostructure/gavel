@@ -105,7 +105,6 @@ import { isLargeDiffFile } from './utils/diffUtils';
 import { fileCanExpandHiddenLines } from './viewers/registry';
 import {
   readReviewLocation,
-  readReviewHistoryLocation,
   writeReviewLocation,
   type ReviewSelection,
 } from './utils/reviewNavigation';
@@ -245,8 +244,7 @@ function App() {
   // Each named review's ID in the latest snapshot. A rename keeps the ID; a delete moves it to
   // deletedReviews.
   const reviewIdsRef = useRef(new Map<string, string>());
-  // Follows a rename or delete of the open review, replacing its history entry; set once
-  // handleRevisionChange exists.
+  // Follows a rename or delete of the open review; set once handleRevisionChange exists.
   const switchReviewRef = useRef<((selection: ReviewSelection) => void) | null>(null);
   // Ends the latest approval celebration early.
   const stopCelebrationRef = useRef<(() => void) | null>(null);
@@ -262,7 +260,6 @@ function App() {
   currentRequestedBaseModeRef.current = diffData?.requestedBaseMode ?? selectedRevision.baseMode;
   const selectedRevisionRef = useRef(selectedRevision);
   selectedRevisionRef.current = selectedRevision;
-  const preserveReviewLocationRef = useRef(false);
   const diffRequestIdRef = useRef(0);
   const activeDiffAbortControllerRef = useRef<AbortController | null>(null);
   const resolvedSelection = useMemo<DiffSelection | null>(() => {
@@ -1503,7 +1500,7 @@ function App() {
   };
 
   const fetchDiffData = useCallback(
-    async (selection?: ReviewSelection, preserveLocation = preserveReviewLocationRef.current) => {
+    async (selection?: ReviewSelection) => {
       const requestId = diffRequestIdRef.current + 1;
       diffRequestIdRef.current = requestId;
       activeDiffAbortControllerRef.current?.abort();
@@ -1544,25 +1541,16 @@ function App() {
         setDiffDataVersion((prev) => prev + 1);
         const requestedBase = data.requestedBaseCommitish ?? data.baseCommitish;
         const requestedTarget = data.requestedTargetCommitish ?? data.targetCommitish;
-        if (requestedBase && requestedTarget && !preserveLocation) {
-          writeReviewLocation(
-            {
-              ...createDiffSelection(
-                requestedBase,
-                requestedTarget,
-                data.requestedBaseMode,
-                data.capture?.name,
-              ),
-              ...(requestedSelection?.retained ? { retained: true as const } : {}),
-            },
-            'replace',
-            createDiffSelection(
-              data.baseCommitish ?? requestedBase,
-              data.targetCommitish ?? requestedTarget,
+        if (requestedBase && requestedTarget) {
+          writeReviewLocation({
+            ...createDiffSelection(
+              requestedBase,
+              requestedTarget,
               data.requestedBaseMode,
               data.capture?.name,
             ),
-          );
+            ...(requestedSelection?.retained ? { retained: true as const } : {}),
+          });
         }
 
         // Update resolved revision state from server response
@@ -1788,8 +1776,7 @@ function App() {
   }, [loadRecentReviews]);
 
   const handleRevisionChange = useCallback(
-    // null when the browser already moved to the review's URL (Back or Forward).
-    async (nextSelection: ReviewSelection, history: 'push' | 'replace' | null = 'push') => {
+    async (nextSelection: ReviewSelection) => {
       // Skip if no actual change. A named review's URL and diff ignore retained, so its tab
       // opens nothing new on the review the page launched with.
       if (
@@ -1801,42 +1788,19 @@ function App() {
 
       // A burst over the review the reviewer has left would celebrate the wrong review.
       stopCelebrationRef.current?.();
-      if (history) writeReviewLocation(nextSelection, history);
-      preserveReviewLocationRef.current = history === null;
+      writeReviewLocation(nextSelection);
 
       hasRequestedSelectionRef.current = true;
       selectedRevisionRef.current = nextSelection;
       setSelectedRevision(nextSelection);
       setLoading(true);
       setError(null);
-      await fetchDiffData(nextSelection, history === null);
+      await fetchDiffData(nextSelection);
     },
     [fetchDiffData],
   );
 
-  useEffect(() => {
-    const restoreReview = () => {
-      // A comment link's entry differs only in its fragment. Restoring its saved resolved
-      // selection would reload the review, and pin a Git comparison to its launch commits.
-      const requested = readReviewLocation();
-      const shown = selectedRevisionRef.current;
-      if (
-        requested &&
-        diffSelectionsEqual(requested, shown) &&
-        (requested.reviewName !== undefined ||
-          Boolean(requested.retained) === Boolean(shown.retained))
-      )
-        return;
-      const selection = readReviewHistoryLocation();
-      if (selection) void handleRevisionChange(selection, null);
-    };
-    window.addEventListener('popstate', restoreReview);
-    return () => window.removeEventListener('popstate', restoreReview);
-  }, [handleRevisionChange]);
-
-  // Following a rename or delete of the open review corrects the entry it is in.
-  switchReviewRef.current = (selection) => void handleRevisionChange(selection, 'replace');
-  // Opening another review adds a history entry, so Back returns to the one before.
+  switchReviewRef.current = (selection) => void handleRevisionChange(selection);
   const openReviewFromTab = useCallback(
     (selection: DiffSelection) => void handleRevisionChange({ ...selection, retained: true }),
     [handleRevisionChange],

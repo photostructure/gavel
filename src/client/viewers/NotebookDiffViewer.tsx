@@ -9,6 +9,7 @@ import { PrismSyntaxHighlighter } from '../components/PrismSyntaxHighlighter';
 import type { MergedChunk } from '../hooks/useExpandedLines';
 import {
   extractMarkdownText,
+  fragmentLinkClick,
   isElementWithCodeProps,
   isExternalUrl,
   isSafeUrl,
@@ -639,6 +640,7 @@ const getMarkdownComponents = (syntaxTheme?: DiffViewerBodyProps['syntaxTheme'])
         href={safeHref}
         target={isExternal ? '_blank' : undefined}
         rel={isExternal ? 'noreferrer' : undefined}
+        onClick={fragmentLinkClick(safeHref)}
         className="text-sky-400 hover:text-sky-300 underline underline-offset-4"
       >
         {children}

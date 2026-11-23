@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,8 +82,7 @@ const tourStart = thread(
 );
 const tourNext = thread('tour-2', 'old', 'The old line. [back to start](#thread=tour-1)');
 
-// A Git comparison (`?base=HEAD&target=.`) when `git` is set, else named reviews.
-function fixture({ git = false, contextUnavailable = false, blobMissing = false } = {}) {
+function fixture({ contextUnavailable = false, blobMissing = false } = {}) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const url = new URL(String(input), window.location.origin);
     const reviewName = url.searchParams.get('review') ?? 'task-a';
@@ -91,7 +90,7 @@ function fixture({ git = false, contextUnavailable = false, blobMissing = false 
     if (url.pathname === '/api/blob/file.md' && blobMissing) {
       return new Response(JSON.stringify({ error: 'File not found' }), { status: 404 });
     }
-    if (url.pathname === '/api/blob/file.md' && !git) {
+    if (url.pathname === '/api/blob/file.md') {
       // The captured file: 45 lines, with the hunk's line 2.
       const side = url.searchParams.get('side');
       const lines = Array.from({ length: 45 }, (_, index) => `line ${index + 1}`);
@@ -100,12 +99,12 @@ function fixture({ git = false, contextUnavailable = false, blobMissing = false 
     }
     if (url.pathname === '/api/diff') {
       payload = {
-        ...(git ? {} : { capture: capture(reviewName) }),
+        capture: capture(reviewName),
         repositoryId: 'repository-one',
         commit: `Review: ${reviewName}`,
-        baseCommitish: git ? 'abc123' : 'base-one',
+        baseCommitish: 'base-one',
         targetCommitish: '.',
-        requestedBaseCommitish: git ? (url.searchParams.get('base') ?? 'HEAD') : 'base-one',
+        requestedBaseCommitish: 'base-one',
         requestedTargetCommitish: '.',
         files: [
           {
@@ -133,10 +132,11 @@ function fixture({ git = false, contextUnavailable = false, blobMissing = false 
     } else if (url.pathname === '/api/revisions') {
       payload = { specialOptions: [], branches: [], commits: [] };
     } else if (url.pathname === '/api/comments-json') {
-      const tour = git
-        ? [tourStart, tourNext].map(({ capture: _capture, ...rest }) => rest)
-        : [tourStart, tourNext];
-      payload = { version: 1, cursor: 'test:1', threads: reviewName === 'task-a' ? tour : [] };
+      payload = {
+        version: 1,
+        cursor: 'test:1',
+        threads: reviewName === 'task-a' ? [tourStart, tourNext] : [],
+      };
     } else if (url.pathname === '/api/review-summary') {
       payload = {
         version: 1,
@@ -168,20 +168,6 @@ const renderApp = () =>
       <App />
     </HotkeysProvider>,
   );
-
-const diffRequests = () =>
-  vi
-    .mocked(fetch)
-    .mock.calls.map(([input]) => String(input))
-    .filter((url) => url.startsWith('/api/diff?'));
-const back = () =>
-  act(async () => {
-    const popped = new Promise((resolve) =>
-      window.addEventListener('popstate', resolve, { once: true }),
-    );
-    window.history.back();
-    await popped;
-  });
 
 // Side by side, the cursor marks the line-number and code cells of one side.
 const cursorText = () =>
@@ -221,10 +207,11 @@ describe('links in comments', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('jumps to another comment, and Back returns to the one the link was in', async () => {
+  it('jumps to another comment without adding a history entry', async () => {
     renderApp();
     scrolled.length = 0;
     behaviors.length = 0;
+    const entries = window.history.length;
     fireEvent.click(await screen.findByRole('link', { name: 'next' }));
     await waitFor(() => expect(cursorText()).toContain('old task-a'));
     expect(window.location.hash).toBe('#thread=tour-2');
@@ -234,13 +221,7 @@ describe('links in comments', () => {
     expect(behaviors).toEqual(['smooth']);
     // A brief ring shows which comment the link led to.
     expect(document.getElementById('comment-thread-tour-2')).toHaveClass('comment-link-glow');
-    const requests = diffRequests();
-
-    await back();
-    expect(window.location.hash).toBe('#thread=tour-1');
-    await waitFor(() => expect(cursorText()).toContain('new task-a'));
-    // Only the place changed, so the review does not reload.
-    expect(diffRequests()).toEqual(requests);
+    expect(window.history.length).toBe(entries);
   });
 
   // Opens Conversation and clicks tour-2 there; it lands as a link to tour-2 does: one scroll,
@@ -272,20 +253,6 @@ describe('links in comments', () => {
     // Viewed collapses the file, and its comment card with it.
     await waitFor(() => expect(document.getElementById('comment-thread-tour-2')).toBeNull());
     await expectPanelClickRingsTour2();
-  });
-
-  it('keeps a Git comparison following its refs when Back returns within it', async () => {
-    window.history.replaceState(null, '', '/?base=HEAD&target=.#gavel-token=token');
-    fixture({ git: true });
-    renderApp();
-    fireEvent.click(await screen.findByRole('link', { name: 'next' }));
-    await waitFor(() => expect(cursorText()).toContain('old task-a'));
-    const requests = diffRequests();
-    await back();
-    await waitFor(() => expect(cursorText()).toContain('new task-a'));
-    // A reload would pin base to abc123, the commit HEAD named at launch.
-    expect(diffRequests()).toEqual(requests);
-    expect(window.location.search).toBe('?base=HEAD&target=.');
   });
 
   it("opens a line outside a named review's hunks from its capture", async () => {
@@ -355,8 +322,9 @@ describe('links in comments', () => {
     expect(notice()).toBeEmptyDOMElement();
   });
 
-  it('opens another named review at the linked line', async () => {
+  it('opens another named review at the linked line without adding a history entry', async () => {
     renderApp();
+    const entries = window.history.length;
     fireEvent.click(await screen.findByRole('link', { name: 'other review' }));
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Named review capture' })).toHaveTextContent(
@@ -366,15 +334,7 @@ describe('links in comments', () => {
     await waitFor(() => expect(cursorText()).toContain('new task-b'));
     expect(new URLSearchParams(window.location.search).get('review')).toBe('task-b');
     expect(window.location.hash).toBe('#file=file.md&line=2');
-
-    await back();
-    await waitFor(() =>
-      expect(screen.getByRole('status', { name: 'Named review capture' })).toHaveTextContent(
-        'task-a',
-      ),
-    );
-    expect(window.location.hash).toBe('#thread=tour-1');
-    await waitFor(() => expect(cursorText()).toContain('new task-a'));
+    expect(window.history.length).toBe(entries);
   });
 
   it('follows a link in the change summary', async () => {
