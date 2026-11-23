@@ -151,6 +151,26 @@ describe('DiffViewer context expansion for line drafts', () => {
     expect(expandAllBetweenChunks).toHaveBeenCalledWith(file, 1, 16);
   });
 
+  it('leaves context hidden when a thread starts there but ends on a shown line', () => {
+    const timestamp = '2026-01-01T00:00:00Z';
+    const expandAllBetweenChunks = vi.fn<ExpandAllBetweenChunks>(async () => {});
+    renderViewer(expandAllBetweenChunks, mergedChunks, undefined, null, file, {
+      // The thread renders under line 21, which the second hunk shows.
+      threads: [
+        {
+          id: 'range-thread',
+          file: 'notes.txt',
+          line: [10, 21],
+          side: 'new',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          messages: [{ id: 'message', body: 'Saved', createdAt: timestamp, updatedAt: timestamp }],
+        },
+      ],
+    });
+    expect(expandAllBetweenChunks).not.toHaveBeenCalled();
+  });
+
   it('does not expand a file whose path is not valid UTF-8, whose content cannot be fetched', () => {
     const { result, unmount } = renderHook(
       () => useCommentDraft({ kind: 'line', filePath: 'notes.txt', side: 'new', lineNumber: 10 }),

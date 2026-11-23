@@ -19,7 +19,7 @@ import { fileCanExpandHiddenLines, fileSidesReadable, getViewerForFile } from '.
 import type { DiffViewerBodyProps } from '../viewers/types';
 
 import { DiffViewerHeader } from './DiffViewerHeader';
-import { anchorsNotShown } from './LineCommentComposer';
+import { anchorsNotShown, lastLineOf } from './LineCommentComposer';
 import type { AppearanceSettings } from './SettingsModal';
 
 interface DiffViewerProps {
@@ -105,27 +105,17 @@ type Gap = {
   prevChunkIndex?: number;
 };
 
-// Line threads and unsent line drafts both need their lines shown.
+// A line thread, unsent line draft, or pending jump, whose last line must be shown.
 interface CommentTarget {
   side: DiffSide;
   line: LineNumber;
 }
 
-const normalizeCommentRanges = (targets: CommentTarget[]): Record<DiffSide, LineRange[]> => {
-  const ranges: Record<DiffSide, LineRange[]> = { old: [], new: [] };
-
-  targets.forEach(({ side, line }) => {
-    const [start, end] = Array.isArray(line) ? [line[0], line[1]] : [line, line];
-
-    if (start <= 0 || end <= 0) return;
-
-    ranges[side].push({
-      start: Math.min(start, end),
-      end: Math.max(start, end),
-    });
-  });
-
-  return ranges;
+// A thread, draft, or jump renders under the last line of its range, so only that line must show.
+const commentLinesBySide = (targets: CommentTarget[]): Record<DiffSide, number[]> => {
+  const lines: Record<DiffSide, number[]> = { old: [], new: [] };
+  targets.forEach(({ side, line }) => lines[side].push(lastLineOf(line)));
+  return lines;
 };
 
 const buildChunkRanges = (file: DiffFile, side: DiffSide): ChunkRange[] =>
@@ -325,7 +315,7 @@ export const DiffViewer = memo(function DiffViewer({
       return;
     }
 
-    const commentRangesBySide = normalizeCommentRanges(commentTargets);
+    const linesBySide = commentLinesBySide(commentTargets);
     const mergedByFirstIndex = buildMergedChunkIndex(mergedChunks);
     const lastChunkIndex = getLastChunkIndex(mergedChunks);
     const lastMerged = mergedChunks[mergedChunks.length - 1];
@@ -338,16 +328,14 @@ export const DiffViewer = memo(function DiffViewer({
     };
 
     (['old', 'new'] as const).forEach((side) => {
-      const commentRanges = commentRangesBySide[side];
-      if (commentRanges.length === 0) return;
+      const commentLines = linesBySide[side];
+      if (commentLines.length === 0) return;
 
       const ranges = buildChunkRanges(file, side);
       const gaps = buildGaps(ranges);
 
       gaps.forEach((gap) => {
-        const hasComment = commentRanges.some(
-          (range) => range.start <= gap.end && range.end >= gap.start,
-        );
+        const hasComment = commentLines.some((line) => gap.start <= line && line <= gap.end);
         if (!hasComment) return;
 
         if (gap.type === 'after' && lastMerged && lastChunkIndex !== null) {
