@@ -133,6 +133,51 @@ describe('approval', () => {
   });
 });
 
+describe('reviewed version', () => {
+  const v2 = { ...capture, version: 2, patchDigest: 'c'.repeat(64) };
+  const v3 = { ...capture, version: 3, patchDigest: 'd'.repeat(64) };
+  const reply = (base: DiffCommentThread, id: string, origin: 'user' | 'agent') => ({
+    ...base,
+    messages: [
+      ...base.messages,
+      { id, origin, body: `Reply ${id}`, createdAt: time, updatedAt: time },
+    ],
+  });
+
+  it('is the capture version of the latest comment or reply from the reviewer', () => {
+    const { conversation } = setup();
+    expect(conversation.getReviewedVersion(selection)).toBe(1);
+    conversation.setCapture(selection, v2);
+    expect(conversation.getReviewedVersion(selection)).toBe(1);
+    conversation.update(selection, [thread], [reply(thread, 'later', 'user')], 'user');
+    expect(conversation.getReviewedVersion(selection)).toBe(2);
+  });
+
+  it('ignores edits and agent comments, and counts setting or clearing a verdict', () => {
+    const { conversation } = setup();
+    conversation.setCapture(selection, v2);
+    const edited = structuredClone(thread);
+    edited.messages[0]!.body = 'Edited after the recapture';
+    conversation.update(selection, [thread], [edited], 'user');
+    conversation.update(selection, [edited], [reply(edited, 'agent-reply', 'agent')], 'agent');
+    expect(conversation.getReviewedVersion(selection)).toBe(1);
+    conversation.setVerdict(selection, 'approve');
+    expect(conversation.getReviewedVersion(selection)).toBe(2);
+    conversation.setCapture(selection, v3);
+    conversation.clearVerdict(selection);
+    expect(conversation.getReviewedVersion(selection)).toBe(3);
+  });
+
+  it('is saved and restored with the review', () => {
+    const { conversation, reviewId } = setup();
+    conversation.setCapture(selection, v2);
+    conversation.setVerdict(selection, 'reject');
+    const saved = conversation.exportReview(reviewId);
+    expect(saved.reviewedVersion).toBe(2);
+    expect(new Conversation(undefined, 256, () => saved).getReviewedVersion(selection)).toBe(2);
+  });
+});
+
 describe('reject verdict', () => {
   it('records reject against the displayed capture and emits it as an approval event', () => {
     const events: unknown[] = [];

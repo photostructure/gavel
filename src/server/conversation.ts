@@ -29,6 +29,8 @@ interface Review {
   summary: ReviewSummary;
   appliedOps: string[];
   withdrawal?: ReviewWithdrawal;
+  /** The capture version of the reviewer's latest new comment, reply, or verdict change. */
+  reviewedVersion?: number;
 }
 
 /**
@@ -134,6 +136,7 @@ export class Conversation {
         appliedOps: saved?.appliedOps ?? [],
         ...(saved?.capture ? { capture: saved.capture } : {}),
         ...(saved?.withdrawal ? { withdrawal: saved.withdrawal } : {}),
+        ...(saved?.reviewedVersion ? { reviewedVersion: saved.reviewedVersion } : {}),
       };
       this.reviews.set(key, review);
     }
@@ -157,7 +160,12 @@ export class Conversation {
       summary: review.summary,
       appliedOps: review.appliedOps,
       ...(review.withdrawal ? { withdrawal: review.withdrawal } : {}),
+      ...(review.reviewedVersion ? { reviewedVersion: review.reviewedVersion } : {}),
     });
+  }
+
+  getReviewedVersion(selection: DiffSelection): number | undefined {
+    return this.getReview(selection).reviewedVersion;
   }
 
   getAppliedOps(selection: DiffSelection): string[] {
@@ -374,6 +382,7 @@ export class Conversation {
     approval: ReviewApproval,
     origin: 'user' | 'agent',
   ): ReviewApproval {
+    if (origin === 'user' && review.capture) review.reviewedVersion = review.capture.version;
     this.sequence += 1;
     const timestamp = new Date().toISOString();
     review.approval = {
@@ -420,6 +429,8 @@ export class Conversation {
         this.sequence += 1;
         const progressKey = JSON.stringify([thread.id, message.id]);
         if ((message.origin ?? origin) === 'user') {
+          // An edit is not a pass over the current capture; a new comment or reply is.
+          if (!oldMessage && review.capture) review.reviewedVersion = review.capture.version;
           review.progress.set(progressKey, {
             status: 'queued',
             cursor: this.cursor,

@@ -1133,9 +1133,13 @@ export async function startServer(options: ServerOptions): Promise<{
       return;
     }
 
+    const reviewedVersion = namedReview
+      ? conversation?.getReviewedVersion(namedReview.selection)
+      : undefined;
     res.json({
       ...responseDiffData,
       ...(delta ? { delta } : {}),
+      ...(reviewedVersion ? { reviewedVersion } : {}),
       ignoreWhitespace,
       openInEditorAvailable: editorAvailable,
       updateCheckDisabledBy,

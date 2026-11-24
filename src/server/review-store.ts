@@ -47,6 +47,8 @@ export interface SavedReviewState {
   /** Ids of every review op applied, oldest first; absent from older records. */
   appliedOps?: string[];
   withdrawal?: ReviewWithdrawal;
+  /** The capture version of the reviewer's latest new comment, reply, or verdict change. */
+  reviewedVersion?: number;
 }
 
 /** One capture version of a named review, enough to find its saved patch. */

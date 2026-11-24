@@ -191,6 +191,9 @@ describe('named review HTTP integration', () => {
   });
 
   it('answers which hunks changed since an earlier capture version', async () => {
+    expect((await get<DiffResponse>(`/api/diff${query}`)).reviewedVersion).toBeUndefined();
+    // The reviewer's verdict on version 1 makes it the version they last reviewed.
+    await put<ReviewApproval>(`/api/approval${query}`, binding(initialCapture, 1));
     const next = await changedCapture();
     await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
     const diff = (since?: string, status = 200) =>
@@ -210,6 +213,7 @@ describe('named review HTTP integration', () => {
       files: [{ path: 'first.txt', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
       removedPaths: [],
     });
+    expect(await diff()).toMatchObject({ reviewedVersion: 1 });
     expect((await diff()).delta).toBeUndefined();
     await diff('3', 404);
     await diff('0', 400);

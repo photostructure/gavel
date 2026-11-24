@@ -104,6 +104,11 @@ export interface FileDelta {
 
 export interface DiffResponse {
   capture?: NamedReviewMetadata;
+  /**
+   * On a named review: the capture version of the reviewer's latest new comment, reply, or
+   * verdict change, absent until they take one.
+   */
+  reviewedVersion?: number;
   /** With `since=N` on a named review: which hunks changed since capture version N. */
   delta?: CaptureDelta & { since: number };
   commit: string;
