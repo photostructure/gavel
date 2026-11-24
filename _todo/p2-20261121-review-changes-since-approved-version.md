@@ -10,7 +10,7 @@ section: Review server
 
 When an agent runs `review update` on a named review, the reviewer sees the whole
 diff again, and Approve moves to the new version without the reviewer looking at
-it. To avoid the re-read, gavel's own AGENTS.md ("Reviews After Approval") tells
+it. To avoid the re-read, gavel's own AGENTS.md ("Reviews After Approval") told
 agents to open a separate review holding only the unseen diff, which splits one
 change's comments and approval across tabs. After a rebase, the reviewer has no
 way to tell which commits of a stack changed.
@@ -22,7 +22,7 @@ rebased stack in place.
 
 ## Current phase
 
-Next: docs (task 7); task 8 waits on a design pass with the maintainer.
+Next: a design pass with the maintainer for the interdiff inside a changed hunk (task 8).
 
 - [x] Design settled: see Decisions and Solutions
 - [x] Viewed-file hash ignores hunk line numbers: `getDiffContentForHashing` in
@@ -37,7 +37,9 @@ Next: docs (task 7); task 8 waits on a design pass with the maintainer.
       `src/server/capture-delta.ts` and `carryThreads` in `src/server/server.ts`,
       `pnpm test capture-delta named-reviews.integration`
 - [ ] What changed inside a changed hunk since vN (task 8)
-- [ ] Docs and skill updated
+- [x] Docs and skill updated (task 7): AGENTS.md "Reviews After Approval", both
+      gavel `SKILL.md` copies, `references/reviews.md` "Update a rebased stack", and
+      the gavel-dev skill
 - [ ] Reviewed
 
 ## Decisions
@@ -206,7 +208,7 @@ version and all changes.
 
 ### Rejected
 
-- A separate review holding only the unseen diff (AGENTS.md today): splits one
+- A separate review holding only the unseen diff (AGENTS.md before task 7): splits one
   change's comments and approval across tabs.
 - Diffing vN's target file contents against the current target contents: when the
   versions have different `baseCommit`s, as after a rebase, upstream changes show
@@ -391,3 +393,11 @@ version and all changes.
   `258ffb97-c099-46f1-b2df-33398a73f6f0`: R571-A accepted (the `CaptureAnchor`
   schema description and `references/feedback.md` said a thread's capture never
   moves).
+- 2026-11-24, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
+  Task 7. Reviewed the docs, 3 passes, Codex
+  `01a20e24-8666-77b1-b36e-d9a90fc3bc9f` and Claude
+  `e6931f7d-a7db-4bb6-b76f-afc2a638c76a`: R714-A/R466-A (a stack's first commit
+  launched by SHA has no name, so `review update` cannot reach it), R714-B (a
+  clean replay would have needed a new verdict), R714-C (gavel-dev still launched
+  unlanded commits by SHA) and R466-B (the docs promised every thread on an
+  unchanged hunk stays current; repeated hunks do not carry) accepted.

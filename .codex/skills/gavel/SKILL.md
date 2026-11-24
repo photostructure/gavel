@@ -116,7 +116,9 @@ is not a proposal and creates no tab.
 
 For stacks, create one review per commit, in commit order, on one server; share
 the `server.background` URL. Commit each approved part in that order. For existing
-commits, launch the first as `<sha>` with its own `--commit-message`; add later ones:
+commits, launch the unnamed `HEAD` bootstrap described below for split parts, then
+add every commit, the first included, as a named review that a rebase can update in
+place with `review update`:
 
 ```sh
 git diff --full-index <sha>^ <sha> | <launcher> review create <name> - --host <host> --port <port>
@@ -252,7 +254,8 @@ Button approval authorizes a commit, never a push. Immediately before committing
 read a fresh snapshot and require `approval.verdict: approve`. Approval follows
 recaptures and summary edits; other sessions' staged hunks do not end it. When
 `approval.approvedVersion` is below `capture.version`, tell the user which version
-they approved. Compare
+they approved; the review opens on the changes since their last comment, reply,
+or verdict. Compare
 the actual commit scope with the approved patch and feedback: shared-tree edits
 gain no permission. Commit without asking again.
 

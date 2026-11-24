@@ -243,7 +243,8 @@ required checks, and independent Codex/Claude reviewers LAND the final code,
 read a fresh `comment snapshot --review <review>` immediately before committing;
 require `approval.verdict: approve`. Approval follows recaptures and summary edits;
 other sessions' staged hunks do not end it. When `approval.approvedVersion` is below
-`capture.version`, tell the user which version they approved.
+`capture.version`, tell the user which version they approved; the review opens on
+the changes since their last comment, reply, or verdict.
 
 Commit only the approved capture and requested fixes, using the saved message.
 End that message with the approval trailer the repository's AGENTS.md names,

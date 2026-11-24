@@ -30,15 +30,31 @@ prepare a patch or capture artifact.
 
 ## Stack existing commits
 
-Launch the first SHA with its message and `--keep-alive`; add later commits in
-order:
+Launch the first commit as a named patch review, so that a rebase can update it
+in place, then add later commits in order:
 
 ```sh
+git diff --full-index <sha>^ <sha> | <gavel-command> - --review <name> --commit-message '<message>' --keep-alive
 git diff --full-index <sha>^ <sha> | <gavel-command> review create <name> - --host <host> --port <port>
 ```
 
-The `-` is required. Each approval covers its own review and permits landing an
+The `-` is required. A review launched as `<gavel-command> <sha>` has no name, and
+`review update` cannot reach it. Each approval covers its own review and permits landing an
 existing commit. Split an oversized commit in the stack further.
+
+## Update a rebased stack
+
+After rebasing commits that have reviews, pair the old and new commits with
+`git range-diff <old-base>..<old-tip> <new-base>..<new-tip>`. Refresh each paired
+commit's review with the new commit's patch:
+
+```sh
+git diff --full-index <new-sha>^ <new-sha> | <gavel-command> review update <name> - --expected-version <n> --host <host> --port <port>
+```
+
+Read each `<n>` as [Refresh a capture](#refresh-a-capture) says. Create a review
+for each new commit as above, and withdraw the review of each dropped commit. A
+commit whose hunks the rebase only shifted adds no changed hunks to its review.
 
 ## Split commits, branches, and PRs
 
@@ -72,7 +88,10 @@ reuse filters; omitting them captures the whole uncommitted tree. Reconcile HTTP
 patch advances the version and moves Approve to it, while `approval.approvedVersion`
 stays at the version the reviewer approved. The page then opens on the changes since the version
 of the reviewer's last comment, reply, or verdict, collapsing hunks that version
-already had; a hunk holding an unresolved thread stays shown.
+already had; a hunk holding an unresolved thread stays shown. A line thread on the
+version the update replaced moves to its hunk's new line numbers and stays current
+when that hunk is unchanged and occurs once in the file. A thread on an edited or
+repeated hunk, with a line outside its hunk, or already outdated shows as outdated.
 
 ## Agent identity
 

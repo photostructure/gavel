@@ -41,7 +41,9 @@ Otherwise run `pnpm build` in the chosen checkout before opening human review.
 Report build failures as failures, not as the user being away.
 
 Launch from the reviewed Git root, with the shared skill's targets and flags:
-use a supplied patch for isolated uncommitted work or the SHA for committed work.
+use a supplied patch for isolated uncommitted work, a named patch review
+(`git diff --full-index <sha>^ <sha> | <launcher> - --review <name>`) for a commit
+not yet on `main`, so that a replay can update it, and the SHA for work on `main`.
 Use the same launcher for companion commands. Share `server.ready.launchUrl`, or
 the detached server's `server.background.url`, unchanged: its `#gavel-token=…` fragment
 is the access token, without which the page shows only an access screen.
@@ -50,9 +52,9 @@ Run `review create` and `review update` from the server's worktree: captures are
 bound to the repository root. Provide `- < <patch>` for each additional patch
 review; with neither `-` nor a redirect, creation captures that worktree's
 uncommitted tree.
-Make authorized source fixes in the owning checkout. Before the user approves,
-refresh the review from the server's worktree; after an approval, put the fixes
-in a new review instead (see "Reviews After Approval" in AGENTS.md). Committed
+Make authorized source fixes in the owning checkout, and refresh the review from
+the server's worktree with `review update`, before and after an approval (see
+"Reviews After Approval" in AGENTS.md). Committed
 work already on `main` uses `--no-lgtm`; commits not yet on `main` may still be
 approved for landing under the shared scope rules.
 
