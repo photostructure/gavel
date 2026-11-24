@@ -1,4 +1,4 @@
-import type { CaptureDelta, FileDelta } from '../types/diff.js';
+import type { CaptureDelta, DiffLineRange, DiffSide, FileDelta } from '../types/diff.js';
 
 import { parsePatch } from './review-capture.js';
 
@@ -101,4 +101,47 @@ function foldTypeChanges(records: PatchFile[], deltas: FileDelta[]): FileDelta[]
     }
   }
   return folded;
+}
+
+/**
+ * Where a line of the earlier patch sits in the current one: when the hunk holding it on its side
+ * pairs one-to-one with an identical current hunk, the line moves by that hunk's offset. An edited,
+ * repeated or removed hunk, a range that leaves its hunk, and a line outside every hunk (expanded
+ * context) give undefined.
+ */
+export function carryLineRange(
+  previousPatch: string,
+  currentPatch: string,
+): (path: string, side: DiffSide, line: DiffLineRange) => DiffLineRange | undefined {
+  const hunksByPath = (patch: string) => {
+    const byPath = new Map<string, PatchFile['hunks']>();
+    for (const file of parsePatch(patch))
+      byPath.set(file.path, [...(byPath.get(file.path) ?? []), ...file.hunks]);
+    return byPath;
+  };
+  const previous = hunksByPath(previousPatch);
+  const current = hunksByPath(currentPatch);
+  return (path, side, line) => {
+    const start = typeof line === 'number' ? line : line.start;
+    const end = typeof line === 'number' ? line : line.end;
+    const first = (hunk: PatchFile['hunks'][number]) =>
+      side === 'old' ? hunk.metadata.oldStart : hunk.metadata.newStart;
+    const count = (hunk: PatchFile['hunks'][number]) =>
+      side === 'old' ? hunk.metadata.oldLines : hunk.metadata.newLines;
+    const earlier = previous.get(path) ?? [];
+    const holder = earlier.find(
+      (hunk) => first(hunk) <= start && end <= first(hunk) + count(hunk) - 1,
+    );
+    if (!holder) return undefined;
+    const text = hunkText(holder.raw);
+    const [match, ...others] = (current.get(path) ?? []).filter(
+      (hunk) => hunkText(hunk.raw) === text,
+    );
+    const repeated = earlier.filter((hunk) => hunkText(hunk.raw) === text).length > 1;
+    if (!match || others.length > 0 || repeated) return undefined;
+    const offset = first(match) - first(holder);
+    return typeof line === 'number'
+      ? line + offset
+      : { start: line.start + offset, end: line.end + offset };
+  };
 }

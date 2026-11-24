@@ -41,7 +41,8 @@ event's stream cursor as a message revision.
 - `summary.fromCommit: true`: the server copied the browsed commit's message; it
   is not a proposal and does not create a review tab.
 - `codeSnapshot.content`: the excerpt the reviewer commented on. A thread's
-  original capture anchor may predate the current capture.
+  capture anchor may predate the current capture: `review update` moves it
+  forward only when the thread's hunk is unchanged.
 
 ## Reply or acknowledge
 

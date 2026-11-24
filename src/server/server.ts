@@ -21,7 +21,7 @@ import type {
 import type { ServerEvent, ServerShutdownEvent } from '../types/events.js';
 import { writeJsonl } from './event-output.js';
 import type { NamedReviewStart, ReviewCapture } from '../types/review.js';
-import { captureDelta } from './capture-delta.js';
+import { captureDelta, carryLineRange } from './capture-delta.js';
 import { NamedReviewError, NamedReviewStore, type NamedReviewState } from './named-reviews.js';
 import {
   capturedFileContent,
@@ -859,11 +859,13 @@ export async function startServer(options: ServerOptions): Promise<{
         throw new NamedReviewError('Expected expectedVersion and capture', 400);
       const capture = validateCapture(input.capture);
       parser.parseStdinDiff(capture.patch);
+      const previous = namedReviews.get(req.params.name);
       const { review, changed } = namedReviews.update(
         req.params.name,
         input.expectedVersion,
         capture,
       );
+      if (changed && previous) carryThreads(previous, review);
       if (changed) {
         conversation?.setCapture(review.selection, review.metadata);
         if (currentSelection.reviewName === review.metadata.name) {
@@ -882,6 +884,35 @@ export async function startServer(options: ServerOptions): Promise<{
       reviewError(res, error);
     }
   });
+
+  /**
+   * Moves each line thread anchored to the previous capture whose hunk the new capture keeps
+   * unchanged to its new line numbers and capture, so it no longer reads as outdated. Threads on
+   * edited hunks and older captures, and review-scope threads, keep their capture.
+   */
+  function carryThreads(previous: NamedReviewState, current: NamedReviewState): void {
+    const session = getOrCreateCommentSession(current.selection);
+    const carry = carryLineRange(previous.capture.patch, current.capture.patch);
+    const capture = {
+      version: current.metadata.version,
+      patchDigest: current.metadata.patchDigest,
+    };
+    const previousThreads = session.threads;
+    let carried = false;
+    const nextThreads = previousThreads.map((thread) => {
+      if (thread.capture?.version !== previous.metadata.version || thread.scope === 'review')
+        return thread;
+      const line = carry(thread.filePath, thread.position.side, thread.position.line);
+      if (line === undefined) return thread;
+      carried = true;
+      return { ...thread, capture, position: { ...thread.position, line } };
+    });
+    if (!carried) return;
+    session.threads = nextThreads;
+    session.version += 1;
+    conversation?.update(current.selection, previousThreads, nextThreads, 'agent');
+    broadcastCommentsChanged(current.selection);
+  }
 
   /**
    * Points the server's own references to a renamed named review at its new selection, or drops

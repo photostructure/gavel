@@ -315,6 +315,48 @@ describe('named review HTTP integration', () => {
     expect(namedDiff.stdinDiffDigest).toBeUndefined();
   });
 
+  it('carries a thread across a recapture that left its hunk unchanged', async () => {
+    const reviewThread: DiffCommentThread = {
+      id: 'overall',
+      scope: 'review',
+      createdAt: now,
+      updatedAt: now,
+      messages: [
+        { id: 'overall-message', body: 'About the whole change.', createdAt: now, updatedAt: now },
+      ],
+    };
+    await post(`/api/comments${query}`, { threads: [lineThread(), reviewThread] });
+    const anchor = { version: 1, patchDigest: initialCapture.patchDigest };
+    // Version 2 adds second.txt and leaves first.txt's hunk as it was.
+    const next = await captureWorkingTree({ cwd: root, pathspecs: ['first.txt', 'second.txt'] });
+    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
+
+    const comments = await get<CommentsResponse>(`/api/comments-json${query}`);
+    const carried = comments.threads.find((thread) => thread.id === 'question');
+    expect(carried).toMatchObject({
+      capture: { version: 2, patchDigest: next.patchDigest },
+      position: { side: 'new', line: 1 },
+    });
+    expect(comments.threads.find((thread) => thread.id === 'overall')?.capture).toEqual(anchor);
+    const reviewState = (await snapshot()).reviews.find(
+      (entry) => entry.selection.reviewName === name,
+    );
+    expect(reviewState?.threads.find((thread) => thread.id === 'question')?.capture).toEqual({
+      version: 2,
+      patchDigest: next.patchDigest,
+    });
+
+    // Version 3 edits first.txt, so the thread stays on version 2 and shows as outdated.
+    writeFileSync(join(root, 'first.txt'), 'edited first\n');
+    const edited = await captureWorkingTree({ cwd: root, pathspecs: ['first.txt', 'second.txt'] });
+    await post(`/api/reviews/${name}/capture`, { expectedVersion: 2, capture: edited });
+    const after = await get<CommentsResponse>(`/api/comments-json${query}`);
+    expect(after.threads.find((thread) => thread.id === 'question')?.capture).toEqual({
+      version: 2,
+      patchDigest: next.patchDigest,
+    });
+  });
+
   it('retains the conversation, proposal and original comment anchor while replacing a capture', async () => {
     const before = await review();
     const saved = await post<CommentsResponse>(`/api/comments${query}`, {

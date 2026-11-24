@@ -22,7 +22,7 @@ rebased stack in place.
 
 ## Current phase
 
-Next: thread carryover (task 6).
+Next: docs (task 7); task 8 waits on a design pass with the maintainer.
 
 - [x] Design settled: see Decisions and Solutions
 - [x] Viewed-file hash ignores hunk line numbers: `getDiffContentForHashing` in
@@ -33,7 +33,9 @@ Next: thread carryover (task 6).
 - [x] Server returns the delta for a `since` version: `pnpm test named-reviews.integration`
 - [x] Reviewed version recorded and served (task 4): `pnpm test conversation-approval named-reviews.integration`
 - [x] "Changes since vN" view in the web UI (task 5): `pnpm test changesSince ChangesSince App.namedReviews`; play-tested by the maintainer with task 3 on 2026-11-23
-- [ ] Threads carried across an unchanged hunk
+- [x] Threads carried across an unchanged hunk (task 6): `carryLineRange` in
+      `src/server/capture-delta.ts` and `carryThreads` in `src/server/server.ts`,
+      `pnpm test capture-delta named-reviews.integration`
 - [ ] What changed inside a changed hunk since vN (task 8)
 - [ ] Docs and skill updated
 - [ ] Reviewed
@@ -156,7 +158,12 @@ withdrawn in favor of 5A-14.
   `headerUnchanged` ignores the `index` and similarity lines, which a rebase
   recomputes, so a mode or rename change beside unchanged hunks still shows.
 - `isThreadOutdated` marks every thread outdated when its `capture.version`
-  differs from the shown capture, whether or not its hunk changed.
+  differs from the shown capture. `review update` moves a line thread to the new
+  capture only when it was anchored to the version just replaced and its hunk
+  pairs one-to-one with an identical new hunk; a thread already outdated stays
+  so, as does one on a line outside every hunk (expanded context) or on a hunk
+  that repeats. The carry writes the comment session directly, because
+  `updateCommentSession` keeps a saved thread's capture (`resolveThreadCapture`).
 - Before the hash fix, `useViewedFiles` restored viewed state across a rebase from
   its per-repository (path, hash) index only when the file's hunk headers were
   byte-identical, so a hunk shifted by upstream edits showed "changed since
@@ -378,3 +385,9 @@ version and all changes.
   the delta arrives after first paint, so hunks collapse after showing. The
   maintainer's play test then moved the version picker to a banner and on to a
   segmented switch in the sidebar (5A-12 to 5A-14), and passed on 2026-11-23.
+- 2026-11-24, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
+  Task 6. Reviewed the task 6 diff, 2 passes, Codex
+  `01a20dfd-d142-79e3-af49-42f4717db7d7` and Claude
+  `258ffb97-c099-46f1-b2df-33398a73f6f0`: R571-A accepted (the `CaptureAnchor`
+  schema description and `references/feedback.md` said a thread's capture never
+  moves).

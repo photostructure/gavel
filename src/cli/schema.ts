@@ -157,7 +157,7 @@ const definitions: Record<string, Schema> = {
   CaptureAnchor: {
     ...object({ version: captureVersion, patchDigest: ref('PatchDigest') }),
     description:
-      'Capture in which the thread was first saved; retained when the named review advances. Only inline threads become outdated when this anchor differs from the current capture.',
+      'Capture that the thread position refers to. `review update` moves an inline thread to the new capture when its hunk is unchanged, and otherwise keeps the earlier one. Only inline threads become outdated when this anchor differs from the current capture.',
   },
   NamedReviewStart: {
     ...object(

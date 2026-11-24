@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { captureDelta } from './capture-delta.js';
+import { captureDelta, carryLineRange } from './capture-delta.js';
 import { GitDiffParser } from './git-diff.js';
 
 function gitFile(
@@ -177,5 +177,37 @@ describe('captureDelta', () => {
     expect(captureDelta(v1, binary('3'.repeat(40))).files).toEqual([
       { path: 'logo.png', unchanged: [], headerUnchanged: false, removedHunks: 0 },
     ]);
+  });
+});
+
+describe('carryLineRange', () => {
+  const v1 = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(40, 'c', 'd')]);
+
+  it('moves a line of an unchanged hunk by the offset a rebase gave that hunk', () => {
+    const rebased = gitFile(
+      'src/a.ts',
+      [hunk(13, 'a', 'b'), hunk(43, 'c', 'd')],
+      'index 3333333..4444444 100644',
+    );
+    const carry = carryLineRange(v1, rebased);
+    expect(carry('src/a.ts', 'new', 11)).toBe(14);
+    expect(carry('src/a.ts', 'old', 41)).toBe(44);
+    expect(carry('src/a.ts', 'new', { start: 10, end: 12 })).toEqual({ start: 13, end: 15 });
+  });
+
+  it('carries nothing from an edited hunk, a line outside every hunk, or another file', () => {
+    const edited = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(40, 'c', 'e')]);
+    const carry = carryLineRange(v1, edited);
+    expect(carry('src/a.ts', 'new', 11)).toBe(11);
+    expect(carry('src/a.ts', 'new', 41)).toBeUndefined();
+    expect(carry('src/a.ts', 'new', 25)).toBeUndefined();
+    expect(carry('src/b.ts', 'new', 11)).toBeUndefined();
+    // A range that leaves its hunk is not carried.
+    expect(carry('src/a.ts', 'new', { start: 11, end: 20 })).toBeUndefined();
+  });
+
+  it('carries nothing when the hunk occurs more than once, so the pairing is ambiguous', () => {
+    const repeated = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(60, 'a', 'b')]);
+    expect(carryLineRange(v1, repeated)('src/a.ts', 'new', 11)).toBeUndefined();
   });
 });
