@@ -2128,6 +2128,37 @@ describe('after a verdict', () => {
     expect(state.verdict).toBe('reject');
   });
 
+  // A re-approval the server refuses leaves the Approve on the older capture: the verdicts match,
+  // but the reviewer's approval of the new version never landed.
+  it('closes the toast instead of the page when the server refuses a re-approval', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const state = fixture();
+    state.showReviewB = false;
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.verdict = 'approve';
+    state.approvedVersion = 1;
+    state.reviewedVersion = 1;
+    state.refuseVerdict = 'Review capture or summary changed; reload it before choosing a verdict';
+    let answer = () => {};
+    state.verdictAnswer = new Promise((resolve) => {
+      answer = resolve;
+    });
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+    renderApp();
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Approve v2$/ })).toBeEnabled());
+    await user.keyboard('{Shift>}A{/Shift}');
+    await waitFor(() =>
+      expect(within(nextStep()).getByRole('button', { name: 'Close page' })).toHaveFocus(),
+    );
+    await user.keyboard('{Enter}');
+    await act(async () => answer());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Next step' })).not.toBeInTheDocument(),
+    );
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('switches to the next review on Return once the server accepts the verdict', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const state = fixture();

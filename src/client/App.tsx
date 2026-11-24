@@ -472,6 +472,9 @@ function App() {
         return;
       }
       if (answer.status === 'rejected') {
+        // The next step opened at the click is for a verdict the server did not take; the server
+        // may still hold the same verdict on an older capture, as an Approve vN does.
+        if (latest()) verdictFollowUp.cancel();
         // The capture, summary or diff changed. Without a file watcher no Reload prompt appears,
         // so reload here, re-checking viewed files so a collapsed file whose diff changed is flagged.
         await Promise.all([refreshSummary(), refreshApproval(), fetchDiffDataRef.current?.()]);
@@ -507,9 +510,9 @@ function App() {
     } finally {
       if (!listed) await loadRecentReviewsRef.current?.();
       if (verdictClickRef.current === click) {
-        // The next step opened at the click. A verdict the server refused, or another tab
-        // replaced, takes it along, in the same render that lets Close page act, so the page never
-        // closes over the verdict the server kept.
+        // The next step opened at the click. A verdict another tab settled or replaced takes it
+        // along, in the same render that lets Switch and Close page act, so neither acts on a
+        // verdict the server does not hold.
         if (verdict !== 'clear' && approval.servedVerdict() !== verdict) verdictFollowUp.cancel();
         setVerdictSaving(false);
       }
