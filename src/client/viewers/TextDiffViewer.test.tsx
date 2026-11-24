@@ -221,3 +221,15 @@ describe('drafts on lines no longer in the diff', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 });
+
+describe('hunks the changes-since view hides', () => {
+  it('shows a row in place of an unchanged hunk that reveals it by its first hunk index', () => {
+    const onRevealHunk = vi.fn();
+    const hidden = { ...second, unchangedSince: 2 };
+    render(<TextDiffViewer {...props({ mergedChunks: [first, hidden], onRevealHunk })} />);
+    expect(screen.getAllByText('Captured hunk')).toHaveLength(1);
+    expect(screen.getByText('Unchanged since v2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the unchanged hunk' }));
+    expect(onRevealHunk).toHaveBeenCalledWith(1);
+  });
+});

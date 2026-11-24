@@ -37,6 +37,7 @@ import {
 import { ReviewQueueBar, type ApprovalRequest } from './components/ReviewQueueBar';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
+import { ChangesSinceSwitch, RemovedPathsNotice } from './components/ChangesSince';
 import { HelpModal } from './components/HelpModal';
 import { codeInFiles } from './components/LineCommentComposer';
 import { Logo } from './components/Logo';
@@ -109,7 +110,13 @@ import {
   type ReviewSelection,
 } from './utils/reviewNavigation';
 import { buildFileLineIndex, isThreadOutdated } from './utils/outdatedComments';
-import { hideWhitespaceChanges, remapWhitespaceCursor } from './utils/ignoreWhitespace';
+import {
+  hideWhitespaceChanges,
+  remapWhitespaceCursor,
+  type PresentationChunk,
+} from './utils/ignoreWhitespace';
+import { hideUnchangedChunks } from './utils/changesSince';
+import { useCaptureDelta } from './hooks/useCaptureDelta';
 import { apiFetch } from './utils/accessToken';
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
@@ -408,6 +415,15 @@ function App() {
       : reviewOps.verdict === 'clear'
         ? undefined
         : reviewOps.verdict;
+  // Approve stands on an earlier capture than the one shown, and this page is not re-approving.
+  const olderApproval =
+    shownVerdict === 'approve' &&
+    reviewOps.verdict === undefined &&
+    approval.approvedVersion !== undefined &&
+    diffData?.capture !== undefined &&
+    approval.approvedVersion < diffData.capture.version
+      ? { approvedVersion: approval.approvedVersion, captureVersion: diffData.capture.version }
+      : undefined;
   const commentsCaptureKey = diffData?.capture
     ? `${diffData.capture.version}:${diffData.capture.patchDigest}`
     : null;
@@ -966,19 +982,102 @@ function App() {
   // Keep imported patches canonical for viewed hashes and comment snapshots;
   // rendering and keyboard navigation share only this presentation projection.
   const isImportedPatch = Boolean(diffData?.capture) || diffData?.targetCommitish === 'stdin';
-  const navigableFiles = useMemo(
+
+  // The changes-since view of a named review. When the capture is newer than the version of the
+  // reviewer's last action, it shows only the changes since that version; the switch at the top of
+  // the file list, or the u key, switches to all changes. The switch, and what the reviewer revealed,
+  // last until the review or its capture changes.
+  const captureVersion = diffData?.capture?.version;
+  const reviewedVersion = diffData?.reviewedVersion;
+  const deltaContextKey = `${commentsContextKey}|${commentsCaptureKey}`;
+  const newSince =
+    reviewedVersion !== undefined &&
+    captureVersion !== undefined &&
+    reviewedVersion < captureVersion
+      ? reviewedVersion
+      : undefined;
+  const [showAllState, setShowAllState] = useState<{ key: string; showAll: boolean }>();
+  const showAll = showAllState?.key === deltaContextKey && showAllState.showAll;
+  const since = showAll ? undefined : newSince;
+  const captureDelta = useCaptureDelta(diffData?.capture?.name, since, commentsCaptureKey);
+  const revealKey = `${deltaContextKey}|${since}`;
+  const [revealedState, setRevealedState] = useState<{
+    key: string;
+    files: Set<string>;
+    hunks: Map<string, number[]>;
+  }>();
+  const revealed = revealedState?.key === revealKey ? revealedState : undefined;
+  // Switching starts with nothing revealed, also on switching back.
+  const toggleShowAll = useCallback(() => {
+    setShowAllState((previous) => ({
+      key: deltaContextKey,
+      showAll: !(previous?.key === deltaContextKey && previous.showAll),
+    }));
+    setRevealedState(undefined);
+  }, [deltaContextKey]);
+  const revealFile = useCallback(
+    (path: string) =>
+      setRevealedState((previous) => {
+        const current = previous?.key === revealKey ? previous : undefined;
+        return {
+          key: revealKey,
+          files: new Set([...(current?.files ?? []), path]),
+          hunks: current?.hunks ?? new Map<string, number[]>(),
+        };
+      }),
+    [revealKey],
+  );
+  const revealHunk = useCallback(
+    (path: string, hunkIndex: number) =>
+      setRevealedState((previous) => {
+        const current = previous?.key === revealKey ? previous : undefined;
+        const hunks = new Map(current?.hunks);
+        hunks.set(path, [...(hunks.get(path) ?? []), hunkIndex]);
+        return { key: revealKey, files: current?.files ?? new Set(), hunks };
+      }),
+    [revealKey],
+  );
+
+  const deltaByPath = useMemo(
+    () => new Map(captureDelta.delta?.files.map((file) => [file.path, file])),
+    [captureDelta.delta],
+  );
+  const { navigableFiles, unchangedFiles } = useMemo(() => {
+    const delta = captureDelta.delta;
+    const unchanged = new Set<string>();
+    const files = canonicalFiles.map((file) => {
+      const threads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
+      const chunks =
+        isImportedPatch && ignoreWhitespace
+          ? hideWhitespaceChanges(file.chunks, threads)
+          : file.chunks;
+      const fileDelta = deltaByPath.get(file.path);
+      if (!delta || !fileDelta || revealed?.files.has(file.path)) return { ...file, chunks };
+      const shown = hideUnchangedChunks(
+        chunks,
+        fileDelta,
+        delta.since,
+        threads,
+        revealed?.hunks.get(file.path) ?? [],
+      );
+      if (shown.unchanged) unchanged.add(file.path);
+      return { ...file, chunks: shown.chunks };
+    });
+    return { navigableFiles: files, unchangedFiles: unchanged };
+  }, [
+    canonicalFiles,
+    isImportedPatch,
+    ignoreWhitespace,
+    threadsByFile,
+    captureDelta.delta,
+    deltaByPath,
+    revealed,
+  ]);
+  // Navigation passes over files the changes-since view hides, as it passes over collapsed ones.
+  const navigationSkippedFiles = useMemo(
     () =>
-      canonicalFiles.map((file) => ({
-        ...file,
-        chunks:
-          isImportedPatch && ignoreWhitespace
-            ? hideWhitespaceChanges(
-                file.chunks,
-                threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS,
-              )
-            : file.chunks,
-      })),
-    [canonicalFiles, isImportedPatch, ignoreWhitespace, threadsByFile],
+      unchangedFiles.size === 0 ? collapsedFiles : new Set([...collapsedFiles, ...unchangedFiles]),
+    [collapsedFiles, unchangedFiles],
   );
   const diffFilePaths = useMemo(
     () => new Set(navigableFiles.map((file) => file.path)),
@@ -1136,7 +1235,7 @@ function App() {
       comments: normalizedThreads.filter((thread) => thread.scope !== 'review'),
       viewMode: diffMode,
       reviewedFiles: viewedFiles,
-      collapsedFiles,
+      collapsedFiles: navigationSkippedFiles,
       viewedStateReady,
       onToggleReviewed: toggleFileReviewed,
       getHoveredFileIndex,
@@ -1161,13 +1260,19 @@ function App() {
       },
       onToggleFileTree: () => setIsFileTreeOpen((open) => !open),
       onShowAbout: openAbout,
+      onToggleChangesSince: newSince === undefined ? undefined : toggleShowAll,
       onRefresh: () => {
         reload();
       },
       // Only a review with the verdict buttons takes a verdict. Unlike its pressed button, the
       // key for the verdict the review already has does nothing: clearing a verdict takes a click.
       onVerdict: (verdict) => {
-        if (diffData?.shipIt && shownVerdict !== verdict) void handleVerdict(verdict);
+        // Approve also re-approves an approval that stands on an earlier capture.
+        if (
+          diffData?.shipIt &&
+          (shownVerdict !== verdict || (verdict === 'approve' && olderApproval))
+        )
+          void handleVerdict(verdict);
       },
     });
 
@@ -1218,14 +1323,41 @@ function App() {
   // line; a file with no lines (an image, a binary) clears it, so the top file shows instead.
   const handleFileOpened = (filePath: string) => {
     handleSidebarFileSelected(filePath);
+    // A file the changes-since view hides, or may hide once its delta arrives, is revealed; one
+    // already hidden gets the cursor once it renders.
+    if (unchangedFiles.has(filePath) || (since !== undefined && !captureDelta.delta))
+      revealFile(filePath);
+    if (unchangedFiles.has(filePath)) {
+      setRevealedFileCursor(filePath);
+      return;
+    }
     const fileIndex = navigableFiles.findIndex((file) => file.path === filePath);
+    // The changes-since view can leave the first chunks without lines.
+    const chunkIndex =
+      navigableFiles[fileIndex]?.chunks.findIndex((chunk) => chunk.lines.length > 0) ?? -1;
     setCursorPosition(
-      navigableFiles[fileIndex]?.chunks[0]?.lines[0]
-        ? { fileIndex, chunkIndex: 0, lineIndex: 0, side: diffMode === 'split' ? 'left' : 'right' }
+      chunkIndex >= 0
+        ? { fileIndex, chunkIndex, lineIndex: 0, side: diffMode === 'split' ? 'left' : 'right' }
         : null,
       'none',
     );
   };
+
+  const [revealedFileCursor, setRevealedFileCursor] = useState<string | null>(null);
+  useEffect(() => {
+    if (revealedFileCursor === null || unchangedFiles.has(revealedFileCursor)) return;
+    const fileIndex = navigableFiles.findIndex((file) => file.path === revealedFileCursor);
+    const chunkIndex =
+      navigableFiles[fileIndex]?.chunks.findIndex((chunk) => chunk.lines.length > 0) ?? -1;
+    setRevealedFileCursor(null);
+    // A file without lines, such as an image, clears the cursor as opening any such file does.
+    setCursorPosition(
+      chunkIndex >= 0
+        ? { fileIndex, chunkIndex, lineIndex: 0, side: diffMode === 'split' ? 'left' : 'right' }
+        : null,
+      'none',
+    );
+  }, [revealedFileCursor, unchangedFiles, navigableFiles, setCursorPosition, diffMode]);
 
   const previousPresentationRef = useRef({
     files: navigableFiles,
@@ -1862,8 +1994,19 @@ function App() {
   // corrects itself 180 ms later. Otherwise the jump scrolls to the file, which renders
   // it so DiffViewer can expand the draft's context, and waits for the line.
   const handleNavigateToDraftLine = (anchor: LineDraftAnchor, behavior: CursorScroll = 'auto') => {
+    // While the changes-since view is on, the target's hunk stays revealed, also when the delta
+    // arrives after the jump, as it can for a link the page opened on. A hidden target makes the
+    // jump wait for the revealed hunk to render.
+    const target = since === undefined ? null : findDraftPosition(anchor, canonicalFiles);
+    if (target)
+      revealHunk(
+        anchor.filePath,
+        mergedChunksByFile.get(anchor.filePath)?.[target.chunkIndex]?.originalIndices[0] ??
+          target.chunkIndex,
+      );
     const position = findDraftPosition(anchor, navigableFiles);
     if (!position) {
+      if (unchangedFiles.has(anchor.filePath)) revealFile(anchor.filePath);
       pendingJumpBehavior.current = behavior;
       setPendingLineJump(anchor);
       handleSidebarFileSelected(anchor.filePath);
@@ -1878,6 +2021,20 @@ function App() {
     requestAnimationFrame(() => setCursorPosition(position, behavior));
   };
 
+  // A line in a hunk the changes-since view hid, which a jump reveals. Lines the whitespace
+  // filter hid do not count.
+  const hiddenBySince = (anchor: LineDraftAnchor) => {
+    const position = findDraftPosition(anchor, canonicalFiles);
+    return (
+      position !== null &&
+      (
+        navigableFiles[position.fileIndex]?.chunks[position.chunkIndex] as
+          | PresentationChunk
+          | undefined
+      )?.unchangedSince !== undefined
+    );
+  };
+
   // A comment link's line can show unless the hunks leave it out and the diff cannot load the
   // context around them (a named review's plain unified patch, piped input, an image).
   const canShowLinkedLine = (anchor: LineDraftAnchor) => {
@@ -1885,6 +2042,7 @@ function App() {
     if (!file || !diffData) return false;
     return (
       findDraftPosition(anchor, navigableFiles) !== null ||
+      hiddenBySince(anchor) ||
       (!hasContextLoadFailed(file) &&
         fileCanExpandHiddenLines(file, {
           baseCommitish: diffData.baseCommitish,
@@ -2215,6 +2373,7 @@ function App() {
                   approveDisabled={!summary.ready}
                   onVerdict={(verdict) => void handleVerdict(verdict)}
                   onClear={() => void handleVerdict('clear')}
+                  olderApproval={olderApproval}
                 />
               )}
               {/* The verdict toast first, under the verdict buttons it follows; the toasts below
@@ -2317,19 +2476,31 @@ function App() {
                 <FileList
                   files={diffData.files}
                   headerStatus={
-                    <div className="mb-3 text-xs text-github-text-secondary">
-                      <span className="ui-value">
-                        {allFilesViewed
-                          ? 'All files viewed'
-                          : `${viewedFilesInDiffCount} / ${diffData.files.length} files viewed`}
-                      </span>
-                      <progress
-                        className="mt-1 h-1 w-full accent-github-accent"
-                        value={viewedFilesInDiffCount}
-                        max={Math.max(1, diffData.files.length)}
-                        aria-label="Files viewed"
-                      />
-                    </div>
+                    <>
+                      {newSince !== undefined && captureVersion !== undefined && (
+                        <ChangesSinceSwitch
+                          since={newSince}
+                          approved={approval.approvedVersion === newSince}
+                          showingAll={showAll}
+                          delta={captureDelta.delta}
+                          error={captureDelta.error}
+                          onToggle={toggleShowAll}
+                        />
+                      )}
+                      <div className="mb-3 text-xs text-github-text-secondary">
+                        <span className="ui-value">
+                          {allFilesViewed
+                            ? 'All files viewed'
+                            : `${viewedFilesInDiffCount} / ${diffData.files.length} files viewed`}
+                        </span>
+                        <progress
+                          className="mt-1 h-1 w-full accent-github-accent"
+                          value={viewedFilesInDiffCount}
+                          max={Math.max(1, diffData.files.length)}
+                          aria-label="Files viewed"
+                        />
+                      </div>
+                    </>
                   }
                   onScrollToFile={handleFileOpened}
                   onScrollToFirstComment={handleFirstCommentOpened}
@@ -2356,6 +2527,8 @@ function App() {
                     cursorFile.path ?? (summarySelected ? null : topVisibleFile.topFilePath)
                   }
                   summarySelected={summarySelected}
+                  unchangedFiles={unchangedFiles}
+                  unchangedSince={captureDelta.delta?.since}
                 />
               </div>
             </aside>
@@ -2389,8 +2562,15 @@ function App() {
               committed={!diffData.capture && diffData.targetCommitMessage !== undefined}
               withdrawal={shownRequest?.withdrawal}
             />
+            {captureDelta.delta && captureDelta.delta.removedPaths.length > 0 && (
+              <RemovedPathsNotice
+                paths={captureDelta.delta.removedPaths}
+                since={captureDelta.delta.since}
+              />
+            )}
             {diffData.files.map((file, fileIndex) => {
               const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
+              const removedHunks = deltaByPath.get(file.path)?.removedHunks ?? 0;
               const mergedChunks = presentationChunksByPath.get(file.path) ?? EMPTY_MERGED_CHUNKS;
               const isRendered = renderedFilePaths.has(file.path);
               return (
@@ -2401,6 +2581,8 @@ function App() {
                   data-rendered={isRendered ? 'true' : 'false'}
                   ref={(node) => registerLazyFileContainer(file.path, node)}
                   className="mb-6"
+                  // The changes-since view leaves a file with nothing new out of the diff.
+                  hidden={unchangedFiles.has(file.path)}
                   onMouseEnter={() => {
                     hoveredFileIndexRef.current = fileIndex;
                   }}
@@ -2418,6 +2600,8 @@ function App() {
                       reviewedFiles={viewedFiles}
                       viewedStateReady={viewedStateReady}
                       isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
+                      removedHunks={removedHunks}
+                      removedSince={captureDelta.delta?.since}
                       onToggleReviewed={handleViewedButtonToggle}
                       collapsedFiles={collapsedFiles}
                       onToggleCollapsed={toggleFileCollapsed}
@@ -2443,6 +2627,7 @@ function App() {
                         commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
                       }
                       onCommentTriggerHandled={handleCommentTriggerHandled}
+                      onRevealHunk={revealHunk}
                       mergedChunks={mergedChunks}
                       expandLines={expandLines}
                       expandAllBetweenChunks={expandAllBetweenChunks}

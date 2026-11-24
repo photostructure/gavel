@@ -48,6 +48,8 @@ export interface UseKeyboardNavigationProps {
   onToggleFileTree?: () => void;
   onShowAbout?: () => void;
   onRefresh?: () => void;
+  /** Switches a recaptured review between the changes since the reviewer's last action and all. */
+  onToggleChangesSince?: () => void;
   onVerdict?: (verdict: ReviewVerdict) => void;
   isModalOpen?: boolean;
   getHoveredFileIndex?: () => number | null;

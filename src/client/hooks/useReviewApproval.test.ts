@@ -28,6 +28,17 @@ describe('review approval', () => {
     },
   );
 
+  it('reports the capture version the reviewer approved', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(response({ verdict: 'approve', captureVersion: 3, approvedVersion: 2 })),
+    );
+    const { result } = renderHook(() => useReviewApproval('/api/approval?review=a'));
+    await waitFor(() => expect(result.current.approvedVersion).toBe(2));
+  });
+
   it('disables verdicts when the server has no approval endpoint', async () => {
     vi.stubGlobal(
       'fetch',

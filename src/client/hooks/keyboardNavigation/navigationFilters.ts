@@ -109,10 +109,17 @@ export function createNavigationFilters(
     },
 
     /**
-     * File navigation - navigates to the first line of each file
+     * File navigation - navigates to the first shown line of each file. The changes-since view
+     * can leave a file's first chunks without lines.
      */
     file: (pos: CursorPosition): boolean => {
-      return pos.chunkIndex === 0 && pos.lineIndex === 0;
+      return (
+        pos.lineIndex === 0 &&
+        (files[pos.fileIndex]?.chunks
+          .slice(0, pos.chunkIndex)
+          .every((chunk) => chunk.lines.length === 0) ??
+          false)
+      );
     },
   };
 }

@@ -47,6 +47,9 @@ interface FileListProps {
   onToggleReviewed: (path: string) => void;
   onToggleFolderReviewed: (path: string, reviewed: boolean) => void;
   selectedFilePath: string | null;
+  /** Files the changes-since view hides from the diff, dimmed here; a click shows them. */
+  unchangedFiles?: Set<string>;
+  unchangedSince?: number;
   /** Highlights the Change summary row, as selectedFilePath highlights a file. */
   summarySelected?: boolean;
 }
@@ -231,6 +234,8 @@ export const FileList = memo(function FileList({
   onToggleFolderReviewed,
   selectedFilePath,
   summarySelected = false,
+  unchangedFiles,
+  unchangedSince,
 }: FileListProps) {
   const fileTree = useMemo(() => buildFileTree(files), [files]);
   const shouldUseStickyDirectoryHeaders = useMemo(
@@ -489,12 +494,13 @@ export const FileList = memo(function FileList({
       }`;
       const isReviewed = reviewedFiles.has(file.path);
       const isSelected = file.path === selectedFilePath;
+      const isUnchanged = unchangedFiles?.has(file.path) ?? false;
 
       return (
         <div
           key={`file:${file.path}`}
           className={`group flex h-7 items-center gap-1.5 pr-3 hover:bg-github-bg-tertiary cursor-pointer transition-colors ${
-            isReviewed ? 'opacity-70' : ''
+            isUnchanged ? 'opacity-50' : isReviewed ? 'opacity-70' : ''
           } ${isSelected ? 'file-tree-row-selected' : ''}`}
           data-file-row="true"
           data-tree-row="true"
@@ -523,8 +529,10 @@ export const FileList = memo(function FileList({
           <span
             className={`text-xs text-github-text-primary flex-1 overflow-hidden text-ellipsis whitespace-nowrap ${
               isReviewed ? 'line-through text-github-text-muted' : ''
-            }`}
-            title={node.file.path}
+            } ${isUnchanged ? 'italic' : ''}`}
+            title={
+              isUnchanged ? `${node.file.path}: unchanged since v${unchangedSince}` : node.file.path
+            }
           >
             {renderBidiText(node.name)}
           </span>

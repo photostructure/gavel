@@ -5,7 +5,23 @@ import type { CursorPosition } from '../hooks/keyboardNavigation';
 
 export type PresentationChunk<T extends DiffChunk = DiffChunk> = T & {
   snapshotLines?: DiffLine[];
+  /** Set while the changes-since view hides this chunk: the version that already had it. */
+  unchangedSince?: number;
 };
+
+/** Whether a line thread covers the line, on the side the thread is on. */
+export function lineHasComment(threads: CommentThread[]): (line: DiffLine) => boolean {
+  const ranges = threads.flatMap((thread) => {
+    if (thread.scope === 'review') return [];
+    const [start, end] = Array.isArray(thread.line) ? thread.line : [thread.line, thread.line];
+    return [{ side: thread.side ?? 'new', start, end }];
+  });
+  return (line) =>
+    ranges.some(({ side, start, end }) => {
+      const number = side === 'old' ? line.oldLineNumber : line.newLineNumber;
+      return number !== undefined && number >= start && number <= end;
+    });
+}
 
 export function remapWhitespaceCursor(
   previousFiles: DiffFile[],
@@ -51,16 +67,7 @@ export function hideWhitespaceChanges<T extends DiffChunk>(
   threads: CommentThread[],
 ): PresentationChunk<T>[] {
   const deadline = Date.now() + FILE_ALIGNMENT_BUDGET_MS;
-  const ranges = threads.flatMap((thread) => {
-    if (thread.scope === 'review') return [];
-    const [start, end] = Array.isArray(thread.line) ? thread.line : [thread.line, thread.line];
-    return [{ side: thread.side ?? 'new', start, end }];
-  });
-  const hasComment = (line: DiffLine) =>
-    ranges.some(({ side, start, end }) => {
-      const number = side === 'old' ? line.oldLineNumber : line.newLineNumber;
-      return number !== undefined && number >= start && number <= end;
-    });
+  const hasComment = lineHasComment(threads);
 
   return chunks.map((chunk) => {
     const hidden = new Set<DiffLine>();

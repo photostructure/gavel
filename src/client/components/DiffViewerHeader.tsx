@@ -36,6 +36,9 @@ interface DiffViewerHeaderProps {
   isReviewed: boolean;
   viewedStateReady?: boolean;
   isChangedSinceViewed?: boolean;
+  /** Hunks the earlier version `removedSince` had in this file and the capture no longer has. */
+  removedHunks?: number;
+  removedSince?: number;
   onToggleCollapsed: (path: string) => void;
   onToggleAllCollapsed: (shouldCollapse: boolean) => void;
   onToggleReviewed: (path: string) => void;
@@ -79,6 +82,8 @@ export const DiffViewerHeader = ({
   isReviewed,
   viewedStateReady = true,
   isChangedSinceViewed = false,
+  removedHunks = 0,
+  removedSince,
   onToggleCollapsed,
   onToggleAllCollapsed,
   onToggleReviewed,
@@ -184,6 +189,15 @@ export const DiffViewerHeader = ({
       </div>
 
       <div className="flex items-center gap-3">
+        {removedHunks > 0 && removedSince !== undefined && (
+          <span
+            className="inline-flex h-6 items-center rounded-full border border-github-border px-2.5 text-xs text-github-text-secondary"
+            title={`${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} removed since v${removedSince}`}
+            aria-label={`${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} removed since v${removedSince}`}
+          >
+            {removedHunks} {removedHunks === 1 ? 'hunk' : 'hunks'} removed
+          </span>
+        )}
         {isChangedSinceViewed && !isReviewed && (
           <span
             className="inline-flex h-6 items-center rounded-full border border-github-warning px-2.5 text-xs font-medium text-github-warning"

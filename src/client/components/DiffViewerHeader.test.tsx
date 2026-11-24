@@ -133,6 +133,13 @@ describe('DiffViewerHeader', () => {
     expect(screen.queryByText(/not valid UTF-8/)).not.toBeInTheDocument();
   });
 
+  it('counts the hunks the changes-since view found removed from the file', () => {
+    render(<DiffViewerHeader {...baseProps} removedHunks={1} removedSince={2} />);
+
+    const badge = screen.getByLabelText('1 hunk removed since v2');
+    expect(badge).toHaveTextContent('1 hunk removed');
+  });
+
   it('shows the "Updated" badge when the file changed since last viewed', () => {
     render(<DiffViewerHeader {...baseProps} isChangedSinceViewed />);
 

@@ -29,6 +29,9 @@ interface DiffViewerProps {
   reviewedFiles: Set<string>;
   viewedStateReady?: boolean;
   isChangedSinceViewed?: boolean;
+  /** Hunks the earlier version `removedSince` had in this file and the capture no longer has. */
+  removedHunks?: number;
+  removedSince?: number;
   onToggleReviewed: (path: string) => void;
   collapsedFiles: Set<string>;
   onToggleCollapsed: (path: string) => void;
@@ -85,6 +88,8 @@ interface DiffViewerProps {
     lineIndex: number;
   } | null;
   onCommentTriggerHandled?: () => void;
+  /** Shows a hunk the changes-since view hid, by file and index in that file's patch. */
+  onRevealHunk?: (filePath: string, hunkIndex: number) => void;
   diffVersion?: number;
   // A jump to a line of this file that waits for the line to show (a comment link's
   // target); its hidden context opens the way a thread's does.
@@ -200,6 +205,8 @@ export const DiffViewer = memo(function DiffViewer({
   reviewedFiles,
   viewedStateReady = true,
   isChangedSinceViewed = false,
+  removedHunks,
+  removedSince,
   onToggleReviewed,
   collapsedFiles,
   onToggleCollapsed,
@@ -224,6 +231,7 @@ export const DiffViewer = memo(function DiffViewer({
   onLineClick,
   commentTrigger,
   onCommentTriggerHandled,
+  onRevealHunk,
   mergedChunks,
   expandLines,
   expandAllBetweenChunks,
@@ -427,6 +435,7 @@ export const DiffViewer = memo(function DiffViewer({
     onLineClick,
     commentTrigger,
     onCommentTriggerHandled,
+    onRevealHunk: onRevealHunk && ((hunkIndex) => onRevealHunk(file.path, hunkIndex)),
   };
 
   return (
@@ -443,6 +452,8 @@ export const DiffViewer = memo(function DiffViewer({
         isReviewed={reviewedFiles.has(file.path)}
         viewedStateReady={viewedStateReady}
         isChangedSinceViewed={isChangedSinceViewed}
+        removedHunks={removedHunks}
+        removedSince={removedSince}
         onToggleCollapsed={onToggleCollapsed}
         onToggleAllCollapsed={onToggleAllCollapsed}
         onToggleReviewed={onToggleReviewed}

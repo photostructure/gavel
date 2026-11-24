@@ -197,4 +197,25 @@ describe('verdict control', () => {
       expect(button.className).not.toMatch(/hover:text-/);
     }
   });
+
+  it('offers to approve the current capture when the approval is on an older one', () => {
+    const onVerdict = vi.fn();
+    const onClear = vi.fn();
+    render(
+      <VerdictControl
+        {...props}
+        verdict="approve"
+        olderApproval={{ approvedVersion: 2, captureVersion: 3 }}
+        onVerdict={onVerdict}
+        onClear={onClear}
+      />,
+    );
+    const approve = buttons().getByRole('button', { name: /Approve v3/ });
+    expect(approve).toHaveAttribute('aria-pressed', 'false');
+    expect(approve).toHaveAttribute('title', expect.stringContaining('You approved v2'));
+    fireEvent.click(approve);
+    expect(onVerdict).toHaveBeenCalledWith('approve');
+    fireEvent.click(buttons().getByRole('button', { name: 'Clear' }));
+    expect(onClear).toHaveBeenCalled();
+  });
 });

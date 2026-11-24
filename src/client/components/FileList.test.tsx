@@ -468,4 +468,28 @@ describe('FileList bidi controls', () => {
     expect(markers.map((el) => el.getAttribute('data-codepoint'))).toEqual(['U+2067', 'U+202E']);
     expect(markers[1]!.parentElement).toHaveTextContent('x\u202Egnp.js');
   });
+
+  it('dims a file the changes-since view hides, and opens it on a click', () => {
+    const onScrollToFile = vi.fn();
+    render(
+      <FileList
+        files={[createFile('a.ts'), createFile('b.ts')]}
+        onScrollToFile={onScrollToFile}
+        comments={[]}
+        unreadUpdates={[]}
+        reviewedFiles={new Set()}
+        onToggleReviewed={vi.fn()}
+        onToggleFolderReviewed={vi.fn()}
+        selectedFilePath={null}
+        unchangedFiles={new Set(['a.ts'])}
+        unchangedSince={2}
+      />,
+    );
+    const label = getLabel('a.ts: unchanged since v2');
+    expect(getTreeRow('a.ts: unchanged since v2')).toHaveClass('opacity-50');
+    expect(label).toHaveClass('italic');
+    expect(getTreeRow('b.ts')).not.toHaveClass('opacity-50');
+    fireEvent.click(label);
+    expect(onScrollToFile).toHaveBeenCalledWith('a.ts');
+  });
 });

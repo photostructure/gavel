@@ -75,6 +75,7 @@ export function useReviewApproval(url: string | null) {
   const current = state?.url === url ? state.approval : null;
   return {
     verdict: current?.verdict,
+    approvedVersion: current?.approvedVersion,
     ready: current !== null,
     error,
     refresh,

@@ -637,6 +637,46 @@ describe('useKeyboardNavigation', () => {
       },
     );
 
+    it('should jump with Shift+[ to the first shown line when the first chunk has none', async () => {
+      const user = userEvent.setup();
+      const shown = addedFile('first.js');
+      const firstChunk = shown.chunks[0]!;
+      // The changes-since view emptied the first chunk and kept the second.
+      const files = [
+        { ...shown, chunks: [{ ...firstChunk, lines: [] }, firstChunk] },
+        mockFiles[0]!,
+      ];
+      const { result } = renderHook(
+        () =>
+          useKeyboardNavigation({
+            files,
+            comments: [],
+            viewMode: 'unified',
+            onToggleReviewed: vi.fn(),
+            reviewedFiles: new Set<string>(),
+            collapsedFiles: new Set<string>(),
+          }),
+        { wrapper },
+      );
+      act(() => {
+        result.current.setCursorPosition({
+          fileIndex: 1,
+          chunkIndex: 0,
+          lineIndex: 0,
+          side: 'right',
+        });
+      });
+
+      await user.keyboard('{Shift>}{{{/Shift}');
+
+      expect(result.current.cursor).toEqual({
+        fileIndex: 0,
+        chunkIndex: 1,
+        lineIndex: 0,
+        side: 'right',
+      });
+    });
+
     it('should keep the cursor where it is when Shift+[ finds no lines in the first file', async () => {
       const user = userEvent.setup();
       const binary: DiffFile = {
@@ -1277,6 +1317,30 @@ describe('useKeyboardNavigation', () => {
       // But keyboard navigation resumes from the remembered file
       await user.keyboard('{\\]}');
       expect(result.current.cursor?.fileIndex).toBe(1);
+    });
+  });
+
+  describe('Changes since (u)', () => {
+    it('should switch between new and all changes with u', async () => {
+      const user = userEvent.setup();
+      const onToggleChangesSince = vi.fn();
+      renderHook(
+        () =>
+          useKeyboardNavigation({
+            files: mockFiles,
+            comments: [],
+            viewMode: 'unified',
+            onToggleReviewed: vi.fn(),
+            reviewedFiles: new Set<string>(),
+            collapsedFiles: new Set<string>(),
+            onToggleChangesSince,
+          }),
+        { wrapper },
+      );
+
+      await user.keyboard('u');
+
+      expect(onToggleChangesSince).toHaveBeenCalledTimes(1);
     });
   });
 

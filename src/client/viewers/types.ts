@@ -54,6 +54,8 @@ export type DiffViewerBodyProps = {
   ) => void;
   commentTrigger?: { fileIndex: number; chunkIndex: number; lineIndex: number } | null;
   onCommentTriggerHandled?: () => void;
+  /** Shows a hunk the changes-since view hid, named by its index in the file's patch. */
+  onRevealHunk?: (hunkIndex: number) => void;
 };
 
 export type DiffViewerRegistration = {

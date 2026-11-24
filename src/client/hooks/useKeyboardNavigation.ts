@@ -39,6 +39,7 @@ export function useKeyboardNavigation({
   onToggleFileTree,
   onShowAbout,
   onRefresh,
+  onToggleChangesSince,
   onVerdict,
   getHoveredFileIndex,
 }: UseKeyboardNavigationProps): UseKeyboardNavigationReturn {
@@ -336,12 +337,14 @@ export function useKeyboardNavigation({
   useHotkeys(']', () => navigateToFile('next'), punctuationHotkeyOptions, [navigateToFile]);
   useHotkeys('[', () => navigateToFile('prev'), punctuationHotkeyOptions, [navigateToFile]);
 
-  // The first line of a file, on a side with content, or null for a file without lines
+  // The first shown line of a file, on a side with content, or null for a file without lines.
+  // The changes-since view can leave a file's first chunks without lines.
   const fileStartPosition = useCallback(
     (fileIndex: number): CursorPosition | null => {
-      if (!files[fileIndex]?.chunks[0]?.lines[0]) return null;
+      const chunkIndex = files[fileIndex]?.chunks.findIndex((chunk) => chunk.lines.length > 0);
+      if (chunkIndex === undefined || chunkIndex < 0) return null;
       return fixSide(
-        { fileIndex, chunkIndex: 0, lineIndex: 0, side: viewMode === 'split' ? 'left' : 'right' },
+        { fileIndex, chunkIndex, lineIndex: 0, side: viewMode === 'split' ? 'left' : 'right' },
         files,
       );
     },
@@ -458,6 +461,8 @@ export function useKeyboardNavigation({
     hotkeyOptions,
     [onRefresh],
   );
+
+  useHotkeys('u', () => onToggleChangesSince?.(), hotkeyOptions, [onToggleChangesSince]);
 
   // Verdicts take Shift, so a stray letter while reading never approves a commit
   useHotkeys('shift+a', () => onVerdict?.('approve'), hotkeyOptions, [onVerdict]);

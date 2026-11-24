@@ -22,7 +22,7 @@ rebased stack in place.
 
 ## Current phase
 
-Next: the "changes since vN" view in the web UI (task 4).
+Next: thread carryover (task 6).
 
 - [x] Design settled: see Decisions and Solutions
 - [x] Viewed-file hash ignores hunk line numbers: `getDiffContentForHashing` in
@@ -31,7 +31,8 @@ Next: the "changes since vN" view in the web UI (task 4).
 - [x] Hunk matching between two capture versions: `captureDelta` in
       `src/server/capture-delta.ts`, `pnpm test capture-delta`
 - [x] Server returns the delta for a `since` version: `pnpm test named-reviews.integration`
-- [ ] "Changes since vN" view in the web UI
+- [x] Reviewed version recorded and served (task 4): `pnpm test conversation-approval named-reviews.integration`
+- [x] "Changes since vN" view in the web UI (task 5): `pnpm test changesSince ChangesSince App.namedReviews`; play-tested by the maintainer with task 3 on 2026-11-23
 - [ ] Threads carried across an unchanged hunk
 - [ ] Docs and skill updated
 - [ ] Reviewed
@@ -51,6 +52,37 @@ Accepted as recommended on 2026-11-21 (5A-1 A, 5A-2 A, 5A-3 A):
   (`gavel <sha>`) get none of this beyond viewed-file marks.
 - The viewed-file hash stops including hunk line numbers, fixed in its own commit
   before this plan's work.
+
+The maintainer's own context (2026-11-22): they do not use per-file viewed marks;
+they scroll through the whole review, then comment, go to the agent session, or
+press Shift+A. So the "since" point comes from the reviewer's actions, not from
+viewed marks.
+
+Accepted as recommended on 2026-11-22 during a replan of the web UI task:
+
+- The default "since" version is the reviewer's last action on the review (5A-8
+  A): a new comment or reply, or a verdict set or cleared. Prior art uses the same
+  anchor: the VS Code GitHub extension's `LatestReviewCommit` (any submitted
+  review, comment-only included) and Graphite's "hide reviewed changes". The page
+  opening does not count, since a tab left open would count a recapture as seen.
+- An unchanged hunk inside a changed file becomes an "Unchanged since vN · Show"
+  row (5A-6 A); a hunk holding a thread stays shown (5A-10 A).
+- A file with nothing new leaves the scrolling diff and stays in the sidebar
+  dimmed (5A-9 A), as Gerrit and Reviewable drop unchanged files.
+- A switch says which view is shown and switches between the changes since the
+  reviewer's last action and all the changes a commit would include; the u key
+  does the same (5A-14 A, accepted as recommended on 2026-11-23 after the
+  maintainer asked for the most intuitive way to see both). It replaced the
+  sidebar version picker of 5A-11 A, which the play test showed read as a version
+  list rather than "only new changes"; comparing against an arbitrary older
+  version was dropped with it. The maintainer then moved the switch from a banner
+  above the diff to the top of the Files changed sidebar, because the banner
+  scrolls away, and asked that its button not be green (2026-11-23).
+
+5A-5 (order against in-flight `DiffViewer.tsx` edits) closed unanswered when those
+edits landed; 5A-7 was withdrawn in favor of 5A-9; 5A-12 (a single hide switch)
+and 5A-13 (a filter menu with radio choices or one checkbox per approval) were
+withdrawn in favor of 5A-14.
 
 ## Required reading
 
@@ -89,12 +121,15 @@ Accepted as recommended on 2026-11-21 (5A-1 A, 5A-2 A, 5A-3 A):
 - `Conversation.setCapture` re-records Approve on every changed capture with
   origin `agent`, overwriting `approval.captureVersion`. After a follow, nothing
   records which version the reviewer actually approved; task 1 adds that.
-- Re-approving is blocked twice today: `Conversation.setVerdict` returns early
-  when the verdict is unchanged, and `VerdictControl`'s Approve button, pressed
-  whenever the verdict is approve, clears the verdict on click. Shift+A does
-  nothing when the verdict is already approve (the `onVerdict` handler in
-  `App.tsx` skips the shown verdict). Only the narrow-header verdict menu sends
-  approve again.
+- Re-approving goes through `olderApproval` in `App.tsx`: while Approve stands on
+  an earlier capture, `VerdictControl` shows an unpressed "Approve vN" with Clear,
+  and the `onVerdict` guard lets Shift+A send approve. Otherwise a pressed Approve
+  button clears on click and Shift+A skips the verdict already shown, and
+  `Conversation.setVerdict` ignores a repeat of the verdict at the same version.
+- Hidden chunks keep their index with no lines, so code that addresses a file's
+  first line looks for its first chunk with lines (`navigationFilters` `file`,
+  `handleFileOpened`), and a line jump into a hidden hunk reveals it first
+  (`handleNavigateToDraftLine`, `canShowLinkedLine` search `canonicalFiles`).
 - `captureDelta` pools hunks per path, not per record: Git writes a typechange
   as a deletion record and an addition record for one path, and a rebase can
   drop one of them. A file with no hunks (binary, rename-only, mode-only, empty)
@@ -136,9 +171,13 @@ What this does not cover:
 - An edit next to an unchanged hunk can merge or split hunks; the merged hunk
   counts as changed and shows in full.
 - A renamed file matches by its new path only, so a rename counts as all-changed.
+- Comparing against any other earlier version: the sidebar picker that offered it
+  was replaced by the switch (5A-14 A).
 
-The default comparison point is `approvedVersion` when it is older than the
-current capture; the reviewer can pick any earlier version.
+The comparison point is `reviewedVersion`, the version of the reviewer's last
+action, when it is older than the current capture. A switch at the top of the
+Files changed sidebar, or the u key, switches between the changes since that
+version and all changes.
 
 ### Rejected
 
@@ -197,21 +236,44 @@ current capture; the reviewer can pick any earlier version.
    (HTTP 400). Done; the response's `delta.files` pairs by position with `files`,
    because `captureDelta` folds a typechange's two records as `GitDiffParser`
    does.
-4. Web UI: when `approvedVersion` is older than the current capture, the review
-   header shows "Approved at vN · changes since vN" and opens with the filter on;
-   a control turns it off and picks another version. In that state the Approve
-   button is not pressed, reads "Approve v<current>", and clicking it sends
-   approve; a "Clear" control beside it sends clear, since the pressed button was
-   the wide header's only way to clear a verdict. Shift+A also sends approve in
-   that state. Acceptance: Testing Library
-   tests for the header, the filter, the removed-hunk note, the Approve click, and
-   the Clear click, and Shift+A; play-test steps in the commit's review.
-5. Thread carryover: on `review update`, a thread anchored in a hunk that task 2
+4. Reviewed version (server): `Conversation` records `reviewedVersion`, the
+   capture version current when the reviewer last added a comment or reply, set a
+   verdict, or cleared one (edits and deletions do not count). It is saved and
+   restored with the review, and `GET /api/diff` for a named review returns it.
+   Acceptance: `Conversation` cases for each action that sets it and for edits that
+   do not; a save-and-restore case; the `/api/diff` integration case.
+5. Web UI, the "changes since vN" view:
+   - `useReviewApproval` also returns `approvedVersion`. When `reviewedVersion` is
+     older than the current capture, the page fetches `since=<reviewedVersion>`.
+     A switch at the top of the Files changed sidebar names the event ("your approval of v2", "your last
+     review of v2") with the new hunk and file counts, and switches to all
+     changes and back; so does the u key.
+   - A presentation step after `hideWhitespaceChanges` in `navigableFiles` keeps
+     every chunk's index: an unchanged chunk keeps no lines and renders as an
+     "Unchanged since vN · Show" row. A merged chunk is hidden only when every
+     hunk in its `originalIndices` is unchanged, and a chunk holding a thread
+     stays shown.
+   - A file whose every hunk and header is unchanged renders nothing in the diff,
+     navigation skips it as it skips collapsed files, and the sidebar lists it
+     dimmed; clicking it there reveals it. A revealed hunk or file stays revealed
+     until the capture changes or the view is switched.
+   - A file header notes "N hunks removed since vN"; paths only vN changed are
+     listed once above the files.
+   - While `approvedVersion` is older than the current capture, the Approve button
+     is not pressed, reads "Approve v<current>" with the tooltip "You approved
+     vN", and sends approve; a "Clear" button beside it sends clear; Shift+A sends
+     approve (the `onVerdict` guard in `App.tsx` allows it in that state).
+     Acceptance: unit tests for the presentation step (hidden chunk keeps its index,
+     commented chunk stays, merged chunk rule); Testing Library tests for the hidden
+     row and Show, the dimmed sidebar file, the switch and u, the removed-hunk note,
+     Approve v<current>, Clear, and Shift+A; a play test with the maintainer, which
+     also covers task 3.
+6. Thread carryover: on `review update`, a thread anchored in a hunk that task 2
    calls unchanged moves to the new line numbers and the new `capture`; others
    stay outdated. Done on the server so snapshots show it. Acceptance:
    `conversation.test.ts` or `named-reviews.test.ts` cases for a carried thread, a
    thread on an edited hunk (outdated), and a review-scope thread (unaffected).
-6. Docs, in the same commits as the behavior they describe:
+7. Docs, in the same commits as the behavior they describe:
    - AGENTS.md "Reviews After Approval": replace "Never recapture a review the user
      approved, or ask them to approve it again" and "go in a new review that holds
      only the diff the user has not seen" with: update the approved review in
@@ -273,3 +335,19 @@ current capture; the reviewer can pick any earlier version.
   Codex `01a204a7-0f8a-7bf3-971d-149095c85b0f` and Claude
   `95d56fb0-3cca-4bd4-b6c1-6b590c63bb98`: R016-A accepted; vetoed a Minor that a
   misspelled review answers 400 (the `/api` middleware answers 404 first).
+- 2026-11-22, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
+  Replanned the web UI task with the maintainer (prior art from GitHub, Gerrit,
+  Reviewable, Critique, Phabricator, GitLab, Azure DevOps, Graphite), then built
+  tasks 4 and 5. Missteps: hidden chunks with no lines broke every caller that
+  assumed a file's first line is chunk 0 (`]`/`[`, `{`/`}`, opening a file); a
+  delta that arrives after an opening link hid its target; an inline arrow passed
+  to the memoized `DiffViewer` would have re-rendered every file. Reviewed tasks
+  4 and 5, 4 passes, Codex `01a2069f-72cc-78e3-8461-0a727786bc25` and Claude
+  `27fceac1-ea8a-4a4d-afb8-82d9619f153d`: R824-A/B/C and R506-A through G
+  accepted; Codex's Changelog note on the server commit vetoed (only the page
+  reads `reviewedVersion`). Left open, reported: a new thread records the
+  server's current capture rather than `thread.capture`; unsent drafts do not
+  keep a hunk shown; the delta fetch re-runs the whole `GET /api/diff` handler;
+  the delta arrives after first paint, so hunks collapse after showing. The
+  maintainer's play test then moved the version picker to a banner and on to a
+  segmented switch in the sidebar (5A-12 to 5A-14), and passed on 2026-11-23.

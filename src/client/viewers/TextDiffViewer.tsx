@@ -37,6 +37,7 @@ export function TextDiffViewer({
   onOpenInEditor,
   commentTrigger,
   onCommentTriggerHandled,
+  onRevealHunk,
 }: DiffViewerBodyProps) {
   const lineDraftAnchors = useLineDraftAnchors(file.path);
   const renderExpandButton = (
@@ -149,37 +150,53 @@ export function TextDiffViewer({
               renderExpandButton('middle', mergedChunk, firstOriginalIndex, lastOriginalIndex)}
 
             <div id={`chunk-${file.path.replace(/[^a-zA-Z0-9]/g, '-')}-${mergedIndex}`}>
-              {(mergedChunk as PresentationChunk).snapshotLines && (
-                <div className="border-y border-github-border bg-github-bg-tertiary px-3 py-1.5 text-xs text-github-text-muted">
-                  Whitespace-only changes hidden
+              {(mergedChunk as PresentationChunk).unchangedSince !== undefined ? (
+                <div className="flex items-center gap-2 border-y border-github-border bg-github-bg-tertiary px-3 py-1.5 text-xs text-github-text-muted">
+                  <span>Unchanged since v{(mergedChunk as PresentationChunk).unchangedSince}</span>
+                  <button
+                    type="button"
+                    aria-label="Show the unchanged hunk"
+                    className="rounded border border-github-border px-2 py-0.5 text-github-text-secondary hover:bg-github-bg-primary hover:text-github-text-primary"
+                    onClick={() => onRevealHunk?.(firstOriginalIndex)}
+                  >
+                    Show
+                  </button>
                 </div>
+              ) : (
+                <>
+                  {(mergedChunk as PresentationChunk).snapshotLines && (
+                    <div className="border-y border-github-border bg-github-bg-tertiary px-3 py-1.5 text-xs text-github-text-muted">
+                      Whitespace-only changes hidden
+                    </div>
+                  )}
+                  <DiffChunk
+                    chunk={mergedChunk}
+                    chunkIndex={mergedIndex}
+                    threads={threads}
+                    onAddComment={onAddComment}
+                    onGenerateThreadPrompt={onGenerateThreadPrompt}
+                    onToggleThreadResolved={onToggleThreadResolved}
+                    onRemoveThread={onRemoveThread}
+                    onRestoreComment={onRestoreComment}
+                    onReplyToThread={onReplyToThread}
+                    onRemoveMessage={onRemoveMessage}
+                    onUpdateMessage={onUpdateMessage}
+                    onOpenInEditor={onOpenInEditor}
+                    mode={diffMode}
+                    syntaxTheme={syntaxTheme}
+                    cursor={cursor && cursor.chunkIndex === mergedIndex ? cursor : null}
+                    fileIndex={fileIndex}
+                    onLineClick={onLineClick}
+                    commentTrigger={
+                      commentTrigger && commentTrigger.chunkIndex === mergedIndex
+                        ? commentTrigger
+                        : null
+                    }
+                    onCommentTriggerHandled={onCommentTriggerHandled}
+                    filename={file.path}
+                  />
+                </>
               )}
-              <DiffChunk
-                chunk={mergedChunk}
-                chunkIndex={mergedIndex}
-                threads={threads}
-                onAddComment={onAddComment}
-                onGenerateThreadPrompt={onGenerateThreadPrompt}
-                onToggleThreadResolved={onToggleThreadResolved}
-                onRemoveThread={onRemoveThread}
-                onRestoreComment={onRestoreComment}
-                onReplyToThread={onReplyToThread}
-                onRemoveMessage={onRemoveMessage}
-                onUpdateMessage={onUpdateMessage}
-                onOpenInEditor={onOpenInEditor}
-                mode={diffMode}
-                syntaxTheme={syntaxTheme}
-                cursor={cursor && cursor.chunkIndex === mergedIndex ? cursor : null}
-                fileIndex={fileIndex}
-                onLineClick={onLineClick}
-                commentTrigger={
-                  commentTrigger && commentTrigger.chunkIndex === mergedIndex
-                    ? commentTrigger
-                    : null
-                }
-                onCommentTriggerHandled={onCommentTriggerHandled}
-                filename={file.path}
-              />
             </div>
 
             {isLastMerged &&

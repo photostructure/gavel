@@ -41,6 +41,7 @@ export function VerdictControl({
   busy,
   onVerdict,
   onClear,
+  olderApproval,
 }: {
   // The approval celebration bursts from this element.
   containerRef: Ref<HTMLDivElement>;
@@ -52,11 +53,16 @@ export function VerdictControl({
   busy: boolean;
   onVerdict: (verdict: ReviewVerdict) => void;
   onClear: () => void;
+  // Set while Approve stands on an earlier capture than the one shown: Approve then approves the
+  // shown capture, and Clear ends the approval.
+  olderApproval?: { approvedVersion: number; captureVersion: number };
 }) {
   const [open, setOpen] = useState(false);
   const current = describeVerdict(verdict);
   const approved = verdict === 'approve';
+  const approvedHere = approved && !olderApproval;
   const rejected = verdict === 'reject';
+  const approveLabel = olderApproval ? `Approve v${olderApproval.captureVersion}` : 'Approve';
   // Clearing ignores a double-click's second click (detail 2), which lands on the button its
   // first click just pressed; a keyboard press has detail 0.
   const clear = (event: MouseEvent) => {
@@ -72,16 +78,31 @@ export function VerdictControl({
         {/* Clicking the pressed button clears its verdict; clearing never leaves the review. */}
         <button
           type="button"
-          aria-pressed={approved}
-          disabled={busy || (!approved && (disabled || approveDisabled))}
+          aria-pressed={approvedHere}
+          disabled={busy || (!approvedHere && (disabled || approveDisabled))}
           aria-busy={busy}
-          title={approved ? clearTitle : `${approveDescription} (Shift+A)`}
-          onClick={(event) => (approved ? clear(event) : onVerdict('approve'))}
-          className={`${verdictButtonClasses} ${approved ? approvedClasses : approveIdleClasses}`}
+          title={
+            approvedHere
+              ? clearTitle
+              : `${olderApproval ? `You approved v${olderApproval.approvedVersion}. ` : ''}${approveDescription} (Shift+A)`
+          }
+          onClick={(event) => (approvedHere ? clear(event) : onVerdict('approve'))}
+          className={`${verdictButtonClasses} ${approvedHere ? approvedClasses : approveIdleClasses}`}
         >
           <Check size={14} aria-hidden="true" />
-          {approved ? current : 'Approve'}
+          {approvedHere ? current : approveLabel}
         </button>
+        {olderApproval && (
+          <button
+            type="button"
+            disabled={busy}
+            title={`Clear your approval of v${olderApproval.approvedVersion}`}
+            onClick={clear}
+            className={`${verdictButtonClasses} ${idleClasses}`}
+          >
+            Clear
+          </button>
+        )}
         <button
           type="button"
           aria-pressed={rejected}
@@ -126,7 +147,7 @@ export function VerdictControl({
             className="w-full rounded p-2 text-left hover:bg-github-bg-tertiary disabled:opacity-60"
           >
             <Check size={14} aria-hidden="true" className="mr-1 inline text-github-accent-text" />
-            Approve
+            {approveLabel}
             <span className="block text-xs text-github-text-secondary">{approveDescription}</span>
           </button>
           <button

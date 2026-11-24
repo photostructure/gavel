@@ -70,7 +70,9 @@ Repeat the intended source: `-` for a patch, native
 reuse filters; omitting them captures the whole uncommitted tree. Reconcile HTTP
 409 before retrying. An identical patch preserves version and approval; a changed
 patch advances the version and moves Approve to it, while `approval.approvedVersion`
-stays at the version the reviewer approved.
+stays at the version the reviewer approved. The page then opens on the changes since the version
+of the reviewer's last comment, reply, or verdict, collapsing hunks that version
+already had; a hunk holding a thread stays shown.
 
 ## Agent identity
 

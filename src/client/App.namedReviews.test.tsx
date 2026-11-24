@@ -111,12 +111,20 @@ function fixture(initialThreads: DiffCommentThread[] = []) {
     reviewContext: undefined as ReviewContext | undefined,
     // task-a's delivery to the agent session that owns it; undefined is a server without an inbox.
     inbox: undefined as InboxDelivery | undefined,
+    // The changes-since view: the version of the reviewer's last action, the version their Approve
+    // names, and the delta GET /api/diff answers for any since=N.
+    reviewedVersion: undefined as number | undefined,
+    approvedVersion: undefined as number | undefined,
+    delta: undefined as DiffResponse['delta'],
+    // Holds the answer to a since=N request until it resolves.
+    deltaGate: undefined as Promise<void> | undefined,
   };
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const url = new URL(String(input), window.location.origin);
     const reviewName = url.searchParams.get('review');
     let payload: unknown = {};
     if (url.pathname === '/api/diff') {
+      if (url.searchParams.has('since')) await state.deltaGate;
       const capture =
         reviewName && reviewName !== state.capture.name
           ? { ...state.capture, name: reviewName }
@@ -152,6 +160,8 @@ function fixture(initialThreads: DiffCommentThread[] = []) {
         ],
         shipIt: true,
         reviewContext: state.reviewContext,
+        ...(state.reviewedVersion ? { reviewedVersion: state.reviewedVersion } : {}),
+        ...(url.searchParams.has('since') && state.delta ? { delta: state.delta } : {}),
       } satisfies DiffResponse;
       payload = state.hideFiles ? { ...diff, files: [] } : diff;
     } else if (url.pathname === '/api/revisions') {
@@ -198,6 +208,9 @@ function fixture(initialThreads: DiffCommentThread[] = []) {
       if (init?.method === 'DELETE') state[key] = undefined;
       payload = {
         ...(state[key] ? { verdict: state[key] } : {}),
+        ...(key === 'verdict' && state.approvedVersion
+          ? { approvedVersion: state.approvedVersion }
+          : {}),
         captureVersion: state.capture.version,
         patchDigest: state.capture.patchDigest,
         summaryVersion: 2,
@@ -886,6 +899,173 @@ describe('named captures in the browser', () => {
       expect(url.pathname).not.toMatch(/^\/api\/(blob|line-count|reviews)/);
     }
     expect(window.location.search).toBe('?review=task-a');
+  });
+
+  it('opens a recapture on the changes since the last review, and re-approves it with Shift+A', async () => {
+    const state = fixture();
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.verdict = 'approve';
+    state.approvedVersion = 1;
+    state.reviewedVersion = 1;
+    state.delta = {
+      since: 1,
+      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      removedPaths: [],
+    };
+    renderApp();
+    const changesShown = await screen.findByRole('status', { name: 'Changes shown' });
+    await waitFor(() =>
+      expect(screen.getByTitle('file.md: unchanged since v1')).toBeInTheDocument(),
+    );
+    expect(changesShown).toHaveTextContent('Since your approval: no new changes');
+    expect(document.querySelector('[data-file-path="file.md"]')).toHaveAttribute('hidden');
+
+    fireEvent.click(screen.getByRole('button', { name: 'All changes' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-file-path="file.md"]')).not.toHaveAttribute('hidden'),
+    );
+    expect(changesShown).toHaveTextContent('Every change the commit includes');
+
+    const approve = screen.getByRole('button', { name: /^Approve v2$/ });
+    await waitFor(() => expect(approve).toBeEnabled());
+    await userEvent.keyboard('{Shift>}A{/Shift}');
+    await waitFor(() => expect(opPosts('task-a')).toHaveLength(1));
+    expect(JSON.parse(String(opPosts('task-a')[0]?.[1]?.body))).toMatchObject({
+      ops: [{ type: 'verdict.set', verdict: 'approve', captureVersion: 2 }],
+    });
+  });
+
+  it('reveals a hidden file from the sidebar until the view is switched', async () => {
+    const state = fixture();
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.reviewedVersion = 1;
+    state.delta = {
+      since: 1,
+      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      removedPaths: [],
+    };
+    renderApp();
+    const container = () => document.querySelector('[data-file-path="file.md"]');
+    const label = await screen.findByTitle('file.md: unchanged since v1');
+    await waitFor(() => expect(container()).toHaveAttribute('hidden'));
+
+    fireEvent.click(label);
+    await waitFor(() => expect(container()).not.toHaveAttribute('hidden'));
+    // The cursor moves to the revealed file's first line.
+    await waitFor(() => expect(container()?.querySelector('.keyboard-cursor')).not.toBeNull());
+
+    // Switching starts over, so switching back with u hides the file again.
+    await userEvent.keyboard('u');
+    await waitFor(() => expect(container()).not.toHaveAttribute('hidden'));
+    await userEvent.keyboard('u');
+    await waitFor(() => expect(container()).toHaveAttribute('hidden'));
+  });
+
+  it('reveals a hidden file when a link jumps to its line', async () => {
+    const tour: DiffCommentThread = {
+      id: 'tour',
+      scope: 'review',
+      createdAt: '2026-11-22T00:00:00Z',
+      updatedAt: '2026-11-22T00:00:00Z',
+      messages: [
+        {
+          id: 'tour-message',
+          body: 'See [line two](#file=file.md&line=2).',
+          author: 'Agent',
+          origin: 'agent',
+          createdAt: '2026-11-22T00:00:00Z',
+          updatedAt: '2026-11-22T00:00:00Z',
+        },
+      ],
+    };
+    const state = fixture([tour]);
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.reviewedVersion = 1;
+    state.delta = {
+      since: 1,
+      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      removedPaths: [],
+    };
+    renderApp();
+    const container = () => document.querySelector('[data-file-path="file.md"]');
+    await screen.findByTitle('file.md: unchanged since v1');
+    await waitFor(() => expect(container()).toHaveAttribute('hidden'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Conversation' });
+    fireEvent.click(await within(dialog).findByRole('link', { name: 'line two' }));
+    await waitFor(() => expect(container()).not.toHaveAttribute('hidden'));
+    await waitFor(() => expect(container()?.textContent).toContain('const stable = true;'));
+  });
+
+  it('keeps the line a page opened on shown when the changes since arrive later', async () => {
+    const state = fixture();
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.reviewedVersion = 1;
+    // The removed hunk's note shows when the delta arrives, and keeps the file in the diff.
+    state.delta = {
+      since: 1,
+      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 1 }],
+      removedPaths: [],
+    };
+    let releaseDelta = () => {};
+    state.deltaGate = new Promise((release) => (releaseDelta = release));
+    window.history.replaceState(null, '', '/?review=task-a#file=file.md&line=2');
+    renderApp();
+    const container = () => document.querySelector('[data-file-path="file.md"]');
+    await waitFor(() => expect(container()?.querySelector('.keyboard-cursor')).not.toBeNull());
+
+    releaseDelta();
+    expect(await screen.findByLabelText('1 hunk removed since v1')).toBeInTheDocument();
+    expect(screen.queryByText('Unchanged since v1')).toBeNull();
+    expect(container()?.textContent).toContain('const stable = true;');
+  });
+
+  it('keeps the file a page opened on shown when the changes since arrive later', async () => {
+    const state = fixture();
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.reviewedVersion = 1;
+    // The removed path's notice shows when the delta arrives.
+    state.delta = {
+      since: 1,
+      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      removedPaths: ['gone.md'],
+    };
+    let releaseDelta = () => {};
+    state.deltaGate = new Promise((release) => (releaseDelta = release));
+    window.history.replaceState(null, '', '/?review=task-a#file=file.md');
+    renderApp();
+    const container = () => document.querySelector('[data-file-path="file.md"]');
+    await waitFor(() => expect(container()?.querySelector('.keyboard-cursor')).not.toBeNull());
+
+    releaseDelta();
+    expect(await screen.findByText('No longer changed since v1:')).toBeInTheDocument();
+    // The reverted file counts as a change, so the switch never says there is nothing new.
+    expect(screen.getByRole('status', { name: 'Changes shown' })).toHaveTextContent(
+      '1 file no longer changed',
+    );
+    expect(container()).not.toHaveAttribute('hidden');
+    expect(container()?.textContent).toContain('const stable = true;');
+  });
+
+  it('collapses an unchanged hunk to a row that shows it again', async () => {
+    const state = fixture();
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.reviewedVersion = 1;
+    // The file's mode changed since v1, so it stays in the diff while its hunk is hidden.
+    state.delta = {
+      since: 1,
+      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: false, removedHunks: 0 }],
+      removedPaths: [],
+    };
+    renderApp();
+    const fileText = () => document.querySelector('[data-file-path="file.md"]')?.textContent;
+    expect(await screen.findByText('Unchanged since v1')).toBeInTheDocument();
+    expect(fileText()).not.toContain('const stable = true;');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show the unchanged hunk' }));
+    await waitFor(() => expect(fileText()).toContain('const stable = true;'));
+    expect(screen.queryByText('Unchanged since v1')).not.toBeInTheDocument();
   });
 
   it('keeps the discussion while marking original inline anchors outdated', async () => {
