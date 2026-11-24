@@ -34,6 +34,7 @@ Next: thread carryover (task 6).
 - [x] Reviewed version recorded and served (task 4): `pnpm test conversation-approval named-reviews.integration`
 - [x] "Changes since vN" view in the web UI (task 5): `pnpm test changesSince ChangesSince App.namedReviews`; play-tested by the maintainer with task 3 on 2026-11-23
 - [ ] Threads carried across an unchanged hunk
+- [ ] What changed inside a changed hunk since vN (task 8)
 - [ ] Docs and skill updated
 - [ ] Reviewed
 
@@ -66,7 +67,10 @@ Accepted as recommended on 2026-11-22 during a replan of the web UI task:
   review, comment-only included) and Graphite's "hide reviewed changes". The page
   opening does not count, since a tab left open would count a recapture as seen.
 - An unchanged hunk inside a changed file becomes an "Unchanged since vN · Show"
-  row (5A-6 A); a hunk holding a thread stays shown (5A-10 A).
+  row (5A-6 A); a hunk holding an unresolved thread stays shown (5A-10 A, narrowed
+  by 5A-15 A on 2026-11-23, accepted as recommended: a resolved discussion is
+  finished, and keeping it shown made discussed hunks pile up in every later
+  round; Show or a link to the thread reveals it).
 - A file with nothing new leaves the scrolling diff and stays in the sidebar
   dimmed (5A-9 A), as Gerrit and Reviewable drop unchanged files.
 - A switch says which view is shown and switches between the changes since the
@@ -77,7 +81,21 @@ Accepted as recommended on 2026-11-22 during a replan of the web UI task:
   list rather than "only new changes"; comparing against an arbitrary older
   version was dropped with it. The maintainer then moved the switch from a banner
   above the diff to the top of the Files changed sidebar, because the banner
-  scrolls away, and asked that its button not be green (2026-11-23).
+  scrolls away, and asked that its button not be green (2026-11-23). The switch is
+  two segments. The chosen one takes the file list's selection color
+  (`.file-tree-row-selected`, 18% `--color-blue-500`) with a blue outline, and the
+  other sits on the header's own background, in both themes: a one-shade
+  difference left it unclear which was chosen, and white read as a highlight (the
+  maintainer, 2026-11-23).
+- In a play test of v2 three things read wrong (5A-16 A, accepted as recommended
+  on 2026-11-23): the file header's "removed" pill also counted hunks a revision
+  had replaced, so it now reads "N hunks revised or removed" (5A-17 A, accepted as
+  recommended: subtracting the file's new hunks, the first fix, hid a real removal
+  next to an unrelated new hunk; pairing hunks by base range waits for task 8); an
+  unchanged hunk kept open by a thread or Show
+  looked like new work, so it carries an "Unchanged since vN" label; and a changed
+  hunk shows its whole change against the base, not what changed inside it since
+  vN, which became task 8.
 
 5A-5 (order against in-flight `DiffViewer.tsx` edits) closed unanswered when those
 edits landed; 5A-7 was withdrawn in favor of 5A-9; 5A-12 (a single hide switch)
@@ -166,7 +184,7 @@ and expansion work as they do now.
 What this does not cover:
 
 - A hunk that vN had and the current capture lacks (a reverted change) has
-  nothing to show in the current patch. Each file lists "N hunks removed since vN",
+  nothing to show in the current patch. Each file shows "N hunks revised or removed",
   and files present only in vN are listed by path.
 - An edit next to an unchanged hunk can merge or split hunks; the merged hunk
   counts as changed and shows in full.
@@ -251,13 +269,13 @@ version and all changes.
    - A presentation step after `hideWhitespaceChanges` in `navigableFiles` keeps
      every chunk's index: an unchanged chunk keeps no lines and renders as an
      "Unchanged since vN · Show" row. A merged chunk is hidden only when every
-     hunk in its `originalIndices` is unchanged, and a chunk holding a thread
+     hunk in its `originalIndices` is unchanged, and a chunk holding an unresolved thread
      stays shown.
    - A file whose every hunk and header is unchanged renders nothing in the diff,
      navigation skips it as it skips collapsed files, and the sidebar lists it
      dimmed; clicking it there reveals it. A revealed hunk or file stays revealed
      until the capture changes or the view is switched.
-   - A file header notes "N hunks removed since vN"; paths only vN changed are
+   - A file header notes "N hunks revised or removed"; paths only vN changed are
      listed once above the files.
    - While `approvedVersion` is older than the current capture, the Approve button
      is not pressed, reads "Approve v<current>" with the tooltip "You approved
@@ -294,6 +312,15 @@ version and all changes.
      `git range-diff <old-base>..<old-tip> <new-base>..<new-tip>`, run
      `review update` with each paired commit's new patch, create a review for each
      new commit, withdraw the review of each dropped commit.
+
+8. Interdiff inside a changed hunk: in the changes-since view, a hunk that changed
+   since vN shows its whole change against the base (`a line 35` →
+   `a line 35 (second edit, revised)`), though the reviewer saw vN's version of it
+   (`… (second edit)`). Show what changed inside the hunk since vN, for example by
+   diffing vN's version of the hunk against the current one when the two overlap
+   the same lines, in both unified and split views. Needs a design pass with the
+   maintainer before code: how the two diffs share the screen, and how hunks pair
+   when a revision merged or split them. Placeholder.
 
 ## Working log
 

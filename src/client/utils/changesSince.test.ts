@@ -58,6 +58,19 @@ describe('hideUnchangedChunks', () => {
     expect(result.unchanged).toBe(false);
   });
 
+  it('hides a chunk whose only thread is resolved', () => {
+    const resolved = { ...thread(20), resolution: { resolved: true, updatedAt: '' } };
+    const result = hideUnchangedChunks(
+      [chunk(1), chunk(20)],
+      delta([true, true]),
+      2,
+      [resolved],
+      [],
+    );
+    expect(hidden(result.chunks)).toEqual([2, 2]);
+    expect(result.unchanged).toBe(true);
+  });
+
   it('hides a merged chunk only when every hunk in it is unchanged', () => {
     const merged = [chunk(1, [0, 1]), chunk(40, [2])];
     expect(
@@ -88,5 +101,25 @@ describe('hideUnchangedChunks', () => {
   it('keeps a file shown when the earlier version had hunks it no longer has', () => {
     const removed = { ...delta([true]), removedHunks: 1 };
     expect(hideUnchangedChunks([chunk(1)], removed, 2, [], []).unchanged).toBe(false);
+  });
+
+  it('labels an unchanged chunk that a thread or a reveal keeps shown', () => {
+    const result = hideUnchangedChunks(
+      [chunk(1), chunk(20), chunk(40)],
+      delta([true, true, false]),
+      2,
+      [thread(20)],
+      [0],
+    );
+    expect(result.chunks.map((each) => each.unchangedShownSince ?? null)).toEqual([2, 2, null]);
+    expect(hidden(result.chunks)).toEqual([null, null, null]);
+  });
+
+  it('shows every chunk of a file the reviewer revealed whole, labeling the unchanged ones', () => {
+    const result = hideUnchangedChunks([chunk(1)], delta([true]), 2, [], 'all');
+    expect(result.chunks.map((each) => each.unchangedShownSince ?? null)).toEqual([2]);
+    expect(result.unchanged).toBe(false);
+    // A file without hunks, such as a binary file, shows too.
+    expect(hideUnchangedChunks([], delta([]), 2, [], 'all').unchanged).toBe(false);
   });
 });

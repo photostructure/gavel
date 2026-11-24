@@ -164,6 +164,11 @@ export function TextDiffViewer({
                 </div>
               ) : (
                 <>
+                  {(mergedChunk as PresentationChunk).unchangedShownSince !== undefined && (
+                    <div className="border-y border-github-border bg-github-bg-tertiary px-3 py-1.5 text-xs text-github-text-muted">
+                      Unchanged since v{(mergedChunk as PresentationChunk).unchangedShownSince}
+                    </div>
+                  )}
                   {(mergedChunk as PresentationChunk).snapshotLines && (
                     <div className="border-y border-github-border bg-github-bg-tertiary px-3 py-1.5 text-xs text-github-text-muted">
                       Whitespace-only changes hidden

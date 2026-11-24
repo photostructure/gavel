@@ -232,4 +232,11 @@ describe('hunks the changes-since view hides', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show the unchanged hunk' }));
     expect(onRevealHunk).toHaveBeenCalledWith(1);
   });
+
+  it('labels an unchanged hunk that stays shown', () => {
+    const kept = { ...second, unchangedShownSince: 2 };
+    render(<TextDiffViewer {...props({ mergedChunks: [first, kept] })} />);
+    expect(screen.getAllByText('Captured hunk')).toHaveLength(2);
+    expect(screen.getByText('Unchanged since v2')).toBeTruthy();
+  });
 });

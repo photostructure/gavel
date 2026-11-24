@@ -72,7 +72,7 @@ reuse filters; omitting them captures the whole uncommitted tree. Reconcile HTTP
 patch advances the version and moves Approve to it, while `approval.approvedVersion`
 stays at the version the reviewer approved. The page then opens on the changes since the version
 of the reviewer's last comment, reply, or verdict, collapsing hunks that version
-already had; a hunk holding a thread stays shown.
+already had; a hunk holding an unresolved thread stays shown.
 
 ## Agent identity
 

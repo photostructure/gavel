@@ -7,6 +7,8 @@ export type PresentationChunk<T extends DiffChunk = DiffChunk> = T & {
   snapshotLines?: DiffLine[];
   /** Set while the changes-since view hides this chunk: the version that already had it. */
   unchangedSince?: number;
+  /** Set when that view shows an unchanged chunk anyway, for a thread or the reviewer's Show. */
+  unchangedShownSince?: number;
 };
 
 /** Whether a line thread covers the line, on the side the thread is on. */

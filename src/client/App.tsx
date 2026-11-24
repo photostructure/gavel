@@ -1052,13 +1052,14 @@ function App() {
           ? hideWhitespaceChanges(file.chunks, threads)
           : file.chunks;
       const fileDelta = deltaByPath.get(file.path);
-      if (!delta || !fileDelta || revealed?.files.has(file.path)) return { ...file, chunks };
+      if (!delta || !fileDelta) return { ...file, chunks };
+      // A file revealed whole shows every hunk, its unchanged ones labeled.
       const shown = hideUnchangedChunks(
         chunks,
         fileDelta,
         delta.since,
         threads,
-        revealed?.hunks.get(file.path) ?? [],
+        revealed?.files.has(file.path) ? 'all' : (revealed?.hunks.get(file.path) ?? []),
       );
       if (shown.unchanged) unchanged.add(file.path);
       return { ...file, chunks: shown.chunks };
@@ -1308,15 +1309,27 @@ function App() {
     if (position) setCursorPosition(position, 'none');
   };
 
+  // While the changes-since view is on, a thread's hunk is revealed before anything acts on the
+  // thread: the view collapses an unchanged hunk whose threads are all resolved.
+  const revealThreadHunk = (thread: CommentThread) => {
+    if (since === undefined || thread.scope === 'review') return;
+    const position = findCommentPosition(thread, canonicalFiles);
+    if (!position) return;
+    revealHunk(
+      thread.file,
+      mergedChunksByFile.get(thread.file)?.[position.chunkIndex]?.originalIndices[0] ??
+        position.chunkIndex,
+    );
+  };
+
   // The file list's comment count jumps to the file's first comment, which gets the cursor;
-  // "first" is by diff position, the order the jump's DOM query finds them in.
+  // "first" is by diff position, the order the jump's DOM query finds them in. The cursor moves
+  // once the file and its threads' hunks show.
   const handleFirstCommentOpened = (filePath: string) => {
     handleSidebarFileSelected(filePath, 'first-comment');
-    const [first] = (threadsByFile.get(filePath) ?? EMPTY_COMMENT_THREADS)
-      .filter((thread) => !thread.deleted)
-      .flatMap((thread) => findCommentPosition(thread, navigableFiles) ?? [])
-      .sort((a, b) => a.chunkIndex - b.chunkIndex || a.lineIndex - b.lineIndex);
-    setCursorPosition(first ?? null, 'none');
+    if (unchangedFiles.has(filePath)) revealFile(filePath);
+    (threadsByFile.get(filePath) ?? EMPTY_COMMENT_THREADS).forEach(revealThreadHunk);
+    setRevealedFileCursor({ path: filePath, target: 'first-comment' });
   };
 
   // Picking a file in the file list, or following a link to one, puts the cursor on its first
@@ -1328,7 +1341,7 @@ function App() {
     if (unchangedFiles.has(filePath) || (since !== undefined && !captureDelta.delta))
       revealFile(filePath);
     if (unchangedFiles.has(filePath)) {
-      setRevealedFileCursor(filePath);
+      setRevealedFileCursor({ path: filePath, target: 'first-line' });
       return;
     }
     const fileIndex = navigableFiles.findIndex((file) => file.path === filePath);
@@ -1343,13 +1356,26 @@ function App() {
     );
   };
 
-  const [revealedFileCursor, setRevealedFileCursor] = useState<string | null>(null);
+  // A file opened from the file list gets the cursor once anything revealing it has rendered.
+  const [revealedFileCursor, setRevealedFileCursor] = useState<{
+    path: string;
+    target: 'first-line' | 'first-comment';
+  } | null>(null);
   useEffect(() => {
-    if (revealedFileCursor === null || unchangedFiles.has(revealedFileCursor)) return;
-    const fileIndex = navigableFiles.findIndex((file) => file.path === revealedFileCursor);
+    if (revealedFileCursor === null || unchangedFiles.has(revealedFileCursor.path)) return;
+    const { path, target } = revealedFileCursor;
+    setRevealedFileCursor(null);
+    if (target === 'first-comment') {
+      const [first] = (threadsByFile.get(path) ?? EMPTY_COMMENT_THREADS)
+        .filter((thread) => !thread.deleted)
+        .flatMap((thread) => findCommentPosition(thread, navigableFiles) ?? [])
+        .sort((a, b) => a.chunkIndex - b.chunkIndex || a.lineIndex - b.lineIndex);
+      setCursorPosition(first ?? null, 'none');
+      return;
+    }
+    const fileIndex = navigableFiles.findIndex((file) => file.path === path);
     const chunkIndex =
       navigableFiles[fileIndex]?.chunks.findIndex((chunk) => chunk.lines.length > 0) ?? -1;
-    setRevealedFileCursor(null);
     // A file without lines, such as an image, clears the cursor as opening any such file does.
     setCursorPosition(
       chunkIndex >= 0
@@ -1357,7 +1383,14 @@ function App() {
         : null,
       'none',
     );
-  }, [revealedFileCursor, unchangedFiles, navigableFiles, setCursorPosition, diffMode]);
+  }, [
+    revealedFileCursor,
+    unchangedFiles,
+    navigableFiles,
+    threadsByFile,
+    setCursorPosition,
+    diffMode,
+  ]);
 
   const previousPresentationRef = useRef({
     files: navigableFiles,
@@ -1900,6 +1933,9 @@ function App() {
         }
       }
     }
+    const thread = normalizedThreads.find((candidate) => candidate.id === threadId);
+    // Resolving would collapse an unchanged hunk under the reviewer's pointer.
+    if (thread) revealThreadHunk(thread);
     toggleThreadResolved(threadId);
   };
   // Every file in the diff receives this, so it keeps one identity and reads the latest

@@ -36,7 +36,10 @@ interface DiffViewerHeaderProps {
   isReviewed: boolean;
   viewedStateReady?: boolean;
   isChangedSinceViewed?: boolean;
-  /** Hunks the earlier version `removedSince` had in this file and the capture no longer has. */
+  /**
+   * Hunks the earlier version `removedSince` had in this file and the capture no longer has. The
+   * match is by whole hunk, so a revised hunk counts here as well as a removed one.
+   */
   removedHunks?: number;
   removedSince?: number;
   onToggleCollapsed: (path: string) => void;
@@ -192,10 +195,10 @@ export const DiffViewerHeader = ({
         {removedHunks > 0 && removedSince !== undefined && (
           <span
             className="inline-flex h-6 items-center rounded-full border border-github-border px-2.5 text-xs text-github-text-secondary"
-            title={`${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} removed since v${removedSince}`}
-            aria-label={`${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} removed since v${removedSince}`}
+            title={`${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} revised or removed since v${removedSince}`}
+            aria-label={`${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} revised or removed since v${removedSince}`}
           >
-            {removedHunks} {removedHunks === 1 ? 'hunk' : 'hunks'} removed
+            {removedHunks} {removedHunks === 1 ? 'hunk' : 'hunks'} revised or removed
           </span>
         )}
         {isChangedSinceViewed && !isReviewed && (

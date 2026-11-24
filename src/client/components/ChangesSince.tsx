@@ -28,8 +28,10 @@ export function ChangesSinceSwitch({
   const event = approved ? 'your approval' : 'your last review';
   const segment = (selected: boolean) =>
     `flex-1 rounded px-2 py-1 transition-colors ${
+      // The file list's selection color (.file-tree-row-selected), outlined, so the chosen
+      // segment reads at a glance in either theme.
       selected
-        ? 'bg-github-bg-tertiary text-github-text-primary shadow-[inset_0_0_0_1px_var(--color-github-border)]'
+        ? 'bg-[color-mix(in_srgb,var(--color-blue-500)_18%,transparent)] font-medium text-github-text-primary shadow-[inset_0_0_0_1px_var(--color-blue-500)]'
         : 'text-github-text-secondary hover:text-github-text-primary'
     }`;
   return (
@@ -38,7 +40,7 @@ export function ChangesSinceSwitch({
         role="group"
         aria-label="Show changes"
         title="Switch with u"
-        className="flex gap-0.5 rounded-md border border-github-border bg-github-bg-primary p-0.5"
+        className="flex gap-0.5 rounded-md border border-github-border p-0.5"
       >
         <button
           type="button"

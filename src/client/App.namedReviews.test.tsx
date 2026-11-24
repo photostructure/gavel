@@ -951,6 +951,8 @@ describe('named captures in the browser', () => {
 
     fireEvent.click(label);
     await waitFor(() => expect(container()).not.toHaveAttribute('hidden'));
+    // Its unchanged hunk is labeled, so it does not read as new work.
+    expect(container()?.textContent).toContain('Unchanged since v1');
     // The cursor moves to the revealed file's first line.
     await waitFor(() => expect(container()?.querySelector('.keyboard-cursor')).not.toBeNull());
 
@@ -1016,8 +1018,8 @@ describe('named captures in the browser', () => {
     await waitFor(() => expect(container()?.querySelector('.keyboard-cursor')).not.toBeNull());
 
     releaseDelta();
-    expect(await screen.findByLabelText('1 hunk removed since v1')).toBeInTheDocument();
-    expect(screen.queryByText('Unchanged since v1')).toBeNull();
+    expect(await screen.findByLabelText('1 hunk revised or removed since v1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show the unchanged hunk' })).toBeNull();
     expect(container()?.textContent).toContain('const stable = true;');
   });
 
@@ -1048,6 +1050,111 @@ describe('named captures in the browser', () => {
     expect(container()?.textContent).toContain('const stable = true;');
   });
 
+  it('collapses a hunk whose discussion is resolved, and a link to the thread reveals it', async () => {
+    const at = '2026-11-23T00:00:00Z';
+    const resolved: DiffCommentThread = {
+      id: 'settled',
+      filePath: 'file.md',
+      position: { side: 'new', line: 2 },
+      resolution: { resolved: true, updatedAt: at },
+      createdAt: at,
+      updatedAt: at,
+      messages: [{ id: 'settled-message', body: 'Settled.', createdAt: at, updatedAt: at }],
+    };
+    const tour: DiffCommentThread = {
+      id: 'tour',
+      scope: 'review',
+      createdAt: at,
+      updatedAt: at,
+      messages: [
+        {
+          id: 'tour-message',
+          body: 'See [the settled thread](#thread=settled).',
+          author: 'Agent',
+          origin: 'agent',
+          createdAt: at,
+          updatedAt: at,
+        },
+      ],
+    };
+    const state = fixture([resolved, tour]);
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.reviewedVersion = 1;
+    // The file's mode changed since v1, so it stays in the diff while its hunk is hidden.
+    state.delta = {
+      since: 1,
+      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: false, removedHunks: 0 }],
+      removedPaths: [],
+    };
+    renderApp();
+    expect(await screen.findByText('Unchanged since v1')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Conversation' });
+    fireEvent.click(await within(dialog).findByRole('link', { name: 'the settled thread' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Show the unchanged hunk' })).toBeNull(),
+    );
+    expect(document.querySelector('[data-file-path="file.md"]')?.textContent).toContain(
+      'const stable = true;',
+    );
+  });
+
+  const lineThread = (id: string, resolved: boolean): DiffCommentThread => ({
+    id,
+    filePath: 'file.md',
+    position: { side: 'new', line: 2 },
+    ...(resolved ? { resolution: { resolved: true, updatedAt: '2026-11-23T00:00:00Z' } } : {}),
+    createdAt: '2026-11-23T00:00:00Z',
+    updatedAt: '2026-11-23T00:00:00Z',
+    messages: [
+      {
+        id: `${id}-message`,
+        body: 'Discussed.',
+        createdAt: '2026-11-23T00:00:00Z',
+        updatedAt: '2026-11-23T00:00:00Z',
+      },
+    ],
+  });
+  const unchangedSinceV1 = (state: ReturnType<typeof fixture>, headerUnchanged: boolean) => {
+    state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+    state.reviewedVersion = 1;
+    state.delta = {
+      since: 1,
+      files: [{ path: 'file.md', unchanged: [true], headerUnchanged, removedHunks: 0 }],
+      removedPaths: [],
+    };
+  };
+
+  it('keeps a thread on screen when the reviewer resolves it on an unchanged hunk', async () => {
+    const state = fixture([lineThread('open', false)]);
+    unchangedSinceV1(state, false);
+    renderApp();
+    const card = () => document.querySelector('[data-comment-thread-id="open"]');
+    await screen.findByRole('status', { name: 'Changes shown' });
+    await waitFor(() => expect(card()).not.toBeNull());
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolve thread' }));
+    await waitFor(() => expect(state.threads[0]?.resolution?.resolved).toBe(true));
+    expect(card()).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show the unchanged hunk' })).toBeNull();
+  });
+
+  it('reveals a hidden file and its resolved thread from the sidebar comment count', async () => {
+    const state = fixture([lineThread('settled', true)]);
+    unchangedSinceV1(state, true);
+    renderApp();
+    const container = () => document.querySelector('[data-file-path="file.md"]');
+    await screen.findByTitle('file.md: unchanged since v1');
+    await waitFor(() => expect(container()).toHaveAttribute('hidden'));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Jump to first comment in file\.md/ }));
+    await waitFor(() => expect(container()).not.toHaveAttribute('hidden'));
+    await waitFor(() =>
+      expect(container()?.querySelector('[data-comment-thread-id="settled"]')).not.toBeNull(),
+    );
+  });
+
   it('collapses an unchanged hunk to a row that shows it again', async () => {
     const state = fixture();
     state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
@@ -1065,7 +1172,9 @@ describe('named captures in the browser', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show the unchanged hunk' }));
     await waitFor(() => expect(fileText()).toContain('const stable = true;'));
-    expect(screen.queryByText('Unchanged since v1')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Show the unchanged hunk' }),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the discussion while marking original inline anchors outdated', async () => {
