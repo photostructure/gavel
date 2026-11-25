@@ -11,6 +11,12 @@ export type PresentationChunk<T extends DiffChunk = DiffChunk> = T & {
   unchangedShownSince?: number;
 };
 
+/**
+ * A line of a changed chunk in the changes-since view, when the chunk mixes lines the earlier
+ * version had with new ones: one of these holds that version.
+ */
+export type PresentationLine = DiffLine & { seenSince?: number; newSince?: number };
+
 /** Whether a line thread covers the line, on the side the thread is on. */
 export function lineHasComment(threads: CommentThread[]): (line: DiffLine) => boolean {
   const ranges = threads.flatMap((thread) => {

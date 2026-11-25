@@ -16,6 +16,8 @@ describe('ChangesSinceSwitch', () => {
     unchanged,
     headerUnchanged: true,
     removedHunks,
+    unchangedLines: { old: [], new: [] },
+    droppedLines: 0,
   });
   const caption = () => screen.getByRole('status', { name: 'Changes shown' }).textContent;
 

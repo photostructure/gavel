@@ -2594,6 +2594,7 @@ function App() {
             {diffData.files.map((file, fileIndex) => {
               const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
               const removedHunks = deltaByPath.get(file.path)?.removedHunks ?? 0;
+              const droppedLines = deltaByPath.get(file.path)?.droppedLines ?? 0;
               const mergedChunks = presentationChunksByPath.get(file.path) ?? EMPTY_MERGED_CHUNKS;
               const isRendered = renderedFilePaths.has(file.path);
               return (
@@ -2624,6 +2625,7 @@ function App() {
                       viewedStateReady={viewedStateReady}
                       isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
                       removedHunks={removedHunks}
+                      droppedLines={droppedLines}
                       removedSince={captureDelta.delta?.since}
                       onToggleReviewed={handleViewedButtonToggle}
                       collapsedFiles={collapsedFiles}

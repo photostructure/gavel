@@ -1,5 +1,6 @@
 import { type DiffLine, type ExpandedLine } from '../../types/diff';
 import { useFileLevelTokensLookup } from '../contexts/FileLevelTokensContext';
+import { sinceMark } from '../utils/changesSince';
 import { type DiffSegment } from '../utils/wordLevelDiff';
 
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
@@ -62,12 +63,15 @@ export function DiffCodeLine({
     return lineTokens ? [lineTokens] : null;
   };
 
+  // The opaque sign cell would cover a bar drawn on the code cell, so the bar goes on the sign.
+  const mark = sinceMark(line);
+
   return (
-    <div className="flex items-center min-h-[16px]">
+    <div className={`flex items-center min-h-[16px] ${mark.dim}`} title={mark.title}>
       <span
         className={`w-5 text-center flex-shrink-0 select-none ${showPrefixBorder ? 'border-r border-github-border' : ''} ${getPrefixClass(
           line.type,
-        )}`}
+        )} ${mark.bar}`}
       >
         {getLinePrefix(line.type)}
       </span>

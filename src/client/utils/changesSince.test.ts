@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CommentThread, DiffChunk, FileDelta } from '../../types/diff';
 
 import { hideUnchangedChunks } from './changesSince';
+import type { PresentationLine } from './ignoreWhitespace';
 
 const chunk = (newStart: number, originalIndices?: number[]) => ({
   header: `@@ -${newStart},2 +${newStart},2 @@`,
@@ -22,6 +23,8 @@ const delta = (unchanged: boolean[], headerUnchanged = true): FileDelta => ({
   unchanged,
   headerUnchanged,
   removedHunks: 0,
+  unchangedLines: { old: [], new: [] },
+  droppedLines: 0,
 });
 
 const thread = (line: number): CommentThread => ({
@@ -121,5 +124,40 @@ describe('hideUnchangedChunks', () => {
     expect(result.unchanged).toBe(false);
     // A file without hunks, such as a binary file, shows too.
     expect(hideUnchangedChunks([], delta([]), 2, [], 'all').unchanged).toBe(false);
+  });
+
+  it('marks which lines of a changed chunk the earlier version had and which are new', () => {
+    const revised = {
+      ...chunk(20),
+      lines: [
+        { type: 'normal' as const, content: 'keep', oldLineNumber: 19, newLineNumber: 19 },
+        { type: 'delete' as const, content: 'a', oldLineNumber: 20 },
+        { type: 'add' as const, content: 'b', newLineNumber: 20 },
+        { type: 'add' as const, content: 'c', newLineNumber: 21 },
+      ],
+    };
+    const result = hideUnchangedChunks(
+      [revised],
+      { ...delta([false]), unchangedLines: { old: [20], new: [20] } },
+      2,
+      [],
+      [],
+    );
+    expect(
+      result.chunks[0]?.lines.map((line) => [
+        (line as PresentationLine).seenSince,
+        (line as PresentationLine).newSince,
+      ]),
+    ).toEqual([
+      [undefined, undefined],
+      [2, undefined],
+      [2, undefined],
+      [undefined, 2],
+    ]);
+  });
+
+  it('leaves a changed chunk unmarked when the earlier version had none of its lines', () => {
+    const result = hideUnchangedChunks([chunk(20)], delta([false]), 2, [], []);
+    expect(result.chunks[0]?.lines).toEqual(chunk(20).lines);
   });
 });

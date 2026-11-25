@@ -18,6 +18,33 @@ function headerText(file: PatchFile): string {
     : file.header.replace(/^(?:index .*|(?:dis)?similarity index \d+%)\n/gm, '');
 }
 
+/**
+ * The added and deleted lines of a hunk, each keyed by its sign and text, and by the
+ * final-newline marker after it, with its line number.
+ */
+function changeLines(hunk: PatchFile['hunks'][number]) {
+  let oldLine = hunk.metadata.oldStart;
+  let newLine = hunk.metadata.newStart;
+  const lines: { side: DiffSide; line: number; key: string }[] = [];
+  // The added or deleted line the raw line before this one held, which a marker belongs to.
+  let previous: (typeof lines)[number] | undefined;
+  for (const text of hunk.raw.split('\n').slice(1)) {
+    if (text.startsWith('\\')) {
+      if (previous) previous.key += `\n${text}`;
+      continue;
+    }
+    previous = undefined;
+    if (text.startsWith('-')) previous = { side: 'old', line: oldLine++, key: text };
+    else if (text.startsWith('+')) previous = { side: 'new', line: newLine++, key: text };
+    else if (text.startsWith(' ')) {
+      oldLine += 1;
+      newLine += 1;
+    }
+    if (previous) lines.push(previous);
+  }
+  return lines;
+}
+
 /** Per path, how often each hunk text and each header text occurs across the path's records. */
 function countByPath(files: PatchFile[]) {
   const byPath = new Map<string, { hunks: Map<string, number>; headers: Map<string, number> }>();
@@ -42,25 +69,64 @@ function countByPath(files: PatchFile[]) {
  * as changed: which copy is new cannot be told.
  */
 export function captureDelta(previousPatch: string, currentPatch: string): CaptureDelta {
-  const previous = countByPath(parsePatch(previousPatch));
+  const previousFiles = parsePatch(previousPatch);
+  const previous = countByPath(previousFiles);
   const currentFiles = parsePatch(currentPatch);
   const current = countByPath(currentFiles);
   const lastRecord = new Map(currentFiles.map((file) => [file.path, file]));
   const empty = { hunks: new Map<string, number>(), headers: new Map<string, number>() };
   const kept = (now: Map<string, number>, before: Map<string, number>, text: string) =>
     (now.get(text) ?? 0) <= (before.get(text) ?? 0);
+  // Per path, the added and deleted lines of the earlier hunks the current patch no longer has,
+  // counted by sign and text: what the reviewer saw of the hunks a revision changed.
+  const earlierLines = new Map<string, Map<string, number>>();
+  // Per path, how many more copies of each earlier hunk text the current patch lacks.
+  const revised = new Map<string, Map<string, number>>();
+  for (const file of previousFiles) {
+    const now = current.get(file.path) ?? empty;
+    const before = previous.get(file.path) ?? empty;
+    const left =
+      revised.get(file.path) ??
+      new Map([...before.hunks].map(([text, count]) => [text, count - (now.hunks.get(text) ?? 0)]));
+    revised.set(file.path, left);
+    const lines = earlierLines.get(file.path) ?? new Map<string, number>();
+    earlierLines.set(file.path, lines);
+    for (const hunk of file.hunks) {
+      const count = left.get(hunkText(hunk.raw)) ?? 0;
+      if (count <= 0) continue;
+      left.set(hunkText(hunk.raw), count - 1);
+      for (const { key } of changeLines(hunk)) lines.set(key, (lines.get(key) ?? 0) + 1);
+    }
+  }
   const files = currentFiles.map((file): FileDelta => {
     const now = current.get(file.path) ?? empty;
     const before = previous.get(file.path) ?? empty;
+    const pool = earlierLines.get(file.path) ?? new Map<string, number>();
+    const unchangedLines = { old: [] as number[], new: [] as number[] };
+    const unchanged = file.hunks.map((hunk) => kept(now.hunks, before.hunks, hunkText(hunk.raw)));
+    for (const [index, hunk] of file.hunks.entries())
+      for (const { side, line, key } of changeLines(hunk)) {
+        if (!unchanged[index]) {
+          const count = pool.get(key) ?? 0;
+          if (count === 0) continue;
+          pool.set(key, count - 1);
+        }
+        unchangedLines[side].push(line);
+      }
     let removedHunks = 0;
-    if (lastRecord.get(file.path) === file)
+    let droppedLines = 0;
+    if (lastRecord.get(file.path) === file) {
       for (const [text, count] of before.hunks)
         removedHunks += Math.max(0, count - (now.hunks.get(text) ?? 0));
+      for (const count of pool.values()) droppedLines += count;
+    }
     return {
       path: file.path,
-      unchanged: file.hunks.map((hunk) => kept(now.hunks, before.hunks, hunkText(hunk.raw))),
+      unchanged,
       headerUnchanged: kept(now.headers, before.headers, headerText(file)),
       removedHunks,
+      unchangedLines,
+      droppedLines,
     };
   });
   return {
@@ -95,6 +161,11 @@ function foldTypeChanges(records: PatchFile[], deltas: FileDelta[]): FileDelta[]
             : flags,
         headerUnchanged: deleted.headerUnchanged && delta.headerUnchanged,
         removedHunks: deleted.removedHunks + delta.removedHunks,
+        unchangedLines: {
+          old: [...deleted.unchangedLines.old, ...delta.unchangedLines.old],
+          new: [...deleted.unchangedLines.new, ...delta.unchangedLines.new],
+        },
+        droppedLines: deleted.droppedLines + delta.droppedLines,
       };
     } else {
       folded.push(delta);

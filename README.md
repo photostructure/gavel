@@ -62,8 +62,9 @@ and opens it in your browser:
    checks pass. **Reject** stops the agent so you can decide what to do next.
 4. When the agent updates the review after your comments, it opens on what changed
    since your last comment or verdict. Hunks you already saw collapse to an
-   **Unchanged since vN** row. The switch at the top of the file list, or the `u`
-   key, shows all the changes a commit would include.
+   **Unchanged since vN** row. In a hunk the agent revised, lines you already saw
+   are dimmed and new ones have a blue bar on the left. The switch at the top of the
+   file list, or the `u` key, shows all the changes a commit would include.
 
 Press `?` for keyboard shortcuts. If feedback doesn't reach the agent, click the
 robot icon, choose **Copy resume prompt**, and paste it into the owning chat.

@@ -140,6 +140,15 @@ describe('DiffViewerHeader', () => {
     expect(badge).toHaveTextContent('1 hunk revised or removed');
   });
 
+  it('adds the lines of those hunks that no changed hunk kept', () => {
+    render(<DiffViewerHeader {...baseProps} removedHunks={2} droppedLines={3} removedSince={2} />);
+
+    const badge = screen.getByLabelText(
+      '2 hunks revised or removed since v2, 3 of their lines dropped',
+    );
+    expect(badge).toHaveTextContent('2 hunks revised or removed, 3 lines dropped');
+  });
+
   it('shows the "Updated" badge when the file changed since last viewed', () => {
     render(<DiffViewerHeader {...baseProps} isChangedSinceViewed />);
 

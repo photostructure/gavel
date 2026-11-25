@@ -100,6 +100,18 @@ export interface FileDelta {
    * record.
    */
   removedHunks: number;
+  /**
+   * Line numbers, on each side, of the added and deleted lines the earlier patch already had:
+   * every one in an unchanged hunk, and those of changed hunks that match a line of the earlier
+   * patch's revised or removed hunks of this path, one-to-one by sign and text. The other added
+   * and deleted lines are new since the earlier version.
+   */
+  unchangedLines: { old: number[]; new: number[] };
+  /**
+   * Added and deleted lines of those earlier hunks that no changed hunk kept, counted on the
+   * path's last record.
+   */
+  droppedLines: number;
 }
 
 export interface DiffResponse {

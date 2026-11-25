@@ -88,7 +88,8 @@ reuse filters; omitting them captures the whole uncommitted tree. Reconcile HTTP
 patch advances the version and moves Approve to it, while `approval.approvedVersion`
 stays at the version the reviewer approved. The page then opens on the changes since the version
 of the reviewer's last comment, reply, or verdict, collapsing hunks that version
-already had; a hunk holding an unresolved thread stays shown. A line thread on the
+already had; a hunk holding an unresolved thread stays shown. In a revised hunk,
+lines that version had are dimmed and new ones are marked. A line thread on the
 version the update replaced moves to its hunk's new line numbers and stays current
 when that hunk is unchanged and occurs once in the file. A thread on an edited or
 repeated hunk, with a line outside its hunk, or already outdated shows as outdated.

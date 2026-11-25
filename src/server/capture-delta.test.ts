@@ -15,6 +15,10 @@ function gitFile(
 const hunk = (start: number, removed: string, added: string, context = 'function f()') =>
   `@@ -${start},3 +${start},3 @@ ${context}\n keep\n-${removed}\n+${added}\n keep\n`;
 
+// The line fields of a file with no unchanged hunk, whose changed hunks hold no line an earlier
+// revised hunk had, and whose earlier revised hunks left no line out.
+const noLines = { unchangedLines: { old: [], new: [] }, droppedLines: 0 };
+
 // A typechange from a file to a symlink, as Git writes it: a deletion record and an addition
 // record for the same path.
 const deletion =
@@ -32,7 +36,14 @@ describe('captureDelta', () => {
     );
     expect(captureDelta(before, after)).toEqual({
       files: [
-        { path: 'src/a.ts', unchanged: [true, true], headerUnchanged: true, removedHunks: 0 },
+        {
+          path: 'src/a.ts',
+          unchanged: [true, true],
+          headerUnchanged: true,
+          removedHunks: 0,
+          unchangedLines: { old: [14, 44], new: [14, 44] },
+          droppedLines: 0,
+        },
       ],
       removedPaths: [],
     });
@@ -42,7 +53,15 @@ describe('captureDelta', () => {
     const before = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(40, 'c', 'd')]);
     const after = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(40, 'c', 'e')]);
     expect(captureDelta(before, after).files).toEqual([
-      { path: 'src/a.ts', unchanged: [true, false], headerUnchanged: true, removedHunks: 1 },
+      {
+        path: 'src/a.ts',
+        unchanged: [true, false],
+        headerUnchanged: true,
+        removedHunks: 1,
+        // Hunk 1 is unchanged; the revision kept `-c` at old line 41 and dropped `+d`.
+        unchangedLines: { old: [11, 41], new: [11] },
+        droppedLines: 1,
+      },
     ]);
   });
 
@@ -50,7 +69,14 @@ describe('captureDelta', () => {
     const before = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(40, 'c', 'd')]);
     const after = gitFile('src/a.ts', [hunk(10, 'a', 'b')]);
     expect(captureDelta(before, after).files).toEqual([
-      { path: 'src/a.ts', unchanged: [true], headerUnchanged: true, removedHunks: 1 },
+      {
+        path: 'src/a.ts',
+        unchanged: [true],
+        headerUnchanged: true,
+        removedHunks: 1,
+        unchangedLines: { old: [11], new: [11] },
+        droppedLines: 2,
+      },
     ]);
   });
 
@@ -59,7 +85,14 @@ describe('captureDelta', () => {
     const merged =
       '@@ -10,7 +10,7 @@ function f()\n keep\n-a\n+b\n keep\n-x\n+y\n keep\n-c\n+d\n keep\n';
     expect(captureDelta(before, gitFile('src/a.ts', [merged])).files).toEqual([
-      { path: 'src/a.ts', unchanged: [false], headerUnchanged: true, removedHunks: 2 },
+      {
+        path: 'src/a.ts',
+        unchanged: [false],
+        headerUnchanged: true,
+        removedHunks: 2,
+        unchangedLines: { old: [11, 15], new: [11, 15] },
+        droppedLines: 0,
+      },
     ]);
   });
 
@@ -89,7 +122,14 @@ describe('captureDelta', () => {
       hunk(40, '"timeout": 5', '"timeout": 9', ''),
     ]);
     expect(captureDelta(before, after).files).toEqual([
-      { path: 'config.json', unchanged: [false, false], headerUnchanged: true, removedHunks: 0 },
+      // No earlier hunk was revised, so no line counts as one the reviewer saw.
+      {
+        path: 'config.json',
+        unchanged: [false, false],
+        headerUnchanged: true,
+        removedHunks: 0,
+        ...noLines,
+      },
     ]);
   });
 
@@ -106,7 +146,15 @@ describe('captureDelta', () => {
       hunk(10, 'a', 'b'),
     ].join('\n');
     expect(captureDelta(before, after)).toEqual({
-      files: [{ path: 'src/b.ts', unchanged: [false], headerUnchanged: false, removedHunks: 0 }],
+      files: [
+        {
+          path: 'src/b.ts',
+          unchanged: [false],
+          headerUnchanged: false,
+          removedHunks: 0,
+          ...noLines,
+        },
+      ],
       removedPaths: ['src/a.ts'],
     });
   });
@@ -124,7 +172,14 @@ describe('captureDelta', () => {
         hunk(10, 'a', 'b'),
       ].join('\n');
     expect(captureDelta(renamed(89), renamed(91)).files).toEqual([
-      { path: 'src/b.ts', unchanged: [true], headerUnchanged: true, removedHunks: 0 },
+      {
+        path: 'src/b.ts',
+        unchanged: [true],
+        headerUnchanged: true,
+        removedHunks: 0,
+        unchangedLines: { old: [11], new: [11] },
+        droppedLines: 0,
+      },
     ]);
   });
 
@@ -133,13 +188,27 @@ describe('captureDelta', () => {
     const before = gitFile('s.sh', [hunk(1, 'a', 'b')], 'index 1111111..2222222', modes);
     const after = gitFile('s.sh', [hunk(1, 'a', 'b')]);
     expect(captureDelta(before, after).files).toEqual([
-      { path: 's.sh', unchanged: [true], headerUnchanged: false, removedHunks: 0 },
+      {
+        path: 's.sh',
+        unchanged: [true],
+        headerUnchanged: false,
+        removedHunks: 0,
+        unchangedLines: { old: [2], new: [2] },
+        droppedLines: 0,
+      },
     ]);
   });
 
   it('compares the records of a typechange, which share a path, and folds them into one', () => {
     expect(captureDelta(deletion + addition, deletion + addition).files).toEqual([
-      { path: 't.txt', unchanged: [true], headerUnchanged: true, removedHunks: 0 },
+      {
+        path: 't.txt',
+        unchanged: [true],
+        headerUnchanged: true,
+        removedHunks: 0,
+        unchangedLines: { old: [1], new: [1] },
+        droppedLines: 0,
+      },
     ]);
     // The folded hunk is unchanged only when both records' hunks are.
     const edited = addition.replace('+a.ts', '+b.ts');
@@ -163,7 +232,14 @@ describe('captureDelta', () => {
   it('finds a typechange hunk in whichever record of its path it now sits', () => {
     // A rebase over an upstream deletion of the file leaves only the addition record.
     expect(captureDelta(deletion + addition, addition).files).toEqual([
-      { path: 't.txt', unchanged: [true], headerUnchanged: true, removedHunks: 1 },
+      {
+        path: 't.txt',
+        unchanged: [true],
+        headerUnchanged: true,
+        removedHunks: 1,
+        unchangedLines: { old: [], new: [1] },
+        droppedLines: 1,
+      },
     ]);
   });
 
@@ -172,11 +248,60 @@ describe('captureDelta', () => {
       `diff --git a/logo.png b/logo.png\nindex ${'1'.repeat(40)}..${newBlob} 100644\nBinary files a/logo.png and b/logo.png differ\n`;
     const v1 = binary('2'.repeat(40));
     expect(captureDelta(v1, v1).files).toEqual([
-      { path: 'logo.png', unchanged: [], headerUnchanged: true, removedHunks: 0 },
+      { path: 'logo.png', unchanged: [], headerUnchanged: true, removedHunks: 0, ...noLines },
     ]);
     expect(captureDelta(v1, binary('3'.repeat(40))).files).toEqual([
-      { path: 'logo.png', unchanged: [], headerUnchanged: false, removedHunks: 0 },
+      { path: 'logo.png', unchanged: [], headerUnchanged: false, removedHunks: 0, ...noLines },
     ]);
+  });
+});
+
+describe('captureDelta lines inside a changed hunk', () => {
+  it('lists the added and deleted lines a revised hunk kept from the earlier version', () => {
+    const before = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(40, 'c', 'd')]);
+    const revised = '@@ -40,3 +40,4 @@ function f()\n keep\n-c\n+d\n+e\n keep\n';
+    const after = gitFile('src/a.ts', [hunk(10, 'a', 'b'), revised]);
+    expect(captureDelta(before, after).files[0]).toMatchObject({
+      unchanged: [true, false],
+      unchangedLines: { old: [11, 41], new: [11, 41] },
+      droppedLines: 0,
+    });
+  });
+
+  it('counts a line whose final newline a revision added or removed as new', () => {
+    const marker = '\\ No newline at end of file\n';
+    const without = gitFile('a.txt', [`@@ -1,2 +1,2 @@\n keep\n-old\n${marker}+last\n${marker}`]);
+    const withNewline = gitFile('a.txt', [`@@ -1,2 +1,2 @@\n keep\n-old\n${marker}+last\n`]);
+    for (const [before, after] of [
+      [without, withNewline],
+      [withNewline, without],
+    ] as const)
+      expect(captureDelta(before, after).files[0]).toMatchObject({
+        unchanged: [false],
+        unchangedLines: { old: [2], new: [] },
+        droppedLines: 1,
+      });
+  });
+
+  it('leaves a marker after a context line off the added or deleted line before it', () => {
+    const marker = '\\ No newline at end of file\n';
+    const before = gitFile('a.txt', [`@@ -1,2 +1,2 @@\n-old\n+new\n last\n`]);
+    const after = gitFile('a.txt', [`@@ -1,2 +1,2 @@\n-old\n+new\n last\n${marker}`]);
+    expect(captureDelta(before, after).files[0]).toMatchObject({
+      unchanged: [false],
+      unchangedLines: { old: [1], new: [1] },
+      droppedLines: 0,
+    });
+  });
+
+  it('takes no line from a hunk the current patch still has', () => {
+    const before = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(40, 'c', 'd')]);
+    const after = gitFile('src/a.ts', [hunk(10, 'a', 'b'), hunk(40, 'a', 'b', 'function g()')]);
+    expect(captureDelta(before, after).files[0]).toMatchObject({
+      unchanged: [true, false],
+      unchangedLines: { old: [11], new: [11] },
+      droppedLines: 2,
+    });
   });
 });
 

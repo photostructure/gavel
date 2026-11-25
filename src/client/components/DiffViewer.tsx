@@ -31,6 +31,8 @@ interface DiffViewerProps {
   isChangedSinceViewed?: boolean;
   /** Hunks the earlier version `removedSince` had in this file and the capture no longer has. */
   removedHunks?: number;
+  /** Added and deleted lines of those hunks that no changed hunk kept. */
+  droppedLines?: number;
   removedSince?: number;
   onToggleReviewed: (path: string) => void;
   collapsedFiles: Set<string>;
@@ -206,6 +208,7 @@ export const DiffViewer = memo(function DiffViewer({
   viewedStateReady = true,
   isChangedSinceViewed = false,
   removedHunks,
+  droppedLines,
   removedSince,
   onToggleReviewed,
   collapsedFiles,
@@ -453,6 +456,7 @@ export const DiffViewer = memo(function DiffViewer({
         viewedStateReady={viewedStateReady}
         isChangedSinceViewed={isChangedSinceViewed}
         removedHunks={removedHunks}
+        droppedLines={droppedLines}
         removedSince={removedSince}
         onToggleCollapsed={onToggleCollapsed}
         onToggleAllCollapsed={onToggleAllCollapsed}

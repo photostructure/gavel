@@ -9,7 +9,16 @@ afterEach(() => vi.unstubAllGlobals());
 
 const delta: NonNullable<DiffResponse['delta']> = {
   since: 2,
-  files: [{ path: 'a.ts', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+  files: [
+    {
+      path: 'a.ts',
+      unchanged: [true],
+      headerUnchanged: true,
+      removedHunks: 0,
+      unchangedLines: { old: [], new: [] },
+      droppedLines: 0,
+    },
+  ],
   removedPaths: [],
 };
 

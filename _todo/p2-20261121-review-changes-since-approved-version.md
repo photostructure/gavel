@@ -22,7 +22,7 @@ rebased stack in place.
 
 ## Current phase
 
-Next: a design pass with the maintainer for the interdiff inside a changed hunk (task 8).
+Next: the maintainer's review of task 8 in gavel.
 
 - [x] Design settled: see Decisions and Solutions
 - [x] Viewed-file hash ignores hunk line numbers: `getDiffContentForHashing` in
@@ -36,7 +36,10 @@ Next: a design pass with the maintainer for the interdiff inside a changed hunk 
 - [x] Threads carried across an unchanged hunk (task 6): `carryLineRange` in
       `src/server/capture-delta.ts` and `carryThreads` in `src/server/server.ts`,
       `pnpm test capture-delta named-reviews.integration`
-- [ ] What changed inside a changed hunk since vN (task 8)
+- [x] What changed inside a changed hunk since vN (task 8): `unchangedLines` and
+      `droppedLines` from `captureDelta`, marked by `hideUnchangedChunks` and
+      `sinceMark`, `pnpm test capture-delta changesSince DiffChunk DiffViewerHeader`;
+      play-tested by the maintainer on 2026-11-24
 - [x] Docs and skill updated (task 7): AGENTS.md "Reviews After Approval", both
       gavel `SKILL.md` copies, `references/reviews.md` "Update a rebased stack", and
       the gavel-dev skill
@@ -100,6 +103,18 @@ Accepted as recommended on 2026-11-22 during a replan of the web UI task:
   looked like new work, so it carries an "Unchanged since vN" label; and a changed
   hunk shows its whole change against the base, not what changed inside it since
   vN, which became task 8.
+
+Accepted as recommended on 2026-11-24 (5A-19 A): in the changes-since view, a
+changed hunk marks its added and deleted lines one by one. A line the earlier
+version had is dimmed ("Already in vN"), and a new one gets a blue bar at its left
+edge ("New since vN"), in unified and split views. Lines match by sign and text
+against the earlier version's revised or removed hunks of the same file, so a
+merged or split hunk needs no pairing rule, and line numbers, comments and links
+work as before. The file header's "revised or removed" pill adds how many of
+those earlier lines no hunk kept. Rejected: a per-hunk toggle to a diff of vN's
+version against the current one (5A-19 B), which needs a second kind of hunk
+whose line numbers belong to vN and a rule to pair hunks a rebase shifted; and
+leaving changed hunks as they were (5A-19 C).
 
 5A-5 (order against in-flight `DiffViewer.tsx` edits) closed unanswered when those
 edits landed; 5A-7 was withdrawn in favor of 5A-9; 5A-12 (a single hide switch)
@@ -322,14 +337,23 @@ version and all changes.
      `review update` with each paired commit's new patch, create a review for each
      new commit, withdraw the review of each dropped commit.
 
-8. Interdiff inside a changed hunk: in the changes-since view, a hunk that changed
-   since vN shows its whole change against the base (`a line 35` →
-   `a line 35 (second edit, revised)`), though the reviewer saw vN's version of it
-   (`… (second edit)`). Show what changed inside the hunk since vN, for example by
-   diffing vN's version of the hunk against the current one when the two overlap
-   the same lines, in both unified and split views. Needs a design pass with the
-   maintainer before code: how the two diffs share the screen, and how hunks pair
-   when a revision merged or split them. Placeholder.
+8. Lines new since vN inside a changed hunk (5A-19 A): `captureDelta` returns each
+   file's `unchangedLines`, the added and deleted lines vN already had (every line
+   of an unchanged hunk, and the lines of changed hunks that match a line of vN's
+   revised or removed hunks one-to-one by sign and text), and `droppedLines`, the
+   lines of those vN hunks that nothing kept. `hideUnchangedChunks` marks every
+   added and deleted line of a changed chunk that holds at least one seen line;
+   `sinceMark` gives each view the classes and tooltip: the dimming goes on the
+   line's text, and in the unified view the bar goes on the sign cell, whose opaque
+   background would cover a bar on the code cell. Acceptance:
+   `capture-delta.test.ts` cases for a revised hunk, a merged hunk, and a hunk the
+   current patch still has (its lines are not borrowed); `changesSince.test.ts`
+   for the marks and an unmarked all-new chunk; `DiffChunk.test.tsx` for both
+   views; `DiffViewerHeader.test.tsx` for the dropped-line count; a play test.
+   Not covered: lines match per file in file order, so a hunk new since vN that
+   sits above a revised hunk can take a common line such as `}` from it, and that
+   new line then reads as one the reviewer saw. A line's final-newline marker is
+   part of its text, so adding or removing a final newline marks the line new.
 
 ## Working log
 
@@ -401,3 +425,10 @@ version and all changes.
   clean replay would have needed a new verdict), R714-C (gavel-dev still launched
   unlanded commits by SHA) and R466-B (the docs promised every thread on an
   unchanged hunk stays current; repeated hunks do not carry) accepted.
+- 2026-11-24, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
+  Task 8. Reviewed it, 3 passes, Codex `01a20ea7-2f7c-7cd1-bd76-5766670739ff` and
+  Claude `8d2b005f-c1c0-4e70-8f47-945173151578`: R503-A (a final-newline change
+  marked every line seen), Codex's unified-bar item (the opaque sign cell hid the
+  bar) and R503-B (moving the bar dropped the unified dimming) accepted. Misstep:
+  the first `unchangedLines` covered only changed hunks, so a chunk merged by
+  expansion would have marked an unchanged hunk's lines new.

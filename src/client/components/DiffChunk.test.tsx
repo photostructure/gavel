@@ -11,7 +11,7 @@ import type {
 import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
 import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 import { CommentDraftScope, useCommentDraft } from '../hooks/useCommentDrafts';
-import { hideWhitespaceChanges } from '../utils/ignoreWhitespace';
+import { hideWhitespaceChanges, type PresentationLine } from '../utils/ignoreWhitespace';
 
 import { DiffChunk } from './DiffChunk';
 import { SideBySideDiffChunk } from './SideBySideDiffChunk';
@@ -1074,4 +1074,57 @@ describe('DiffChunk thread placement', () => {
       ['old-range'],
     ]);
   });
+});
+
+describe('DiffChunk changes-since marks', () => {
+  const marked: DiffChunkData = {
+    header: '@@ -20,2 +20,3 @@',
+    oldStart: 20,
+    oldLines: 2,
+    newStart: 20,
+    newLines: 3,
+    lines: [
+      { type: 'normal', content: 'keep', oldLineNumber: 20, newLineNumber: 20 },
+      { type: 'delete', content: 'old', oldLineNumber: 21, seenSince: 2 } as PresentationLine,
+      { type: 'add', content: 'seen', newLineNumber: 21, seenSince: 2 } as PresentationLine,
+      { type: 'add', content: 'fresh', newLineNumber: 22, newSince: 2 } as PresentationLine,
+    ],
+  };
+
+  it.each(['unified', 'split'] as const)(
+    'labels the lines the earlier version had and the new ones in %s mode',
+    (mode) => {
+      renderWithProviders(
+        <DiffChunk
+          chunk={marked}
+          chunkIndex={0}
+          threads={[]}
+          mode={mode}
+          onAddComment={asyncNoop}
+          onGenerateThreadPrompt={() => ''}
+          onToggleThreadResolved={noop}
+          onReplyToThread={asyncNoop}
+          onRemoveMessage={noop}
+          onUpdateMessage={noop}
+          filename="file.ts"
+        />,
+      );
+      // The unified view prints each line's sign in its code cell.
+      const code = (title: string) =>
+        screen.getAllByTitle(title).map((cell) => cell.textContent?.replace(/^[-+]/, ''));
+      expect(code('Already in v2')).toEqual(['old', 'seen']);
+      expect(code('New since v2')).toEqual(['fresh']);
+      // The unified view's opaque sign cell would cover a bar drawn on the code cell, so the bar
+      // goes on the sign there.
+      const fresh = screen.getByTitle('New since v2');
+      const barHolder = mode === 'unified' ? fresh.querySelector('span') : fresh;
+      expect(barHolder?.className).toContain('shadow-[inset_3px');
+      // The dimming goes on the text, not the split view's cell, whose overlays stay at full
+      // strength.
+      for (const seen of screen.getAllByTitle('Already in v2')) {
+        const dimmed = mode === 'unified' ? seen : seen.firstElementChild;
+        expect(dimmed?.className).toContain('opacity-60');
+      }
+    },
+  );
 });

@@ -41,6 +41,8 @@ interface DiffViewerHeaderProps {
    * match is by whole hunk, so a revised hunk counts here as well as a removed one.
    */
   removedHunks?: number;
+  /** Added and deleted lines of those hunks that no changed hunk kept. */
+  droppedLines?: number;
   removedSince?: number;
   onToggleCollapsed: (path: string) => void;
   onToggleAllCollapsed: (shouldCollapse: boolean) => void;
@@ -86,6 +88,7 @@ export const DiffViewerHeader = ({
   viewedStateReady = true,
   isChangedSinceViewed = false,
   removedHunks = 0,
+  droppedLines = 0,
   removedSince,
   onToggleCollapsed,
   onToggleAllCollapsed,
@@ -107,6 +110,8 @@ export const DiffViewerHeader = ({
   const toggleLabel = isCollapsed
     ? 'Expand file (Alt+Click to expand all)'
     : 'Collapse file (Alt+Click to collapse all)';
+
+  const removedLabel = `${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} revised or removed since v${removedSince}${droppedLines > 0 ? `, ${droppedLines} of their ${droppedLines === 1 ? 'line' : 'lines'} dropped` : ''}`;
 
   return (
     <div
@@ -195,10 +200,12 @@ export const DiffViewerHeader = ({
         {removedHunks > 0 && removedSince !== undefined && (
           <span
             className="inline-flex h-6 items-center rounded-full border border-github-border px-2.5 text-xs text-github-text-secondary"
-            title={`${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} revised or removed since v${removedSince}`}
-            aria-label={`${removedHunks} ${removedHunks === 1 ? 'hunk' : 'hunks'} revised or removed since v${removedSince}`}
+            title={removedLabel}
+            aria-label={removedLabel}
           >
             {removedHunks} {removedHunks === 1 ? 'hunk' : 'hunks'} revised or removed
+            {droppedLines > 0 &&
+              `, ${droppedLines} ${droppedLines === 1 ? 'line' : 'lines'} dropped`}
           </span>
         )}
         {isChangedSinceViewed && !isReviewed && (

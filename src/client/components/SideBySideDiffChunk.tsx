@@ -11,6 +11,7 @@ import {
 import { type CursorPosition } from '../hooks/keyboardNavigation';
 import { draftKey } from '../hooks/useCommentDrafts';
 import { useLineRangeDrag } from '../hooks/useLineRangeDrag';
+import { sinceMark } from '../utils/changesSince';
 import { pairChangedLines } from '../utils/chunkLinePairs';
 import {
   computeWordLevelDiff,
@@ -211,6 +212,8 @@ function SideBySideLineRow({
   // cell only while getSelectedLineStyle draws its overlay; see DiffLineRow for why.
   const showOldLineActions = hoveredSide === 'old';
   const showNewLineActions = hoveredSide === 'new';
+  const oldMark = sinceMark(sideLine.oldLine);
+  const newMark = sinceMark(sideLine.newLine);
   const oldSelection = sideLine.oldLineNumber
     ? {
         side: 'old' as const,
@@ -285,10 +288,11 @@ function SideBySideLineRow({
       </td>
       <td
         data-diff-side="old"
-        className={`w-1/2 p-0 align-top border-r border-github-border ${getSideBySideLineClass(sideLine.oldLine, isExpandedLine(sideLine.oldLine))} ${oldSelectedStyle} ${highlightOldCell ? cellHighlightClass : ''}`}
+        className={`w-1/2 p-0 align-top border-r border-github-border ${getSideBySideLineClass(sideLine.oldLine, isExpandedLine(sideLine.oldLine))} ${oldMark.bar} ${oldSelectedStyle} ${highlightOldCell ? cellHighlightClass : ''}`}
+        title={oldMark.title}
       >
         {sideLine.oldLine && (
-          <div className="flex items-center min-h-[20px] px-3">
+          <div className={`flex items-center min-h-[20px] px-3 ${oldMark.dim}`}>
             {sideLine.wordLevelDiff ? (
               <WordLevelDiffHighlighter
                 segments={sideLine.wordLevelDiff.oldSegments}
@@ -335,10 +339,11 @@ function SideBySideLineRow({
       </td>
       <td
         data-diff-side="new"
-        className={`w-1/2 p-0 align-top ${getSideBySideLineClass(sideLine.newLine, isExpandedLine(sideLine.newLine))} ${newSelectedStyle} ${highlightNewCell ? cellHighlightClass : ''}`}
+        className={`w-1/2 p-0 align-top ${getSideBySideLineClass(sideLine.newLine, isExpandedLine(sideLine.newLine))} ${newMark.bar} ${newSelectedStyle} ${highlightNewCell ? cellHighlightClass : ''}`}
+        title={newMark.title}
       >
         {sideLine.newLine && (
-          <div className="flex items-center min-h-[20px] px-3">
+          <div className={`flex items-center min-h-[20px] px-3 ${newMark.dim}`}>
             {sideLine.wordLevelDiff ? (
               <WordLevelDiffHighlighter
                 segments={sideLine.wordLevelDiff.newSegments}

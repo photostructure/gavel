@@ -924,7 +924,16 @@ describe('named captures in the browser', () => {
     state.reviewedVersion = 1;
     state.delta = {
       since: 1,
-      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      files: [
+        {
+          path: 'file.md',
+          unchanged: [true],
+          headerUnchanged: true,
+          removedHunks: 0,
+          unchangedLines: { old: [], new: [] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: [],
     };
     renderApp();
@@ -956,7 +965,16 @@ describe('named captures in the browser', () => {
     state.reviewedVersion = 1;
     state.delta = {
       since: 1,
-      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      files: [
+        {
+          path: 'file.md',
+          unchanged: [true],
+          headerUnchanged: true,
+          removedHunks: 0,
+          unchangedLines: { old: [], new: [] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: [],
     };
     renderApp();
@@ -1000,7 +1018,16 @@ describe('named captures in the browser', () => {
     state.reviewedVersion = 1;
     state.delta = {
       since: 1,
-      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      files: [
+        {
+          path: 'file.md',
+          unchanged: [true],
+          headerUnchanged: true,
+          removedHunks: 0,
+          unchangedLines: { old: [], new: [] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: [],
     };
     renderApp();
@@ -1022,7 +1049,16 @@ describe('named captures in the browser', () => {
     // The removed hunk's note shows when the delta arrives, and keeps the file in the diff.
     state.delta = {
       since: 1,
-      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 1 }],
+      files: [
+        {
+          path: 'file.md',
+          unchanged: [true],
+          headerUnchanged: true,
+          removedHunks: 1,
+          unchangedLines: { old: [], new: [] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: [],
     };
     let releaseDelta = () => {};
@@ -1045,7 +1081,16 @@ describe('named captures in the browser', () => {
     // The removed path's notice shows when the delta arrives.
     state.delta = {
       since: 1,
-      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      files: [
+        {
+          path: 'file.md',
+          unchanged: [true],
+          headerUnchanged: true,
+          removedHunks: 0,
+          unchangedLines: { old: [], new: [] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: ['gone.md'],
     };
     let releaseDelta = () => {};
@@ -1098,7 +1143,16 @@ describe('named captures in the browser', () => {
     // The file's mode changed since v1, so it stays in the diff while its hunk is hidden.
     state.delta = {
       since: 1,
-      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: false, removedHunks: 0 }],
+      files: [
+        {
+          path: 'file.md',
+          unchanged: [true],
+          headerUnchanged: false,
+          removedHunks: 0,
+          unchangedLines: { old: [], new: [] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: [],
     };
     renderApp();
@@ -1136,7 +1190,16 @@ describe('named captures in the browser', () => {
     state.reviewedVersion = 1;
     state.delta = {
       since: 1,
-      files: [{ path: 'file.md', unchanged: [true], headerUnchanged, removedHunks: 0 }],
+      files: [
+        {
+          path: 'file.md',
+          unchanged: [true],
+          headerUnchanged,
+          removedHunks: 0,
+          unchangedLines: { old: [], new: [] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: [],
     };
   };
@@ -1177,7 +1240,16 @@ describe('named captures in the browser', () => {
     // The file's mode changed since v1, so it stays in the diff while its hunk is hidden.
     state.delta = {
       since: 1,
-      files: [{ path: 'file.md', unchanged: [true], headerUnchanged: false, removedHunks: 0 }],
+      files: [
+        {
+          path: 'file.md',
+          unchanged: [true],
+          headerUnchanged: false,
+          removedHunks: 0,
+          unchangedLines: { old: [], new: [] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: [],
     };
     renderApp();

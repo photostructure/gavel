@@ -205,12 +205,31 @@ describe('named review HTTP integration', () => {
       );
     expect((await diff('1')).delta).toEqual({
       since: 1,
-      files: [{ path: 'first.txt', unchanged: [false], headerUnchanged: true, removedHunks: 1 }],
+      files: [
+        {
+          path: 'first.txt',
+          unchanged: [false],
+          headerUnchanged: true,
+          removedHunks: 1,
+          // Both versions delete line 1; version 2 replaced the line version 1 added.
+          unchangedLines: { old: [1], new: [] },
+          droppedLines: 1,
+        },
+      ],
       removedPaths: [],
     });
     expect((await diff('2')).delta).toEqual({
       since: 2,
-      files: [{ path: 'first.txt', unchanged: [true], headerUnchanged: true, removedHunks: 0 }],
+      files: [
+        {
+          path: 'first.txt',
+          unchanged: [true],
+          headerUnchanged: true,
+          removedHunks: 0,
+          unchangedLines: { old: [1], new: [1] },
+          droppedLines: 0,
+        },
+      ],
       removedPaths: [],
     });
     expect(await diff()).toMatchObject({ reviewedVersion: 1 });
