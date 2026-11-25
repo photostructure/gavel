@@ -161,17 +161,20 @@ that launched the server.
 
 ```sh
 <gavel-command> <target> [base] --keep-alive \
-  --comment '{"type":"thread","filePath":"src/example.ts","position":{"side":"new","line":36},"body":"Start here: ..."}'
+  --comment '{"type":"thread","filePath":"src/example.ts","position":{"side":"new","line":{"start":36,"end":39}},"body":"Start here: ..."}'
 ```
 
-Anchor one point per comment, using `old` for deletions or `new` for target lines
-and a line number or `{"start":36,"end":39}`. In a named review, anchor inside one
-hunk, numbered as its patch numbers them; gavel refuses the whole import otherwise
-and lists that file's hunk ranges. Give a starting point and reading order unless
-the diff is one hunk. Explain non-obvious reasons, oddities, moved replacements,
-indirect tests, and skippable mechanical changes. Label proposed refactors as suggestions
-with reasons; prefix verified defects with “Finding:”. Skip self-explanatory
-lines, use the user's language, and exclude credentials.
+Anchor each comment to every line it discusses: `"line":36` for one line, or
+`{"start":36,"end":39}` for a block, with side `new` for target lines or `old` for
+deletions. gavel draws the thread under the block's last line, so a comment on a
+heading and the text below it must span both, or its reply box sits above that text.
+In a named review, anchor inside one hunk, numbered as its patch numbers them; gavel
+refuses the whole import otherwise and lists that file's hunk ranges. Give a
+starting point and reading order unless the diff is one hunk. Explain non-obvious
+reasons, oddities, moved replacements, indirect tests, and skippable mechanical
+changes. Label proposed refactors as suggestions with reasons; prefix verified
+defects with “Finding:”. Skip self-explanatory lines, use the user's language, and
+exclude credentials.
 
 For more than a few hunks, link comments into a tour. Prefix thread `id`s with
 the review name so they are unique across the server. Links can target
