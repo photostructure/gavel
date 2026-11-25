@@ -22,7 +22,7 @@ rebased stack in place.
 
 ## Current phase
 
-Next: the maintainer's review of task 8 in gavel.
+Done on 2026-11-24.
 
 - [x] Design settled: see Decisions and Solutions
 - [x] Viewed-file hash ignores hunk line numbers: `getDiffContentForHashing` in
@@ -43,7 +43,10 @@ Next: the maintainer's review of task 8 in gavel.
 - [x] Docs and skill updated (task 7): AGENTS.md "Reviews After Approval", both
       gavel `SKILL.md` copies, `references/reviews.md` "Update a rebased stack", and
       the gavel-dev skill
-- [ ] Reviewed
+- [x] Reviewed: each task's diff got `LAND` from both the Codex and the Claude
+      second-opinion reviewer, and the maintainer's Approve in gavel. Commits:
+      46af846c, 922d8329, 661a45d2, a8db5f85, 2458a432, 540ebeba, e51e18ba,
+      d061d6ee, 951b9c6a, ff85b8e8, 41a57da1, 11ae76dc
 
 ## Decisions
 
@@ -186,10 +189,27 @@ withdrawn in favor of 5A-14.
   byte-identical, so a hunk shifted by upstream edits showed "changed since
   viewed". The fix bumped `VIEWED_HASH_VERSION` to 2; viewed records saved before
   it show as changed once.
-- The ps-brief skill (PhotoStructure) is said to run `gavel <new> <previous>` and
-  `git range-diff` by hand for delta re-briefs; this was not found in the
-  photostructure `.claude/` directory or the coding-skills repo on 2026-11-21.
-  Update ps-brief after this plan lands.
+- PhotoStructure's ps-brief skill (`.agents/skills/ps-brief/SKILL.md`, step 3)
+  re-briefs fixes by building a target on the previous one and running gavel on
+  `<new-target> <previous-target>`: the separate review this plan replaced with
+  `review update` on the same named review. A search on 2026-11-21 missed it
+  because it lives under `.agents/`, not `.claude/`.
+- Passing an inline arrow function to the memoized `DiffViewer` re-renders every
+  file on each `App` render; `revealHunk`, which `App` passes to it as
+  `onRevealHunk`, is a stable callback for that reason.
+- Left as they are, by choice: a new comment or reply sets `reviewedVersion` to
+  the server's current capture even when the page still shows an older one, so a
+  reply after a missed recapture counts the newer version as reviewed (the
+  thread's own anchor keeps the capture the page showed); an unsent draft does not keep its hidden hunk shown; the
+  delta fetch reruns the whole `GET /api/diff` handler; and the delta arrives
+  after the first paint, so unchanged hunks collapse just after showing. When the
+  delta fails to load, the changes-since switch still reads as pressed; with the
+  Files changed sidebar collapsed, the switch is out of sight, though the u key
+  still works.
+- Review claims refuted: that a misspelled review name in `since` answers 400 (the
+  `/api` middleware answers 404 first); that `!` would be simpler in
+  `captureDelta` (oxlint forbids non-null assertions); that the `reviewedVersion`
+  server commit needed a `Changelog:` trailer (only the page reads the field).
 
 ## Solutions
 
@@ -354,81 +374,3 @@ version and all changes.
    sits above a revised hunk can take a common line such as `}` from it, and that
    new line then reads as one the reviewer saw. A line's final-newline marker is
    part of its text, so adding or removing a final newline marks the line new.
-
-## Working log
-
-- 2026-11-21, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
-  Wrote this plan and the viewed-file hash fix. The original brief said viewed
-  state "resets" after a rebase; reading `useViewedFiles` showed the per-repository
-  index restores it and the defect was hunk line numbers in the hash. Reviewed this
-  plan with second-opinion, reviewers Codex `01a200a9-2435-7be2-aae9-493adf4c5dfd`
-  and Claude `9aed1182-3184-4370-8646-3d4e5a8c4fa5`. Accepted: R594-A (no
-  checkable rule for when a fix needs a new verdict), R594-B (the pressed Approve
-  button clears instead of re-approving), R594-C (the API serves no earlier
-  version's hunk lines), R557-A (one vN hunk could hide two identical current
-  hunks), R557-B (the parser drops the final-newline marker), R594-D (turning the
-  pressed Approve button into "Approve v<current>" removed the wide header's only
-  clear control).
-- 2026-11-21, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
-  Task 1. Missteps: the plan named `conversation.test.ts` and `server.test.ts` for
-  the tests, but the approval cases live in `conversation-approval.test.ts` and
-  `named-reviews.integration.test.ts`; and Lore claimed Shift+A re-approves, which
-  the `onVerdict` guard in `App.tsx` prevents (caught by the Codex reviewer).
-  Reviewed the task 1 diff, 2 passes, Codex `01a20142-088d-75d3-96fc-76d0a86c0f43`
-  and Claude `e23f0698-6701-4770-87f0-317e353f7b8a`: R798-A accepted (the Codex
-  copy of the skill lacked the `approvedVersion` sentence).
-- 2026-11-22, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
-  Task 2. Misstep: the first version paired a path's records by position, which a
-  rebase that drops one record of a typechange breaks (R998-B); pooling hunks per
-  path replaced it. Reviewed the task 2 diff, 4 passes, Codex
-  `01a20483-8747-7a71-92cd-fc579af82d68` and Claude
-  `f05d1cfa-f8f1-4b59-8946-3046ad44e69b`: R533-A/R998-A (a typechange's second
-  record overwrote the first), R533-B (no answer for files without hunks),
-  R533-C (a mode change beside unchanged hunks went unreported), R533-D (a
-  recomputed similarity percentage marked a rename changed) and R998-B accepted;
-  one Minor (use `!`) vetoed because oxlint forbids non-null assertions.
-- 2026-11-22, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
-  Task 3. Missteps: the plan named `server.test.ts` for the tests, but the
-  named-review HTTP helpers live in `named-reviews.integration.test.ts`; and the
-  first version returned one delta entry per patch record while the served diff
-  folds a typechange into one file (R016-A). Reviewed the task 3 diff, 2 passes,
-  Codex `01a204a7-0f8a-7bf3-971d-149095c85b0f` and Claude
-  `95d56fb0-3cca-4bd4-b6c1-6b590c63bb98`: R016-A accepted; vetoed a Minor that a
-  misspelled review answers 400 (the `/api` middleware answers 404 first).
-- 2026-11-22, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
-  Replanned the web UI task with the maintainer (prior art from GitHub, Gerrit,
-  Reviewable, Critique, Phabricator, GitLab, Azure DevOps, Graphite), then built
-  tasks 4 and 5. Missteps: hidden chunks with no lines broke every caller that
-  assumed a file's first line is chunk 0 (`]`/`[`, `{`/`}`, opening a file); a
-  delta that arrives after an opening link hid its target; an inline arrow passed
-  to the memoized `DiffViewer` would have re-rendered every file. Reviewed tasks
-  4 and 5, 4 passes, Codex `01a2069f-72cc-78e3-8461-0a727786bc25` and Claude
-  `27fceac1-ea8a-4a4d-afb8-82d9619f153d`: R824-A/B/C and R506-A through G
-  accepted; Codex's Changelog note on the server commit vetoed (only the page
-  reads `reviewedVersion`). Left open, reported: a new thread records the
-  server's current capture rather than `thread.capture`; unsent drafts do not
-  keep a hunk shown; the delta fetch re-runs the whole `GET /api/diff` handler;
-  the delta arrives after first paint, so hunks collapse after showing. The
-  maintainer's play test then moved the version picker to a banner and on to a
-  segmented switch in the sidebar (5A-12 to 5A-14), and passed on 2026-11-23.
-- 2026-11-24, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
-  Task 6. Reviewed the task 6 diff, 2 passes, Codex
-  `01a20dfd-d142-79e3-af49-42f4717db7d7` and Claude
-  `258ffb97-c099-46f1-b2df-33398a73f6f0`: R571-A accepted (the `CaptureAnchor`
-  schema description and `references/feedback.md` said a thread's capture never
-  moves).
-- 2026-11-24, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
-  Task 7. Reviewed the docs, 3 passes, Codex
-  `01a20e24-8666-77b1-b36e-d9a90fc3bc9f` and Claude
-  `e6931f7d-a7db-4bb6-b76f-afc2a638c76a`: R714-A/R466-A (a stack's first commit
-  launched by SHA has no name, so `review update` cannot reach it), R714-B (a
-  clean replay would have needed a new verdict), R714-C (gavel-dev still launched
-  unlanded commits by SHA) and R466-B (the docs promised every thread on an
-  unchanged hunk stays current; repeated hunks do not carry) accepted.
-- 2026-11-24, Claude Code `44812c1c-b80d-4efd-b173-84eefe35d45a`, primary checkout.
-  Task 8. Reviewed it, 3 passes, Codex `01a20ea7-2f7c-7cd1-bd76-5766670739ff` and
-  Claude `8d2b005f-c1c0-4e70-8f47-945173151578`: R503-A (a final-newline change
-  marked every line seen), Codex's unified-bar item (the opaque sign cell hid the
-  bar) and R503-B (moving the bar dropped the unified dimming) accepted. Misstep:
-  the first `unchangedLines` covered only changed hunks, so a chunk merged by
-  expansion would have marked an unchanged hunk's lines new.
