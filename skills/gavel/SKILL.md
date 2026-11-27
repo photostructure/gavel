@@ -55,7 +55,9 @@ without new state, preserve pending work, report the problem, and end the turn.
   read-only review, or once `git merge-base --is-ancestor <sha> <base>` exits 0
   for every target commit (it exits 1 for an unlanded one).
 - Show one commit as `<sha>`; show consecutive commits as
-  `<last-sha> <first-sha>^` for one approval, or as a stack for separate approvals.
+  `<last-sha> <first-sha>^` for one approval. When each commit needs its own
+  approval, stack them: one server, one tab per commit in landing order, as
+  [Add reviews](#add-reviews) shows. Never start a server per commit.
   If unrelated commits intervene, name them and ask whether to include them or
   show this session's commits separately. Use immutable SHAs when approval matters.
 - Fixes belong in new reviewed commits; do not amend or rebase reviewed commits
@@ -138,11 +140,35 @@ Pass `--agent` for nested `claude -p`, which inherits the parent entrypoint. If
 
 ## Add reviews
 
-Use one server and share one link; tabs follow creation order. Add uncommitted
-work with `review create <name> --host <host> --port <port> [--pathspec ...]`. It
-returns a `reviewId`. Launch comment and summary options affect only the first
-review: give every added review its own `comment add --review <name>` comments and
-`comment summary` proposal.
+One server per checkout (Git worktree) holds every review you ask the user for,
+uncommitted work and commits alike, one tab each in creation order; share its one
+link. Start another server only for another checkout or the other agent host; a
+commit's patch can come from any worktree, so pipe it from the server's checkout.
+When a server dies, relaunch its open reviews on one server. Add uncommitted work
+with `review create <name> --host <host> --port <port> [--pathspec ...]`, and a
+commit as a named patch:
+
+```sh
+git diff --full-index <sha>^ <sha> |
+  <gavel-command> review create <name> - --host <host> --port <port>
+```
+
+Launch the first commit of a stack as a named patch too:
+
+```sh
+git diff --full-index <sha>^ <sha> |
+  <gavel-command> - --review <name> --title '<title>' --commit-message '<message>' --keep-alive
+```
+
+A `--background` server cannot read a patch from stdin: start it on `HEAD` and add
+every commit with `review create`
+([Stack existing commits](references/reviews.md#stack-existing-commits),
+[Detached servers](references/reviews.md#detached-servers)). `<gavel-command> <sha>`
+makes an unnamed tab that `review update` cannot refresh after a rebase.
+
+`review create` returns a `reviewId`. Launch comment and summary options affect
+only the first review: give every added review its own `comment add --review <name>`
+comments and `comment summary` proposal.
 
 Named captures are frozen; edits and browser reloads do not refresh them. Never
 recapture while idle. Do not restart to remove one review: that removes every
