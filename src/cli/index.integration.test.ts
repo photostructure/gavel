@@ -185,6 +185,7 @@ describe('named review stdin sources', () => {
   let cwd: string;
   let patchFile: string;
   let emptyFile: string;
+  let commits: string[];
   let server: Server;
   let port: number;
 
@@ -206,6 +207,9 @@ describe('named review stdin sources', () => {
     await writeFile(join(cwd, 'tracked.txt'), 'committed\n');
     git('add', 'tracked.txt');
     git('-c', `core.hooksPath=${devNull}`, 'commit', '-qm', 'fixture');
+    await writeFile(join(cwd, 'tracked.txt'), 'second\n');
+    git('-c', `core.hooksPath=${devNull}`, 'commit', '-qam', 'second');
+    commits = [git('rev-parse', 'HEAD').trim(), git('rev-parse', 'HEAD^').trim()];
     await writeFile(join(cwd, 'tracked.txt'), 'uncommitted\n');
     patchFile = join(directory, 'stdin-sources.patch');
     emptyFile = join(directory, 'stdin-sources-empty.patch');
@@ -350,6 +354,21 @@ describe('named review stdin sources', () => {
       expect(code, stderr).toBe(0);
       expect(capturedPatch()).toContain('+uncommitted');
     }, 15000);
+
+    it.skipIf(process.platform === 'win32')(
+      'captures a commit given as a revision despite a pipe',
+      async () => {
+        // Ground truth: git diff --full-index HEAD^ HEAD changes tracked.txt from committed to second.
+        const { code, stderr } = await runInPipeline(pipedPatch, reviewArgs(action, 'HEAD'));
+        expect(code, stderr).toBe(0);
+        expect(capturedPatch()).toContain('-committed\n+second\n');
+        const { capture } = JSON.parse(requests[0]!) as {
+          capture: { baseCommit: string; targetCommit: string };
+        };
+        expect(capture).toMatchObject({ baseCommit: commits[1], targetCommit: commits[0] });
+      },
+      15000,
+    );
 
     it.skipIf(process.platform === 'win32').each([
       { label: '--pathspec', flags: ['--pathspec', 'tracked.txt'] },
@@ -597,6 +616,75 @@ describe('actual CLI launch protocol', () => {
     }
   }, 15000);
 
+  it.each([
+    { label: 'an explicit base', base: () => [revisions[1]!] },
+    { label: 'the default base, its parent', base: () => [] },
+  ])(
+    'launches a named review of a commit with $label',
+    async ({ base }) => {
+      // Ground truth: git diff --full-index HEAD~2 HEAD~1 changes fixture.txt from revision 0 to 1.
+      const fixture = launch([
+        revisions[0]!,
+        ...base(),
+        '--review',
+        'commit-task',
+        '--commit-message',
+        'fix: seeded message',
+        '--why',
+        'Seeded rationale',
+        '--host',
+        '127.0.0.1',
+        '--port',
+        '0',
+        '--no-open',
+        '--keep-alive',
+      ]);
+      try {
+        let ready: { launchUrl: string } | undefined;
+        await vi.waitFor(
+          () => {
+            const line = fixture
+              .output()
+              .stdout.split('\n')
+              .slice(0, -1)
+              .find((entry) => entry.includes('"type":"server.ready"'));
+            expect(line, fixture.output().stderr).toBeDefined();
+            ready = JSON.parse(line!) as { launchUrl: string };
+          },
+          { timeout: 10000 },
+        );
+        const review = (await (
+          await fetchLaunched('/api/reviews/commit-task', ready!.launchUrl)
+        ).json()) as {
+          baseCommit: string;
+          targetCommit: string;
+          files: { path: string; hunks: unknown[] }[];
+        };
+        expect(review).toMatchObject({ baseCommit: revisions[1], targetCommit: revisions[0] });
+        expect(review.files.map((file) => file.path)).toEqual(['fixture.txt']);
+        const diff = (await (
+          await fetchLaunched('/api/diff?review=commit-task', ready!.launchUrl)
+        ).json()) as DiffResponse;
+        expect(diff.files[0]?.chunks[0]?.lines).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ type: 'delete', content: 'revision 0' }),
+            expect.objectContaining({ type: 'add', content: 'revision 1' }),
+          ]),
+        );
+        const summary = (await (
+          await fetchLaunched('/api/review-summary?review=commit-task', ready!.launchUrl)
+        ).json()) as { commitMessage: string; rationale: string };
+        expect(summary).toMatchObject({
+          commitMessage: 'fix: seeded message',
+          rationale: 'Seeded rationale',
+        });
+      } finally {
+        await stop(fixture.child);
+      }
+    },
+    15000,
+  );
+
   it('rejects an explicitly empty named review instead of opening an ordinary comparison', async () => {
     // Ground truth: the documented 1–80 character name contract requires rejection of
     // node <compiled-cli> --review '' --host 127.0.0.1 --port 0 --no-open --keep-alive.
@@ -630,9 +718,14 @@ describe('actual CLI launch protocol', () => {
       error: 'require --review',
     },
     {
-      label: 'a named review with a revision argument',
-      args: ['--review', 'task', 'HEAD'],
-      error: 'Git revision arguments are not supported',
+      label: 'a named review of the uncommitted tree given as a revision',
+      args: ['--review', 'task', '.'],
+      error: '. is not a commit',
+    },
+    {
+      label: 'a named review of revisions with a pathspec',
+      args: ['--review', 'task', 'HEAD', '--pathspec', 'fixture.txt'],
+      error: '--pathspec and --include-untracked only apply',
     },
     {
       label: 'background stdin for a named review',

@@ -36,10 +36,11 @@ const gone = {
   hashed: `${'e'.repeat(64)}.json`,
   server: '00000000-0000-4000-8000-000000000000.json',
 };
-const version = (patchDigest: string, baseCommit = base) => ({
+const version = (patchDigest: string, baseCommit = base, targetCommit?: string) => ({
   version: 1,
   patchDigest,
   baseCommit,
+  ...(targetCommit !== undefined ? { targetCommit } : {}),
 });
 
 function review(patchDigest?: string, repositoryId = 'repo'): SavedReview {
@@ -56,11 +57,17 @@ function review(patchDigest?: string, repositoryId = 'repo'): SavedReview {
   };
 }
 
-function capture(patchDigest: string, repositoryId = 'repo', baseCommit = base): ReviewCapture {
+function capture(
+  patchDigest: string,
+  repositoryId = 'repo',
+  baseCommit = base,
+  targetCommit?: string,
+): ReviewCapture {
   return {
     patchDigest,
     repositoryId,
     baseCommit,
+    ...(targetCommit !== undefined ? { targetCommit } : {}),
     repositoryRoot: `/${repositoryId}`,
     patch: '',
     files: [],
@@ -121,6 +128,20 @@ describe('ReviewStore', () => {
     expect(store.loadCapture('linked', version('shared')).repositoryRoot).toBe('/linked');
     expect(store.loadCapture('main', version('shared', 'd'.repeat(40))).baseCommit).toBe(
       'd'.repeat(40),
+    );
+  });
+
+  it('keeps apart copies of the same patch from different target commits', () => {
+    // A message-only amend, or uncommitted work that was then committed, gives the same patch.
+    store.saveCapture(capture('shared'));
+    store.saveCapture(capture('shared', 'repo', base, 'e'.repeat(40)));
+    store.saveCapture(capture('shared', 'repo', base, 'f'.repeat(40)));
+    expect(store.loadCapture('repo', version('shared')).targetCommit).toBeUndefined();
+    expect(store.loadCapture('repo', version('shared', base, 'e'.repeat(40))).targetCommit).toBe(
+      'e'.repeat(40),
+    );
+    expect(store.loadCapture('repo', version('shared', base, 'f'.repeat(40))).targetCommit).toBe(
+      'f'.repeat(40),
     );
   });
 

@@ -505,6 +505,37 @@ describe('named review HTTP integration', () => {
     ).toEqual([]);
   });
 
+  it('records the new commits of an identical patch and keeps its version and verdict', async () => {
+    const before = await review();
+    const approved = await put<ReviewApproval>(`/api/approval${query}`, binding(initialCapture, 1));
+    const rebased = capturePatch(initialCapture.patch, {
+      repositoryRoot: initialCapture.repositoryRoot,
+      baseCommit: 'b'.repeat(40),
+      targetCommit: 'c'.repeat(40),
+    });
+    const updated = await post<ReviewResponse>(`/api/reviews/${name}/capture`, {
+      expectedVersion: 1,
+      capture: rebased,
+    });
+
+    expect(updated).toMatchObject({
+      reviewId: before.reviewId,
+      version: 1,
+      patchDigest: initialCapture.patchDigest,
+      baseCommit: 'b'.repeat(40),
+      targetCommit: 'c'.repeat(40),
+      updated: false,
+    });
+    expect(await review()).toMatchObject({
+      baseCommit: 'b'.repeat(40),
+      targetCommit: 'c'.repeat(40),
+    });
+    expect(await approval()).toEqual(approved);
+    expect((await snapshot()).reviews.find((entry) => entry.id === before.reviewId)).toMatchObject({
+      capture: { version: 1, baseCommit: 'b'.repeat(40), targetCommit: 'c'.repeat(40) },
+    });
+  });
+
   it('rejects stale captures, repeated stale digests and approval of an older capture or proposal', async () => {
     const next = await changedCapture();
     await post<ReviewResponse>(`/api/reviews/${name}/capture`, {

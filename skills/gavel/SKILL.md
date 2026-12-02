@@ -143,21 +143,19 @@ Pass `--agent` for nested `claude -p`, which inherits the parent entrypoint. If
 One server per checkout (Git worktree) holds every review you ask the user for,
 uncommitted work and commits alike, one tab each in creation order; share its one
 link. Start another server only for another checkout or the other agent host; a
-commit's patch can come from any worktree, so pipe it from the server's checkout.
-When a server dies, relaunch its open reviews on one server. Add uncommitted work
-with `review create <name> --host <host> --port <port> [--pathspec ...]`, and a
-commit as a named patch:
+commit from any worktree of the repository is reachable from the server's checkout,
+so add it from there. When a server dies, relaunch its open reviews on one server.
+Add uncommitted work with `review create <name> --host <host> --port <port> [--pathspec ...]`,
+and a commit, diffed from `<base>` (default `<sha>^`), as a named review:
 
 ```sh
-git diff --full-index <sha>^ <sha> |
-  <gavel-command> review create <name> - --host <host> --port <port>
+<gavel-command> review create <name> <sha> [<base>] --host <host> --port <port>
 ```
 
-Launch the first commit of a stack as a named patch too:
+Launch the first commit of a stack as a named review too:
 
 ```sh
-git diff --full-index <sha>^ <sha> |
-  <gavel-command> - --review <name> --title '<title>' --commit-message '<message>' --keep-alive
+<gavel-command> <sha> [<base>] --review <name> --title '<title>' --commit-message '<message>' --keep-alive
 ```
 
 A `--background` server cannot read a patch from stdin: start it on `HEAD` and add

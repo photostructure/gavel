@@ -29,8 +29,8 @@ async function git(cwd: string, args: string[]): Promise<string> {
 
 /**
  * Saved reviews of a commit, or of one patch, newest first. A commit matches a review that
- * targeted it and a named review of exactly `git diff --full-index <sha>^ <sha>`, as the gavel
- * skill pipes it.
+ * targeted it, including a named review of Git revisions, and a named review of exactly
+ * `git diff --full-index <sha>^ <sha>` piped to gavel.
  */
 export async function findApprovals(
   cwd: string,
@@ -50,13 +50,14 @@ export async function findApprovals(
   return store
     .list()
     .flatMap((review): ApprovalStatus[] => {
-      const current = review.captures?.at(-1)?.patchDigest;
+      const current = review.captures?.at(-1);
       const match =
-        patchDigest !== undefined && current === patchDigest
+        patchDigest !== undefined && current?.patchDigest === patchDigest
           ? 'patch'
           : sha !== undefined &&
-              !review.selection.reviewName &&
-              review.selection.targetCommitish === shortHash(sha)
+              (review.selection.reviewName
+                ? current?.targetCommit === sha
+                : review.selection.targetCommitish === shortHash(sha))
             ? 'commit'
             : undefined;
       if (!match) return [];
@@ -79,7 +80,7 @@ export function createApprovalCommand(): Command {
     .description('Print the saved reviews of a commit or patch and the verdict on each')
     .argument(
       '[commit]',
-      'a commit; matches reviews of it and of `git diff --full-index <commit>^ <commit>`',
+      'a commit; matches reviews that target it and of `git diff --full-index <commit>^ <commit>`',
     )
     .option('--patch-digest <digest>', 'match the review whose current capture has this digest')
     .addHelpText(
@@ -90,8 +91,8 @@ Prints a JSON array, newest first, of {match, selection, approval,
 commitMessage, updatedAt, withdrawal?}. withdrawal, {at, reason}, is present when the agent
 withdrew the review; its approval then authorizes nothing. An empty array means no saved review matches, for example: no
 review of it was opened by a server that saves reviews, it went untouched for
-${REVIEW_RETENTION_MS / 86_400_000} days and was deleted, or its patch was piped some other way than
-\`git diff --full-index <commit>^ <commit>\`.
+${REVIEW_RETENTION_MS / 86_400_000} days and was deleted, or it was a named review of a patch piped
+some other way than \`git diff --full-index <commit>^ <commit>\`.
 `,
     )
     .action(async (commit: string | undefined, options: { patchDigest?: string }) => {

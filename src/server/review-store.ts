@@ -56,6 +56,7 @@ export interface SavedCaptureVersion {
   version: number;
   patchDigest: string;
   baseCommit: string;
+  targetCommit?: string;
 }
 
 export interface SavedReview extends SavedReviewState {
@@ -99,12 +100,20 @@ function hashName(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-// A capture records its worktree's root and base commit, so each keeps its own copy of a patch.
+// A capture records its worktree's root and its commits, so each keeps its own copy of a patch.
 function captureFileName(
   repositoryId: string,
-  version: Pick<SavedCaptureVersion, 'patchDigest' | 'baseCommit'>,
+  version: Pick<SavedCaptureVersion, 'patchDigest' | 'baseCommit' | 'targetCommit'>,
 ): string {
-  return `${hashName(JSON.stringify([repositoryId, version.baseCommit, version.patchDigest]))}.json`;
+  const { baseCommit, patchDigest, targetCommit } = version;
+  return `${hashName(
+    JSON.stringify([
+      repositoryId,
+      baseCommit,
+      patchDigest,
+      ...(targetCommit !== undefined ? [targetCommit] : []),
+    ]),
+  )}.json`;
 }
 
 /** Writes through a temporary file, so a crash never leaves half a file. */
@@ -346,7 +355,7 @@ export class ReviewStore {
     rmSync(this.lockPath(key), { force: true });
   }
 
-  /** Saves a patch once; its worktree, base commit and digest name exactly one capture. */
+  /** Saves a patch once; its worktree, commits and digest name exactly one capture. */
   saveCapture(capture: ReviewCapture): void {
     const path = join(this.captures, captureFileName(capture.repositoryId, capture));
     if (existsSync(path)) return;

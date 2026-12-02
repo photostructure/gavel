@@ -121,10 +121,10 @@ add every commit, the first included, as a named review that a rebase can update
 place with `review update`:
 
 ```sh
-git diff --full-index <sha>^ <sha> | <launcher> review create <name> - --host <host> --port <port>
+<launcher> review create <name> <sha> --host <host> --port <port>
 ```
 
-The `-` is required. Give each its own message with `comment summary`. Approval
+The review diffs `<sha>` from `<sha>^` and records both commits. Give each its own message with `comment summary`. Approval
 without open comments permits landing an existing commit; there is nothing to
 commit. Requested fixes go in new reviewed commits. Never amend or rebase the
 reviewed commits without asking.

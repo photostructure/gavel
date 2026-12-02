@@ -116,16 +116,26 @@ describe('NamedReviewStore', () => {
     expect(reviews.get('task', 3)).toBeUndefined();
   });
 
-  it('retains the complete current capture and metadata for an unchanged valid patch', () => {
+  it('keeps the version of an unchanged patch and records the commits it now comes from', () => {
     const reviews = store();
     const first = reviews.create('task', capture());
-    const samePatchAtNewBase = capture('after', 'b'.repeat(40));
-
-    expect(reviews.update('task', 1, samePatchAtNewBase)).toEqual({
-      changed: false,
-      review: first,
+    // A rebase that leaves a commit's files alone gives the same patch from new commits.
+    const rebased = capturePatch(first.capture.patch, {
+      repositoryRoot,
+      baseCommit: 'b'.repeat(40),
+      targetCommit: 'c'.repeat(40),
     });
-    expect(reviews.get('task')).toEqual(first);
+
+    const { changed, review } = reviews.update('task', 1, rebased);
+    expect(changed).toBe(false);
+    expect(review.metadata).toEqual({
+      ...first.metadata,
+      baseCommit: 'b'.repeat(40),
+      targetCommit: 'c'.repeat(40),
+    });
+    expect(review.capture).toEqual(rebased);
+    expect(reviews.get('task')).toEqual(review);
+    expect(reviews.get('task', 1)).toEqual(review);
     expect(reviews.get('task', 2)).toBeUndefined();
   });
 

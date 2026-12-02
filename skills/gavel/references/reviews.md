@@ -30,16 +30,17 @@ prepare a patch or capture artifact.
 
 ## Stack existing commits
 
-Launch the first commit as a named patch review, so that a rebase can update it
+Launch the first commit as a named review, so that a rebase can update it
 in place, then add later commits in order:
 
 ```sh
-git diff --full-index <sha>^ <sha> | <gavel-command> - --review <name> --commit-message '<message>' --keep-alive
-git diff --full-index <sha>^ <sha> | <gavel-command> review create <name> - --host <host> --port <port>
+<gavel-command> <sha> --review <name> --commit-message '<message>' --keep-alive
+<gavel-command> review create <name> <sha> --host <host> --port <port>
 ```
 
-The `-` is required. A review launched as `<gavel-command> <sha>` has no name, and
-`review update` cannot reach it. Each approval covers its own review and permits landing an
+The `--review <name>` is required. A review launched as `<gavel-command> <sha>` has no
+name, and `review update` cannot reach it. Each review records its commits as
+`baseCommit` and `targetCommit`. Each approval covers its own review and permits landing an
 existing commit. Split an oversized commit in the stack further.
 
 ## Update a rebased stack
@@ -49,7 +50,7 @@ After rebasing commits that have reviews, pair the old and new commits with
 commit's review with the new commit's patch:
 
 ```sh
-git diff --full-index <new-sha>^ <new-sha> | <gavel-command> review update <name> - --expected-version <n> --host <host> --port <port>
+<gavel-command> review update <name> <new-sha> --expected-version <n> --host <host> --port <port>
 ```
 
 Read each `<n>` as [Refresh a capture](#refresh-a-capture) says. Create a review
@@ -81,11 +82,11 @@ becoming a review tab.
 
 Before `review update <name> --host <host> --port <port> --expected-version <n>`,
 read `capture.version` from `comment snapshot --review <name> --host <host> --port <port>`.
-Repeat the intended source: `-` for a patch, native
+Repeat the intended source: `-` for a patch, `<sha> [<base>]` for a commit, native
 `--pathspec`/`--include-untracked`, or `--capture` with selectors. Update does not
 reuse filters; omitting them captures the whole uncommitted tree. Reconcile HTTP
-409 before retrying. An identical patch preserves version and approval; a changed
-patch advances the version and moves Approve to it, while `approval.approvedVersion`
+409 before retrying. An identical patch preserves version and approval and records the
+new commits; a changed patch advances the version and moves Approve to it, while `approval.approvedVersion`
 stays at the version the reviewer approved. The page then opens on the changes since the version
 of the reviewer's last comment, reply, or verdict, collapsing hunks that version
 already had; a hunk holding an unresolved thread stays shown. In a revised hunk,

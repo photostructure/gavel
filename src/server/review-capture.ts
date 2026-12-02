@@ -420,13 +420,18 @@ export function parsePatch(patch: string): RawFile[] {
 /** Build an immutable catalogue from the exact patch, without running Git. */
 export function capturePatch(
   patch: string,
-  context: { repositoryRoot: string; baseCommit: string },
+  context: { repositoryRoot: string; baseCommit: string; targetCommit?: string },
 ): ReviewCapture {
   if (typeof patch !== 'string') throw new Error('Capture patch must be a string');
   if (typeof context.repositoryRoot !== 'string' || !isAbsolute(context.repositoryRoot))
     throw new Error('Capture repository root must be an absolute path');
   if (!/^(?:[a-f\d]{40}|[a-f\d]{64}|unborn)$/i.test(context.baseCommit))
     throw new Error('Capture base must be a full commit hash or unborn');
+  if (
+    context.targetCommit !== undefined &&
+    !/^(?:[a-f\d]{40}|[a-f\d]{64})$/i.test(context.targetCommit)
+  )
+    throw new Error('Capture target must be a full commit hash');
   const repositoryRoot = resolve(context.repositoryRoot);
   const patchDigest = digest(patch);
   const rawFiles = parsePatch(patch);
@@ -435,6 +440,7 @@ export function capturePatch(
     repositoryRoot,
     repositoryId: repositoryId(repositoryRoot),
     baseCommit: context.baseCommit,
+    ...(context.targetCommit !== undefined ? { targetCommit: context.targetCommit } : {}),
     patch,
     patchDigest,
     files: rawFiles.map((file, fileIndex) => ({
@@ -499,9 +505,13 @@ export function validateCapture(value: unknown): ReviewCapture {
     typeof value.baseCommit !== 'string'
   )
     throw new Error('Malformed review capture');
+  const targetCommit = 'targetCommit' in value ? value.targetCommit : undefined;
+  if (targetCommit !== undefined && typeof targetCommit !== 'string')
+    throw new Error('Malformed review capture');
   const capture = capturePatch(value.patch, {
     repositoryRoot: value.repositoryRoot,
     baseCommit: value.baseCommit,
+    ...(targetCommit !== undefined ? { targetCommit } : {}),
   });
   if (!('patchDigest' in value) || value.patchDigest !== capture.patchDigest)
     throw new Error('Review capture patch digest does not match its patch');
@@ -595,7 +605,7 @@ function applyTextHunks(path: string, old: string, hunks: RawHunk[]): string {
  * patch, so it is the captured version even if the working tree has changed since. The old
  * side is the blob the patch's `index` line names. The new side of a text file is that blob
  * with the file's hunks applied; of a binary file, it comes from the `GIT binary patch` block.
- * A patch made without `--binary`, such as the gavel skill's `git diff --full-index <sha>^ <sha>`,
+ * A patch made without `--binary`, such as a piped `git diff --full-index <sha>^ <sha>`,
  * has only `Binary files … differ`, so both sides are the blobs its `index` line names.
  * A plain unified patch names no blobs, and a file that is only renamed, copied or changes mode
  * has no content in the patch; the capture's base commit is the local HEAD for a piped patch,
@@ -1083,4 +1093,27 @@ export async function captureWorkingTree(
     }
   }
   return capturePatch(patch, repository);
+}
+
+/** Capture the diff from one commit to another, as `git diff --full-index <base> <target>` shows it. */
+export async function captureRevisions(options: {
+  cwd?: string;
+  base: string;
+  target: string;
+}): Promise<ReviewCapture> {
+  const cwd = options.cwd ?? process.cwd();
+  const { repositoryRoot } = await getCaptureRepository(cwd);
+  const resolveCommit = async (revision: string) => {
+    const result = await runGit(
+      cwd,
+      ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`],
+      [1],
+    );
+    if (result.code !== 0) throw new Error(`${revision} does not name a commit`);
+    return decodeOutput(result.output).trim();
+  };
+  const targetCommit = await resolveCommit(options.target);
+  const baseCommit = await resolveCommit(options.base);
+  const { output } = await runGit(cwd, ['diff', ...DIFF_OPTIONS, baseCommit, targetCommit]);
+  return capturePatch(decodeOutput(output), { repositoryRoot, baseCommit, targetCommit });
 }

@@ -100,6 +100,8 @@ const metadataFields = {
   baseCommit: ref('CaptureBaseCommit'),
   repositoryId: string,
 };
+// Only a capture of Git revisions has a target commit.
+const optionalMetadataFields = { targetCommit: ref('CaptureTargetCommit') };
 
 const definitions: Record<string, Schema> = {
   ReviewName: {
@@ -129,6 +131,12 @@ const definitions: Record<string, Schema> = {
     type: 'string',
     pattern: '^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64}|unborn)$',
   },
+  CaptureTargetCommit: {
+    type: 'string',
+    pattern: '^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$',
+    description:
+      'The commit a capture of Git revisions came from; baseCommit is the commit it diffs from.',
+  },
   CapturedHunk: object({
     id: string,
     oldStart: { type: 'integer', minimum: 0 },
@@ -141,19 +149,34 @@ const definitions: Record<string, Schema> = {
     ['id', 'path', 'hunks'],
   ),
   ReviewCapture: {
-    ...object({
-      schemaVersion: { const: 1 },
-      repositoryId: string,
-      repositoryRoot: nonblank,
-      baseCommit: ref('CaptureBaseCommit'),
-      patch: string,
-      patchDigest: ref('PatchDigest'),
-      files: array(ref('CapturedFile')),
-    }),
+    ...object(
+      {
+        schemaVersion: { const: 1 },
+        repositoryId: string,
+        repositoryRoot: nonblank,
+        baseCommit: ref('CaptureBaseCommit'),
+        ...optionalMetadataFields,
+        patch: string,
+        patchDigest: ref('PatchDigest'),
+        files: array(ref('CapturedFile')),
+      },
+      [
+        'schemaVersion',
+        'repositoryId',
+        'repositoryRoot',
+        'baseCommit',
+        'patch',
+        'patchDigest',
+        'files',
+      ],
+    ),
     description:
       'Immutable repository-bound artifact from review capture. The server derives digest, file/hunk IDs and ranges from patch, and rejects artifacts from a different repository root. JSON Schema cannot verify those relationships.',
   },
-  NamedReviewMetadata: object(metadataFields),
+  NamedReviewMetadata: object(
+    { ...metadataFields, ...optionalMetadataFields },
+    Object.keys(metadataFields),
+  ),
   CaptureAnchor: {
     ...object({ version: captureVersion, patchDigest: ref('PatchDigest') }),
     description:
@@ -187,19 +210,26 @@ const definitions: Record<string, Schema> = {
   ReviewCaptureUpdate: {
     ...object({ expectedVersion: captureVersion, capture: ref('ReviewCapture') }),
     description:
-      'POST /api/reviews/:name/capture. expectedVersion must match the current capture version, including for unchanged patches. A changed patch advances the version, moves Approve to the new capture, and leaves Reject in place; an identical patch preserves the version and verdict.',
+      'POST /api/reviews/:name/capture. expectedVersion must match the current capture version, including for unchanged patches. A changed patch advances the version, moves Approve to the new capture, and leaves Reject in place; an identical patch preserves the version and verdict and records the commits it came from.',
   },
   NamedReviewCatalogueResponse: {
-    ...object({ reviewId: string, ...metadataFields, files: array(ref('CapturedFile')) }),
+    ...object(
+      {
+        reviewId: string,
+        ...metadataFields,
+        ...optionalMetadataFields,
+        files: array(ref('CapturedFile')),
+      },
+      ['reviewId', ...Object.keys(metadataFields), 'files'],
+    ),
     description:
       'GET /api/reviews/:name returns the current capture catalogue; optional ?version=<n> reads a retained capture version from this server process.',
   },
   NamedReviewStartResponse: ref('ReviewCaptureUpdateResponse'),
-  ReviewCaptureUpdateResponse: object({
-    reviewId: string,
-    ...metadataFields,
-    updated: boolean,
-  }),
+  ReviewCaptureUpdateResponse: object(
+    { reviewId: string, ...metadataFields, ...optionalMetadataFields, updated: boolean },
+    ['reviewId', ...Object.keys(metadataFields), 'updated'],
+  ),
   ReviewCaptureConflictResponse: object({
     error: string,
     current: ref('NamedReviewMetadata'),

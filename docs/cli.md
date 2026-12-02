@@ -14,6 +14,20 @@ when needed:
 gavel --review parser-fix --pathspec src --pathspec ':(exclude)src/generated/**' --keep-alive
 ```
 
+A named review can also hold a commit, or the diff between two commits. The base
+defaults to the commit's parent, `<commit>^`:
+
+```sh
+gavel <commit> [base] --review parser-fix --commit-message '<message>' --keep-alive
+gavel review create parser-tests <commit> [base] --port <port>
+```
+
+gavel captures `git diff --full-index <base> <commit>` and records both commits as full
+hashes, `baseCommit` and `targetCommit`, in `capture` of the launch's `server.ready`
+record and in the output of `review create` and `review update`. After a rebase, refresh
+the review from the new commit with
+`gavel review update <name> <new-commit> --expected-version <n> --port <port>`.
+
 `gavel review --help` lists the commands that add, update, rename, delete, and undo
 named reviews. A server saves each review's comments, proposal, and verdict under
 `<git-common-dir>/gavel/`, and a later server that opens the same name and patch
@@ -93,7 +107,8 @@ gavel - < changes.patch
 `-` selects stdin. With no Git target, `--pr`, or `--review`, gavel also reads piped
 input without `-`. `--review`, `review create`, and `review update` read stdin only
 with `-`. `review create` and `review update` exit with an error when stdin is a pipe,
-socket, or file and they have no `-`, `--capture`, `--pathspec`, or `--include-untracked`, so a piped
+socket, or file and they have no `-`, Git revision, `--capture`, `--pathspec`, or
+`--include-untracked`, so a piped
 patch is never replaced by a capture of the uncommitted tree. To capture the
 uncommitted tree from a script that leaves stdin open, redirect stdin from
 `/dev/null`.

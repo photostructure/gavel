@@ -4,6 +4,8 @@ export interface ReviewCapture {
   repositoryId: string;
   repositoryRoot: string;
   baseCommit: string;
+  /** The commit a capture of Git revisions came from; `baseCommit` is the commit it diffs from. */
+  targetCommit?: string;
   patch: string;
   patchDigest: string;
   files: CapturedFile[];
@@ -29,6 +31,7 @@ export interface NamedReviewMetadata {
   version: number;
   patchDigest: string;
   baseCommit: string;
+  targetCommit?: string;
   repositoryId: string;
 }
 

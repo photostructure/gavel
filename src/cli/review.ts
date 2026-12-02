@@ -4,6 +4,7 @@ import { Command, InvalidArgumentError } from 'commander';
 
 import {
   capturePatch,
+  captureRevisions,
   captureWorkingTree,
   getCaptureRepository,
   selectCapture,
@@ -16,11 +17,13 @@ import { validateReviewName } from '../utils/review-name.js';
 import { serverUrl, serverFetch, localServerFetch } from './server-url.js';
 import { findSavedCapture, revertCapture, type RevertResult } from './unapply.js';
 
-import { detectStdinSource, readStdin } from './utils.js';
+import { detectStdinSource, readStdin, validateDiffArguments } from './utils.js';
 
 interface NamedReviewOptions {
   name: string;
   patch?: string;
+  /** Capture `git diff <base> <target>`; base defaults to the target's parent. */
+  revisions?: { target: string; base?: string };
   captureFile?: string;
   pathspecs?: string[];
   selectedIds?: string[];
@@ -57,7 +60,7 @@ function validateCaptureSource(options: {
   includeUntracked?: boolean;
 }): void {
   if (options.suppliedPatch && options.captureFile !== undefined) {
-    throw new Error('Choose one patch source: stdin or --capture');
+    throw new Error('Choose one patch source: stdin, Git revisions, or --capture');
   }
   if (
     (options.suppliedPatch || options.captureFile !== undefined) &&
@@ -83,7 +86,7 @@ async function readCapture(file: string): Promise<ReviewCapture> {
 export async function resolveNamedReview(options: NamedReviewOptions): Promise<NamedReviewStart> {
   const name = validateReviewName(options.name);
   validateCaptureSource({
-    suppliedPatch: options.patch !== undefined,
+    suppliedPatch: options.patch !== undefined || options.revisions !== undefined,
     captureFile: options.captureFile,
     pathspecs: options.pathspecs,
     includeUntracked: options.includeUntracked,
@@ -95,6 +98,15 @@ export async function resolveNamedReview(options: NamedReviewOptions): Promise<N
   } else if (options.patch !== undefined) {
     const repository = await getCaptureRepository(options.cwd);
     capture = capturePatch(options.patch, repository);
+  } else if (options.revisions !== undefined) {
+    const { target, base = `${target}^` } = options.revisions;
+    if (target === '.' || target === 'working' || target === 'staged')
+      throw new Error(
+        `${target} is not a commit. Run --review or review create without a revision to capture uncommitted changes`,
+      );
+    const validation = validateDiffArguments(target, base);
+    if (!validation.valid) throw new Error(validation.error);
+    capture = await captureRevisions({ cwd: options.cwd, base, target });
   } else {
     capture = await captureWorkingTree({
       cwd: options.cwd,
@@ -149,7 +161,11 @@ function addServerOptions(command: Command): Command {
 function addSourceOptions(command: Command): Command {
   return addServerOptions(
     addCaptureOptions(command)
-      .argument('[patch-source]', 'use - to read a unified diff from stdin')
+      .argument(
+        '[target]',
+        'use - to read a unified diff from stdin, or a commit-ish to review its diff from [base]',
+      )
+      .argument('[base]', 'commit-ish to diff <target> from (default: <target>^)')
       .option('--capture <file>', 'load a saved capture artifact')
       .option(
         '--select <file-or-hunk-id>',
@@ -162,13 +178,24 @@ function addSourceOptions(command: Command): Command {
 
 async function resolveCommandReview(
   name: string,
-  patchSource: string | undefined,
+  target: string | undefined,
+  base: string | undefined,
   options: SourceOptions,
 ): Promise<NamedReviewStart> {
   validateReviewName(name);
-  if (patchSource !== undefined && patchSource !== '-') {
-    throw new Error('Patch source must be - for stdin; use --capture <file> for a saved capture');
+  if (target !== undefined && target !== '-') {
+    // Revisions name the patch source, so a pipe on stdin is ignored.
+    return resolveNamedReview({
+      name,
+      revisions: { target, ...(base !== undefined ? { base } : {}) },
+      captureFile: options.capture,
+      pathspecs: options.pathspec,
+      selectedIds: options.select,
+      includeUntracked: options.includeUntracked,
+    });
   }
+  const patchSource = target;
+  if (base !== undefined) throw new Error('Patch source - takes no base revision');
   validateCaptureSource({
     suppliedPatch: patchSource !== undefined,
     captureFile: options.capture,
@@ -301,26 +328,33 @@ export function createReviewCommand(): Command {
       .command('create')
       .description('Create a named review on a running server; the page shows it as a tab')
       .argument('<name>'),
-  ).action(async (name: string, patchSource: string | undefined, options: SourceOptions) => {
-    try {
-      const namedReview = await resolveCommandReview(name, patchSource, options);
-      const target = inboxTargetFromEnv(process.env);
-      // The review's feedback goes to this session's inbox, or, with null, to no session.
-      const body = serializeReviewRequest({ ...namedReview, inbox: target ?? null });
-      const signal = AbortSignal.timeout(30000);
-      const response = target
-        ? await localServerFetch(options.host, options.port, '/api/reviews', body, signal)
-        : await serverFetch(options.host, options.port, '/api/reviews', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body,
-            signal,
-          });
-      console.log(JSON.stringify(await readResponse(response, namedReview.name)));
-    } catch (error) {
-      reportError(error, options.port, options.host);
-    }
-  });
+  ).action(
+    async (
+      name: string,
+      target: string | undefined,
+      base: string | undefined,
+      options: SourceOptions,
+    ) => {
+      try {
+        const namedReview = await resolveCommandReview(name, target, base, options);
+        const inbox = inboxTargetFromEnv(process.env);
+        // The review's feedback goes to this session's inbox, or, with null, to no session.
+        const body = serializeReviewRequest({ ...namedReview, inbox: inbox ?? null });
+        const signal = AbortSignal.timeout(30000);
+        const response = inbox
+          ? await localServerFetch(options.host, options.port, '/api/reviews', body, signal)
+          : await serverFetch(options.host, options.port, '/api/reviews', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body,
+              signal,
+            });
+        console.log(JSON.stringify(await readResponse(response, namedReview.name)));
+      } catch (error) {
+        reportError(error, options.port, options.host);
+      }
+    },
+  );
 
   addSourceOptions(
     review
@@ -333,28 +367,35 @@ export function createReviewCommand(): Command {
       'current capture version, required to reject stale updates',
       (value: string) => integerInRange(value, 1, Number.MAX_SAFE_INTEGER),
     )
-    .action(async (name: string, patchSource: string | undefined, options: UpdateOptions) => {
-      try {
-        const namedReview = await resolveCommandReview(name, patchSource, options);
-        const response = await serverFetch(
-          options.host,
-          options.port,
-          `/api/reviews/${encodeURIComponent(namedReview.name)}/capture`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: serializeReviewRequest({
-              expectedVersion: options.expectedVersion,
-              capture: namedReview.capture,
-            } satisfies ReviewCaptureUpdate),
-            signal: AbortSignal.timeout(30000),
-          },
-        );
-        console.log(JSON.stringify(await readResponse(response, namedReview.name)));
-      } catch (error) {
-        reportError(error, options.port, options.host);
-      }
-    });
+    .action(
+      async (
+        name: string,
+        target: string | undefined,
+        base: string | undefined,
+        options: UpdateOptions,
+      ) => {
+        try {
+          const namedReview = await resolveCommandReview(name, target, base, options);
+          const response = await serverFetch(
+            options.host,
+            options.port,
+            `/api/reviews/${encodeURIComponent(namedReview.name)}/capture`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: serializeReviewRequest({
+                expectedVersion: options.expectedVersion,
+                capture: namedReview.capture,
+              } satisfies ReviewCaptureUpdate),
+              signal: AbortSignal.timeout(30000),
+            },
+          );
+          console.log(JSON.stringify(await readResponse(response, namedReview.name)));
+        } catch (error) {
+          reportError(error, options.port, options.host);
+        }
+      },
+    );
 
   for (const direction of ['unapply', 'reapply'] as const)
     review

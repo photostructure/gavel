@@ -307,10 +307,12 @@ export async function startServer(options: ServerOptions): Promise<{
       ),
     );
     if (!reviewStore || !saved?.captures) return namedReviews.create(name, capture);
-    return namedReviews.restore(
+    const restored = namedReviews.restore(
       name,
       saved.captures.map((entry) => reviewStore.loadCapture(repositoryId, entry)),
     );
+    // The same patch may come from new commits, as after a rebase; record them.
+    return namedReviews.update(name, restored.metadata.version, capture).review;
   }
   const initialNamedReview = options.namedReview
     ? createNamedReview(options.namedReview.name, options.namedReview.capture)
@@ -508,6 +510,9 @@ export async function startServer(options: ServerOptions): Promise<{
                 version: metadata.version,
                 patchDigest: metadata.patchDigest,
                 baseCommit: metadata.baseCommit,
+                ...(metadata.targetCommit !== undefined
+                  ? { targetCommit: metadata.targetCommit }
+                  : {}),
               })),
             }
           : {}),
@@ -866,7 +871,12 @@ export async function startServer(options: ServerOptions): Promise<{
         capture,
       );
       if (changed && previous) carryThreads(previous, review);
-      if (changed) {
+      // An identical patch keeps its version and verdict but may come from new commits.
+      if (
+        changed ||
+        review.metadata.baseCommit !== previous?.metadata.baseCommit ||
+        review.metadata.targetCommit !== previous?.metadata.targetCommit
+      ) {
         conversation?.setCapture(review.selection, review.metadata);
         if (currentSelection.reviewName === review.metadata.name) {
           currentSelection = review.selection;
@@ -877,8 +887,9 @@ export async function startServer(options: ServerOptions): Promise<{
           reviewName: review.metadata.name,
           timestamp: new Date().toISOString(),
         });
-        fileWatcher.broadcast({ type: 'approvalChanged', timestamp: new Date().toISOString() });
       }
+      if (changed)
+        fileWatcher.broadcast({ type: 'approvalChanged', timestamp: new Date().toISOString() });
       res.json({ ...describeNamedReview(review), updated: changed });
     } catch (error) {
       reviewError(res, error);

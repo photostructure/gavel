@@ -100,7 +100,12 @@ export class NamedReviewStore {
     }
     const validated = this.validateRepositoryCapture(capture);
     if (validated.patchDigest === current.metadata.patchDigest) {
-      return { review: structuredClone(current), changed: false };
+      // The same patch keeps its version; it records the commits it now comes from, as after a
+      // rebase that left the reviewed files alone.
+      const review = this.createState(reviewName, current.metadata.version, validated);
+      history.versions.set(review.metadata.version, review);
+      history.current = review;
+      return { review: structuredClone(review), changed: false };
     }
     const review = this.createState(reviewName, current.metadata.version + 1, validated);
     history.versions.set(review.metadata.version, review);
@@ -180,6 +185,7 @@ export class NamedReviewStore {
         version,
         patchDigest: capture.patchDigest,
         baseCommit: capture.baseCommit,
+        ...(capture.targetCommit !== undefined ? { targetCommit: capture.targetCommit } : {}),
         repositoryId: capture.repositoryId,
       },
       capture,

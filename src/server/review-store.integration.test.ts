@@ -25,7 +25,7 @@ import { createDiffSelection } from '../utils/diffSelection.js';
 
 import { findApprovals } from '../cli/approval.js';
 
-import { captureWorkingTree } from './review-capture.js';
+import { capturePatch, captureWorkingTree } from './review-capture.js';
 import {
   REVIEW_RETENTION_MS,
   ReviewStore,
@@ -193,6 +193,25 @@ describe('saved review state across server restarts', () => {
       '/api/comments-json?review=task',
     );
     expect(comments.threads.map((entry) => entry.id)).toEqual(['question']);
+  });
+
+  it('records the new commits of a saved review relaunched with the same patch', async () => {
+    await startNamed('task', { commitMessage: message });
+    await approveNamed('task', 1);
+    // A rebase that leaves the commit's files alone gives the same patch from new commits.
+    capture = capturePatch(capture.patch, {
+      repositoryRoot: capture.repositoryRoot,
+      baseCommit: 'b'.repeat(40),
+      targetCommit: 'c'.repeat(40),
+    });
+
+    await restart(() => startNamed('task', { commitMessage: message }));
+    const commits = { version: 1, baseCommit: 'b'.repeat(40), targetCommit: 'c'.repeat(40) };
+    expect(await request('/api/reviews/task')).toMatchObject(commits);
+    expect(await reviewOf('task')).toMatchObject({
+      capture: commits,
+      approval: { verdict: 'approve' },
+    });
   });
 
   it('keeps an approval across relaunches, moving it to a changed proposal', async () => {

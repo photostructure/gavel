@@ -105,6 +105,17 @@ describe('findApprovals', () => {
       saved({ captures: [{ version: 1, patchDigest: 'unrelated', baseCommit: 'b'.repeat(40) }] }),
       server.owner,
     );
+    // gavel <sha> --review c3 captures with --binary, so its digest can differ from the pipe's.
+    store.save(
+      'revisions',
+      saved({
+        selection: createDiffSelection('b'.repeat(40), '.', undefined, 'c3'),
+        captures: [
+          { version: 1, patchDigest: 'binary', baseCommit: 'b'.repeat(40), targetCommit: sha },
+        ],
+      }),
+      server.owner,
+    );
 
     const found = await findApprovals(root, { commit: 'HEAD' });
     expect(
@@ -117,9 +128,10 @@ describe('findApprovals', () => {
       expect.arrayContaining([
         { match: 'commit', name: undefined, verdict: 'approve' },
         { match: 'patch', name: 'c2', verdict: undefined },
+        { match: 'commit', name: 'c3', verdict: 'approve' },
       ]),
     );
-    expect(found).toHaveLength(2);
+    expect(found).toHaveLength(3);
   });
 
   it('finds a review by patch digest, and nothing for a root commit’s missing parent', async () => {

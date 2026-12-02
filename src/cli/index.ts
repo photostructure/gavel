@@ -161,7 +161,10 @@ program
   .option('--no-jsonl', 'use human-readable output instead of JSON Lines')
   .option('--commit-message <text>', 'seed the proposed commit message for the initial review')
   .option('--why <text>', 'seed a short rationale for the initial review')
-  .option('--review <name>', 'start a named review of a frozen uncommitted patch')
+  .option(
+    '--review <name>',
+    'start a named review of a frozen patch: uncommitted changes, stdin (-), or the diff from [compare-with] (default: <commit-ish>^) to <commit-ish>',
+  )
   .option('--capture <file>', 'load a saved capture for --review')
   .option(
     '--pathspec <git-pathspec>',
@@ -248,16 +251,18 @@ Editor configuration (set before starting gavel):
       }
       if (
         options.review !== undefined &&
-        (options.pr ||
-          options.mergeBase ||
-          options.context !== undefined ||
-          compareWith ||
-          (program.args.length > 0 && commitish !== '-'))
+        (options.pr || options.mergeBase || options.context !== undefined)
       ) {
-        throw new Error(
-          '--review accepts an uncommitted capture or positional -; --pr, --merge-base, --context and Git revision arguments are not supported',
-        );
+        throw new Error('--review does not support --pr, --merge-base or --context');
       }
+      if (options.review !== undefined && commitish === '-' && compareWith !== undefined) {
+        throw new Error('Positional - takes no base revision');
+      }
+      // gavel <commit-ish> [compare-with] --review <name> captures that diff instead.
+      const reviewRevisions =
+        options.review !== undefined && program.args.length > 0 && commitish !== '-'
+          ? { target: commitish, ...(compareWith !== undefined ? { base: compareWith } : {}) }
+          : undefined;
       if (options.background && options.review !== undefined && commitish === '-') {
         throw new Error(
           'A background review cannot read stdin; save a capture and use --capture instead',
@@ -380,6 +385,7 @@ Editor configuration (set before starting gavel):
         const namedReview = await resolveNamedReview({
           name: options.review,
           patch: stdinDiff,
+          ...(reviewRevisions ? { revisions: reviewRevisions } : {}),
           captureFile: options.capture,
           pathspecs: options.pathspec,
           selectedIds: options.select,

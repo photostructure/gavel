@@ -485,7 +485,9 @@ describe('named review CLI', () => {
     { args: ['-', '--include-untracked'] },
     { args: ['--capture', '/missing.json', '--pathspec', 'src'] },
     { args: ['--capture', '/missing.json', '--include-untracked'] },
-    { args: ['patch.diff'] },
+    { args: ['HEAD', '--capture', '/missing.json'] },
+    { args: ['HEAD', '--pathspec', 'src'] },
+    { args: ['-', 'HEAD'] },
   ])(
     'rejects command source conflicts %j before reading stdin or contacting the server',
     async ({ args }) => {
