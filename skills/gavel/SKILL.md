@@ -107,7 +107,7 @@ an unrelated HTTP validator; `difit` is upstream's viewer.
 For uncommitted work:
 
 ```sh
-<gavel-command> --review <task-name> --title '<short description>' --keep-alive
+<gavel-command> --review <task-name> --title '<short description>' --keep-alive --host <lan-ip>
 ```
 
 Pass `--title` on every launch. Keep it short: browsers only show the first 10-20
