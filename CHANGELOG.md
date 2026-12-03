@@ -2,7 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [Unreleased (minor)]
+
+### New features
+
+- When an agent updates a review you commented on or gave a verdict, the page opens on what changed since: unchanged hunks collapse, files with nothing new leave the diff, and a revised hunk dims the lines you already saw. The **New since vN | All changes** switch, or the `u` key, shows everything.
+- After `gavel review update`, a comment on a hunk the update left unchanged moves with the hunk and stays current instead of showing as outdated.
+- A review's approval carries `approvedVersion`, the capture version you last approved. While it is older than the current capture, the verdict button reads **Approve vN** beside **Clear**, and Shift+A approves the current version.
+- The verdict toast opens as soon as you give a verdict, so Shift+A then Return takes its next step. After the last review, that step is **Close page**, which closes the tab once the server has your verdict and the agent has received it.
+- `gavel <commit> [base] --review <name>`, `gavel review create <name> <commit> [base]` and `gavel review update <name> <commit> [base]` capture the diff between two commits as a named review, which records `targetCommit` next to `baseCommit`.
+- Named reviews show the **Diff Preview** and **Full Preview** tabs for Markdown and notebook files.
+- Shift+C shows and hides **Conversation**. Shift+L no longer opens it, and Shift+C no longer copies the all-comments prompt; use **Copy all** in Conversation instead.
+
+### Bug fixes and polish
+
+- Opening a file no longer expands hundreds of unchanged lines when a comment's range starts outside the diff; context opens only when the line the comment sits under is hidden.
+- In a comment, a bullet sits on the first line of its text, a nested list follows its item without blank lines, and a single newline shows as one line break instead of leaving a blank line.
+- Lines inside multi-line comments, strings and template literals are colored as such in every language, including in named reviews and the Markdown **Diff** tab.
+- The server's `Verdict:` log line names the review instead of printing `(.)` for every review of uncommitted work.
+- Switching reviews, picking a revision, and following a comment link no longer add browser history entries, so Back leaves gavel instead of returning to the previous review or comment.
+- Escape closes the toasts below the header wherever focus is, unless a dialog is open or you are typing in a text box.
+- The `a` key closes **About** as well as opening it.
+- The gavel skill has agents end a commit you approved with the approval trailer the repository's `AGENTS.md` names, such as `Reviewed-by:`.
+- The gavel skill puts commits that need separate approvals on one server, one named review per tab, and after a rebase updates each review in place with `review update` instead of opening new ones.
+- The gavel skill has agents anchor a comment on every line of the block it discusses, so its thread sits under that block instead of above it.
 
 ## [8.0.0] - 2026-11-22
 
