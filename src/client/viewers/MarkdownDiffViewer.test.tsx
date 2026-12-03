@@ -544,6 +544,28 @@ describe('MarkdownDiffViewer two-side fetch', () => {
     ).toBeInTheDocument();
   });
 
+  // The working tree may have moved on since the capture, so a named review reads neither ref.
+  it("reads both sides of a renamed file from a named review's capture", async () => {
+    (global.fetch as any)
+      .mockResolvedValueOnce({ ok: true, text: async () => '# Old title\n' })
+      .mockResolvedValueOnce({ ok: true, text: async () => '# Captured title\n' });
+
+    renderViewer({
+      file: createFile({ status: 'renamed', oldPath: 'docs/old.md' }),
+      baseCommitish: 'abc123',
+      targetCommitish: '.',
+      capture: { name: 'task', version: 2 },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Full Preview' }));
+
+    expect(await screen.findByText('Captured title')).toBeInTheDocument();
+    expect((global.fetch as any).mock.calls.map(([url]: [string]) => url)).toEqual([
+      '/api/blob/docs%2Fold.md?review=task&version=2&side=old',
+      '/api/blob/docs%2Fguide.md?review=task&version=2&side=new',
+    ]);
+  });
+
   it('does not fetch when both refs are stdin', async () => {
     renderViewer({ baseCommitish: 'stdin', targetCommitish: 'stdin' });
 
@@ -684,6 +706,75 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
     // Body content following the frontmatter is still rendered.
     expect(screen.getByText('Heading')).toBeInTheDocument();
     expect(screen.getByText('Body text here.')).toBeInTheDocument();
+  });
+
+  // With Git's three lines of context, an edit on line 8 starts the hunk at line 5.
+  it('renders the frontmatter table when the change sits deep enough that its hunk starts below line 1', async () => {
+    const frontmatter = (title: string) =>
+      `---\na: 1\nb: 2\nc: 3\nd: 4\ne: 5\nf: 6\ntitle: ${title}\n---\n\n# Heading\n`;
+    (global.fetch as any)
+      .mockResolvedValueOnce({ ok: true, text: async () => frontmatter('Old') })
+      .mockResolvedValueOnce({ ok: true, text: async () => frontmatter('New') });
+    const deepChunk: MergedChunk = {
+      header: '@@ -5,7 +5,7 @@',
+      oldStart: 5,
+      oldLines: 7,
+      newStart: 5,
+      newLines: 7,
+      lines: [
+        { type: 'context', content: 'd: 4', oldLineNumber: 5, newLineNumber: 5 },
+        { type: 'context', content: 'e: 5', oldLineNumber: 6, newLineNumber: 6 },
+        { type: 'context', content: 'f: 6', oldLineNumber: 7, newLineNumber: 7 },
+        { type: 'delete', content: 'title: Old', oldLineNumber: 8 },
+        { type: 'add', content: 'title: New', newLineNumber: 8 },
+        { type: 'context', content: '---', oldLineNumber: 9, newLineNumber: 9 },
+        { type: 'context', content: '', oldLineNumber: 10, newLineNumber: 10 },
+        { type: 'context', content: '# Heading', oldLineNumber: 11, newLineNumber: 11 },
+      ],
+      originalIndices: [0, 1, 2, 3, 4, 5, 6, 7],
+      hiddenLinesBefore: 4,
+      hiddenLinesAfter: 0,
+    };
+
+    renderViewer({ mergedChunks: [deepChunk] });
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    goToDiffPreview();
+
+    expect(await screen.findByText('Frontmatter')).toBeInTheDocument();
+    expect(screen.getByText('title')).toBeInTheDocument();
+  });
+
+  // "New since vN" hides a hunk by emptying its lines. The table compares the whole files, so it
+  // still lists that hunk's frontmatter change, and says so.
+  it('says the frontmatter table shows every change when the changes-since view hides a hunk', async () => {
+    (global.fetch as any)
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => '---\ntitle: Old\n---\n\n# Heading\n\nOld body.\n',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => '---\ntitle: New\n---\n\n# Heading\n\nNew body.\n',
+      });
+    const hiddenTop = { ...frontmatterChangedChunks[0]!, lines: [], unchangedSince: 1 };
+
+    renderViewer({ mergedChunks: [hiddenTop, ...bodyOnlyChangeChunks] });
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    goToDiffPreview();
+
+    expect(
+      await screen.findByText('Shows every frontmatter change, including ones unchanged since v1.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('title')).toBeInTheDocument();
+    expect(screen.getByText('Heading')).toBeInTheDocument();
   });
 
   it('keeps body content when the diff starts below unchanged frontmatter', async () => {

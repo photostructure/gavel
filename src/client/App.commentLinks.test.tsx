@@ -52,7 +52,7 @@ const thread = (
   reviewName = 'task-a',
 ): DiffCommentThread => ({
   id,
-  filePath: 'file.md',
+  filePath: 'file.txt',
   position: { side, line: 2 },
   capture: { version: 1, patchDigest: capture(reviewName).patchDigest },
   createdAt: '2026-11-10T00:00:00Z',
@@ -76,8 +76,8 @@ const tourStart = thread(
     'Start here.',
     '[next](#thread=tour-2)',
     '[gone](#thread=nope)',
-    '[far](#file=file.md&line=40)',
-    '[other review](?review=task-b#file=file.md&line=2)',
+    '[far](#file=file.txt&line=40)',
+    '[other review](?review=task-b#file=file.txt&line=2)',
   ].join(' '),
 );
 const tourNext = thread('tour-2', 'old', 'The old line. [back to start](#thread=tour-1)');
@@ -87,10 +87,10 @@ function fixture({ contextUnavailable = false, blobMissing = false } = {}) {
     const url = new URL(String(input), window.location.origin);
     const reviewName = url.searchParams.get('review') ?? 'task-a';
     let payload: unknown = {};
-    if (url.pathname === '/api/blob/file.md' && blobMissing) {
+    if (url.pathname === '/api/blob/file.txt' && blobMissing) {
       return new Response(JSON.stringify({ error: 'File not found' }), { status: 404 });
     }
-    if (url.pathname === '/api/blob/file.md') {
+    if (url.pathname === '/api/blob/file.txt') {
       // The captured file: 45 lines, with the hunk's line 2.
       const side = url.searchParams.get('side');
       const lines = Array.from({ length: 45 }, (_, index) => `line ${index + 1}`);
@@ -108,7 +108,7 @@ function fixture({ contextUnavailable = false, blobMissing = false } = {}) {
         requestedTargetCommitish: '.',
         files: [
           {
-            path: 'file.md',
+            path: 'file.txt',
             status: 'modified',
             additions: 1,
             deletions: 1,
@@ -266,10 +266,10 @@ describe('links in comments', () => {
     }
     // Context and whole-file syntax tokens each read both sides once.
     expect(blobRequests().sort()).toEqual([
-      '/api/blob/file.md?review=task-a&version=1&side=new',
-      '/api/blob/file.md?review=task-a&version=1&side=new',
-      '/api/blob/file.md?review=task-a&version=1&side=old',
-      '/api/blob/file.md?review=task-a&version=1&side=old',
+      '/api/blob/file.txt?review=task-a&version=1&side=new',
+      '/api/blob/file.txt?review=task-a&version=1&side=new',
+      '/api/blob/file.txt?review=task-a&version=1&side=old',
+      '/api/blob/file.txt?review=task-a&version=1&side=old',
     ]);
   });
 
@@ -286,9 +286,9 @@ describe('links in comments', () => {
     }
     // Context stops at the old side's failure; whole-file syntax tokens read each side once.
     expect(blobRequests().sort()).toEqual([
-      '/api/blob/file.md?review=task-a&version=1&side=new',
-      '/api/blob/file.md?review=task-a&version=1&side=old',
-      '/api/blob/file.md?review=task-a&version=1&side=old',
+      '/api/blob/file.txt?review=task-a&version=1&side=new',
+      '/api/blob/file.txt?review=task-a&version=1&side=old',
+      '/api/blob/file.txt?review=task-a&version=1&side=old',
     ]);
     expect(screen.queryByRole('button', { name: /hidden lines|Expand all lines/ })).toBeNull();
   });
@@ -303,7 +303,7 @@ describe('links in comments', () => {
     fireEvent.click(screen.getByRole('link', { name: 'far' }));
     // This capture's patch names no old blob, so it cannot show lines outside its hunks.
     await waitFor(() =>
-      expect(notice()).toHaveTextContent('Line 40 of "file.md" is not in this diff.'),
+      expect(notice()).toHaveTextContent('Line 40 of "file.txt" is not in this diff.'),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(notice()).toBeEmptyDOMElement();
@@ -333,7 +333,7 @@ describe('links in comments', () => {
     );
     await waitFor(() => expect(cursorText()).toContain('new task-b'));
     expect(new URLSearchParams(window.location.search).get('review')).toBe('task-b');
-    expect(window.location.hash).toBe('#file=file.md&line=2');
+    expect(window.location.hash).toBe('#file=file.txt&line=2');
     expect(window.history.length).toBe(entries);
   });
 

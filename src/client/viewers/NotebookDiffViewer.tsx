@@ -6,7 +6,8 @@ import remarkGfm from 'remark-gfm';
 import type { DiffLine } from '../../types/diff';
 import { EnhancedPrismSyntaxHighlighter } from '../components/EnhancedPrismSyntaxHighlighter';
 import { PrismSyntaxHighlighter } from '../components/PrismSyntaxHighlighter';
-import type { MergedChunk } from '../hooks/useExpandedLines';
+import { blobUrl, type MergedChunk } from '../hooks/useExpandedLines';
+import type { PresentationChunk } from '../utils/ignoreWhitespace';
 import {
   extractMarkdownText,
   fragmentLinkClick,
@@ -486,11 +487,10 @@ const buildSourceLines = (text: string, type: PreviewLineType): NotebookSourceLi
   return [{ type, content: text }];
 };
 
-const isFetchableRef = (ref?: string) => Boolean(ref && ref !== 'stdin');
+const isFetchableRef = (ref?: string): ref is string => Boolean(ref && ref !== 'stdin');
 
-const fetchNotebookContent = async (filePath: string, ref: string): Promise<string | null> => {
-  const encodedPath = encodeURIComponent(filePath);
-  const response = await apiFetch(`/api/blob/${encodedPath}?ref=${encodeURIComponent(ref)}`);
+const fetchNotebookContent = async (url: string): Promise<string | null> => {
+  const response = await apiFetch(url);
   if (!response.ok) return null;
   return response.text();
 };
@@ -947,7 +947,7 @@ const NotebookFullPreview = ({
 );
 
 export function NotebookDiffViewer(props: DiffViewerBodyProps) {
-  const { file, baseCommitish, targetCommitish } = props;
+  const { file, baseCommitish, targetCommitish, capture } = props;
   const [mode, setMode] = useState<PreviewMode>('diff');
   const fallbackPreview = useMemo(
     () => buildNotebookCellsFromDiff(props.mergedChunks),
@@ -979,43 +979,52 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
   const [fullPreviewError, setFullPreviewError] = useState<string | null>(null);
   const [loadedFullPreviewKey, setLoadedFullPreviewKey] = useState<string | null>(null);
 
-  const previewSource = useMemo(() => {
+  // The blob URL of each side, or null when that side can't be read. A named review reads its
+  // capture, since the working tree may have moved on since.
+  const sideUrls = useMemo(() => {
+    const oldPath = file.oldPath || file.path;
+    const baseRef = baseCommitish || 'HEAD~1';
+    const targetRef = targetCommitish || 'HEAD';
+    return {
+      old:
+        file.status === 'added'
+          ? null
+          : capture
+            ? blobUrl(oldPath, { capture, side: 'old' })
+            : isFetchableRef(baseRef)
+              ? blobUrl(oldPath, { ref: baseRef })
+              : null,
+      new:
+        file.status === 'deleted'
+          ? null
+          : capture
+            ? blobUrl(file.path, { capture, side: 'new' })
+            : isFetchableRef(targetRef)
+              ? blobUrl(file.path, { ref: targetRef })
+              : null,
+    };
+  }, [baseCommitish, targetCommitish, capture, file.oldPath, file.path, file.status]);
+
+  // The version whose hunks the changes-since view hides. Diff Preview compares the whole
+  // notebooks, so it shows those changes anyway.
+  const hiddenSince = props.mergedChunks
+    .map((chunk) => (chunk as PresentationChunk).unchangedSince)
+    .find((since) => since !== undefined);
+
+  // The side Full Preview shows: the new one, or the old one of a deleted file.
+  const previewUrl = useMemo(() => {
+    if (capture) return file.status === 'deleted' ? sideUrls.old : sideUrls.new;
     if (!baseCommitish && !targetCommitish) return null;
-
-    if (file.status === 'added') {
-      return targetCommitish ? { path: file.path, ref: targetCommitish } : null;
-    }
-
-    if (file.status === 'deleted') {
-      return baseCommitish ? { path: file.oldPath || file.path, ref: baseCommitish } : null;
-    }
-
-    if (targetCommitish) {
-      return { path: file.path, ref: targetCommitish };
-    }
-
-    return baseCommitish ? { path: file.oldPath || file.path, ref: baseCommitish } : null;
-  }, [baseCommitish, targetCommitish, file.oldPath, file.path, file.status]);
-
-  const previewSourceKey = useMemo(
-    () => (previewSource ? `${previewSource.ref}:${previewSource.path}` : null),
-    [previewSource],
-  );
+    if (file.status === 'added') return targetCommitish ? sideUrls.new : null;
+    if (file.status === 'deleted') return baseCommitish ? sideUrls.old : null;
+    return targetCommitish ? sideUrls.new : sideUrls.old;
+  }, [baseCommitish, targetCommitish, capture, file.status, sideUrls]);
 
   useEffect(() => {
     let cancelled = false;
 
     const loadPreview = async () => {
-      const baseRef = baseCommitish || 'HEAD~1';
-      const targetRef = targetCommitish || 'HEAD';
-      const oldPath = file.oldPath || file.path;
-
-      const canFetchOld = file.status !== 'added' && isFetchableRef(baseRef);
-      const canFetchNew = file.status !== 'deleted' && isFetchableRef(targetRef);
-      const canLoadFullPreview =
-        Boolean(previewSource && previewSourceKey) && isFetchableRef(previewSource?.ref);
-
-      if (!canLoadFullPreview) {
+      if (previewUrl === null) {
         setFullPreviewCells(null);
         setLoadedFullPreviewKey(null);
         setFullPreviewError(null);
@@ -1026,7 +1035,7 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
         setIsFullPreviewLoading(true);
       }
 
-      if (!canFetchOld && !canFetchNew) {
+      if (sideUrls.old === null && sideUrls.new === null) {
         setPreviewState({
           status: 'ready',
           cells: fallbackPreview.cells,
@@ -1044,8 +1053,8 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
 
       try {
         const [oldText, newText] = await Promise.all([
-          canFetchOld ? fetchNotebookContent(oldPath, baseRef) : Promise.resolve(null),
-          canFetchNew ? fetchNotebookContent(file.path, targetRef) : Promise.resolve(null),
+          sideUrls.old ? fetchNotebookContent(sideUrls.old) : Promise.resolve(null),
+          sideUrls.new ? fetchNotebookContent(sideUrls.new) : Promise.resolve(null),
         ]);
 
         const oldDoc = oldText ? parseNotebookContent(oldText) : null;
@@ -1067,11 +1076,7 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
         const language = newDoc?.language ?? oldDoc?.language ?? fallbackPreview.language;
         const cells = buildCellsFromNotebookContent(oldDoc?.cells ?? [], newDoc?.cells ?? []);
         const fullPreviewDoc =
-          previewSource?.ref === targetRef && previewSource.path === file.path
-            ? newDoc
-            : previewSource?.ref === baseRef && previewSource.path === oldPath
-              ? oldDoc
-              : null;
+          previewUrl === sideUrls.new ? newDoc : previewUrl === sideUrls.old ? oldDoc : null;
 
         if (!cancelled) {
           setPreviewState({
@@ -1080,10 +1085,10 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
             source: 'blob',
             language,
           });
-          if (fullPreviewDoc && previewSourceKey) {
+          if (fullPreviewDoc && previewUrl) {
             setFullPreviewCells(fullPreviewDoc.cells);
             setFullPreviewLanguage(fullPreviewDoc.language ?? fallbackPreview.language);
-            setLoadedFullPreviewKey(previewSourceKey);
+            setLoadedFullPreviewKey(previewUrl);
             setFullPreviewError(null);
           } else {
             setFullPreviewCells(null);
@@ -1116,24 +1121,14 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
     return () => {
       cancelled = true;
     };
-  }, [
-    baseCommitish,
-    file.oldPath,
-    file.path,
-    file.status,
-    props.mergedChunks,
-    previewSource,
-    previewSourceKey,
-    targetCommitish,
-    fallbackPreview,
-  ]);
+  }, [props.mergedChunks, previewUrl, sideUrls, fallbackPreview]);
 
   useEffect(() => {
     if (mode !== 'full-preview') {
       return;
     }
 
-    if (!previewSource || !previewSourceKey || !isFetchableRef(previewSource.ref)) {
+    if (!previewUrl) {
       setFullPreviewCells(null);
       setLoadedFullPreviewKey(null);
       setFullPreviewError(null);
@@ -1144,13 +1139,13 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
     let isCanceled = false;
 
     const fetchContent = async () => {
-      if (previewSourceKey !== loadedFullPreviewKey) {
+      if (previewUrl !== loadedFullPreviewKey) {
         setFullPreviewCells(null);
       }
       setIsFullPreviewLoading(true);
       setFullPreviewError(null);
       try {
-        const text = await fetchNotebookContent(previewSource.path, previewSource.ref);
+        const text = await fetchNotebookContent(previewUrl);
         if (!text) {
           throw new Error('Failed to load preview.');
         }
@@ -1161,7 +1156,7 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
         if (!isCanceled) {
           setFullPreviewCells(doc.cells);
           setFullPreviewLanguage(doc.language ?? fallbackPreview.language);
-          setLoadedFullPreviewKey(previewSourceKey);
+          setLoadedFullPreviewKey(previewUrl);
         }
       } catch (error) {
         if (!isCanceled) {
@@ -1176,25 +1171,18 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
       }
     };
 
-    if (previewSourceKey !== loadedFullPreviewKey || !fullPreviewCells) {
+    if (previewUrl !== loadedFullPreviewKey || !fullPreviewCells) {
       void fetchContent();
     }
 
     return () => {
       isCanceled = true;
     };
-  }, [
-    fallbackPreview.language,
-    fullPreviewCells,
-    loadedFullPreviewKey,
-    mode,
-    previewSource,
-    previewSourceKey,
-  ]);
+  }, [fallbackPreview.language, fullPreviewCells, loadedFullPreviewKey, mode, previewUrl]);
 
   const hasFullPreview = useMemo(
-    () => previewSourceKey === loadedFullPreviewKey && fullPreviewCells !== null,
-    [fullPreviewCells, loadedFullPreviewKey, previewSourceKey],
+    () => previewUrl === loadedFullPreviewKey && fullPreviewCells !== null,
+    [fullPreviewCells, loadedFullPreviewKey, previewUrl],
   );
 
   useEffect(() => {
@@ -1218,6 +1206,11 @@ export function NotebookDiffViewer(props: DiffViewerBodyProps) {
           )}
           {previewState.message && (
             <div className="text-xs text-github-text-muted mb-3">{previewState.message}</div>
+          )}
+          {previewState.source === 'blob' && hiddenSince !== undefined && (
+            <div className="text-xs text-github-text-muted mb-3">
+              Shows every change, including ones unchanged since v{hiddenSince}.
+            </div>
           )}
           {diffPreviewCells.length === 0 ? (
             <div>

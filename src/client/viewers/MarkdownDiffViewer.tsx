@@ -6,7 +6,8 @@ import type { DiffFile, DiffLine } from '../../types/diff';
 import { FrontmatterTable } from '../components/FrontmatterTable';
 import { MermaidDiagram } from '../components/MermaidDiagram';
 import { PrismSyntaxHighlighter } from '../components/PrismSyntaxHighlighter';
-import type { MergedChunk } from '../hooks/useExpandedLines';
+import { blobUrl, type MergedChunk } from '../hooks/useExpandedLines';
+import type { PresentationChunk } from '../utils/ignoreWhitespace';
 import { extractFrontmatter, getFrontmatterLines } from '../utils/frontmatter';
 import { computeFrontmatterDiff, tableAccountsForFrontmatterEdit } from '../utils/frontmatterDiff';
 import {
@@ -53,13 +54,12 @@ type FenceInfo = {
   raw: string;
 };
 
-const isFetchableRef = (ref?: string) => Boolean(ref && ref !== 'stdin');
+const isFetchableRef = (ref?: string): ref is string => Boolean(ref && ref !== 'stdin');
 
-type PreviewSource = { path: string; ref: string } | null;
-
+/** The blob URL of one side, or null when that side can't be read. */
 type PreviewSourcePair = {
-  base: PreviewSource;
-  target: PreviewSource;
+  base: string | null;
+  target: string | null;
 };
 
 type PreviewContents = {
@@ -500,6 +500,7 @@ const MarkdownDiffPreview = ({
   targetContent,
   fileStatus,
   diffStartsAtFileTop,
+  hiddenSince,
 }: {
   blocks: PreviewBlock[];
   syntaxTheme?: DiffViewerBodyProps['syntaxTheme'];
@@ -507,6 +508,8 @@ const MarkdownDiffPreview = ({
   targetContent: string | null;
   fileStatus: DiffFile['status'];
   diffStartsAtFileTop: boolean;
+  /** The version whose chunks the changes-since view hides, if it hides any. */
+  hiddenSince: number | undefined;
 }) => {
   const components = useMemo(() => getMarkdownComponents(syntaxTheme), [syntaxTheme]);
 
@@ -558,8 +561,16 @@ const MarkdownDiffPreview = ({
       const targetInput = fileStatus === 'deleted' ? null : targetData;
       const entries = computeFrontmatterDiff(baseInput, targetInput);
       const hasFrontmatterChanges = entries.some((entry) => entry.status !== 'unchanged');
+      // The table compares the whole files, so it also lists changes in hidden chunks.
       const view = hasFrontmatterChanges ? (
-        <FrontmatterTable mode="diff" entries={entries} label="Frontmatter" />
+        <>
+          {hiddenSince !== undefined && (
+            <div className="text-xs text-github-text-muted">
+              Shows every frontmatter change, including ones unchanged since v{hiddenSince}.
+            </div>
+          )}
+          <FrontmatterTable mode="diff" entries={entries} label="Frontmatter" />
+        </>
       ) : null;
       const showStrippedLines = !tableAccountsForFrontmatterEdit(
         stripBaseLines,
@@ -597,7 +608,7 @@ const MarkdownDiffPreview = ({
     }
 
     return { view: null, ...KEEP_FRONTMATTER_IN_BLOCKS };
-  }, [baseContent, targetContent, fileStatus, diffStartsAtFileTop]);
+  }, [baseContent, targetContent, fileStatus, diffStartsAtFileTop, hiddenSince]);
 
   const renderBlocks = useMemo<PreviewRenderBlock[]>(() => {
     const { blocks: bodyBlocks, strippedLines } = stripFrontmatterBlocks(
@@ -694,7 +705,7 @@ const MarkdownFullPreview = ({
 };
 
 export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
-  const { file, baseCommitish, targetCommitish, mergedChunks, syntaxTheme } = props;
+  const { file, baseCommitish, targetCommitish, capture, mergedChunks, syntaxTheme } = props;
   const [mode, setMode] = useState<PreviewMode>('diff');
   const [contents, setContents] = useState<PreviewContents>({ base: null, target: null });
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
@@ -709,45 +720,47 @@ export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
     const firstChunk = mergedChunks[0];
     return firstChunk !== undefined && (firstChunk.oldStart <= 1 || firstChunk.newStart <= 1);
   }, [mergedChunks]);
+  const hiddenSince = mergedChunks
+    .map((chunk) => (chunk as PresentationChunk).unchangedSince)
+    .find((since) => since !== undefined);
 
+  // A named review reads its capture, since the working tree may have moved on since.
   const previewSources = useMemo<PreviewSourcePair>(() => {
-    const target: PreviewSource =
+    const target =
       file.status === 'deleted'
         ? null
-        : targetCommitish
-          ? { path: file.path, ref: targetCommitish }
-          : null;
+        : capture
+          ? blobUrl(file.path, { capture, side: 'new' })
+          : isFetchableRef(targetCommitish)
+            ? blobUrl(file.path, { ref: targetCommitish })
+            : null;
 
-    const base: PreviewSource =
+    const oldPath = file.oldPath || file.path;
+    const base =
       file.status === 'added'
         ? null
-        : baseCommitish
-          ? { path: file.oldPath || file.path, ref: baseCommitish }
-          : null;
+        : capture
+          ? blobUrl(oldPath, { capture, side: 'old' })
+          : isFetchableRef(baseCommitish)
+            ? blobUrl(oldPath, { ref: baseCommitish })
+            : null;
 
     return { base, target };
-  }, [baseCommitish, targetCommitish, file.path, file.oldPath, file.status]);
+  }, [baseCommitish, targetCommitish, capture, file.path, file.oldPath, file.status]);
 
-  const previewSourcesKey = useMemo(() => {
-    const baseKey = previewSources.base
-      ? `${previewSources.base.ref}:${previewSources.base.path}`
-      : '';
-    const targetKey = previewSources.target
-      ? `${previewSources.target.ref}:${previewSources.target.path}`
-      : '';
-    if (!baseKey && !targetKey) return null;
-    return `${baseKey}|${targetKey}`;
-  }, [previewSources]);
+  const previewSourcesKey = useMemo(
+    () =>
+      previewSources.base || previewSources.target
+        ? `${previewSources.base ?? ''}|${previewSources.target ?? ''}`
+        : null,
+    [previewSources],
+  );
 
   useEffect(() => {
-    const baseSource =
-      previewSources.base && isFetchableRef(previewSources.base.ref) ? previewSources.base : null;
-    const targetSource =
-      previewSources.target && isFetchableRef(previewSources.target.ref)
-        ? previewSources.target
-        : null;
+    const baseSource = previewSources.base;
+    const targetSource = previewSources.target;
 
-    if (!previewSourcesKey || (!baseSource && !targetSource)) {
+    if (!previewSourcesKey) {
       setContents({ base: null, target: null });
       setLoadedSourcesKey(null);
       setPreviewError(null);
@@ -758,12 +771,9 @@ export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
 
     let isCanceled = false;
 
-    const fetchBlob = async (source: PreviewSource): Promise<string | null> => {
-      if (!source) return null;
-      const encodedPath = encodeURIComponent(source.path);
-      const response = await apiFetch(
-        `/api/blob/${encodedPath}?ref=${encodeURIComponent(source.ref)}`,
-      );
+    const fetchBlob = async (url: string | null): Promise<string | null> => {
+      if (!url) return null;
+      const response = await apiFetch(url);
       if (!response.ok) {
         throw new Error(`Failed to fetch preview: ${response.statusText}`);
       }
@@ -882,6 +892,7 @@ export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
             targetContent={contents.target}
             fileStatus={file.status}
             diffStartsAtFileTop={diffStartsAtFileTop}
+            hiddenSince={hiddenSince}
           />
         </div>
       )}

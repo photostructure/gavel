@@ -911,7 +911,13 @@ describe('named captures in the browser', () => {
         expect(url.searchParams.has('base')).toBe(false);
         expect(url.searchParams.has('target')).toBe(false);
       }
-      expect(url.pathname).not.toMatch(/^\/api\/(blob|line-count|reviews)/);
+      if (url.pathname.startsWith('/api/blob/')) {
+        // The Markdown previews read the capture, never the working tree.
+        expect(url.searchParams.get('review')).toBe('task-a');
+        expect(url.searchParams.has('ref')).toBe(false);
+      } else {
+        expect(url.pathname).not.toMatch(/^\/api\/(line-count|reviews)/);
+      }
     }
     expect(window.location.search).toBe('?review=task-a');
   });

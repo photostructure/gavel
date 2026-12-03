@@ -387,24 +387,31 @@ export const DiffViewer = memo(function DiffViewer({
 
   const lineNumberWidth = '4em';
   // A capture holds a binary file's bytes in its patch, or the IDs of its blobs, so the image
-  // viewer can show it. The Markdown and notebook viewers read whole files by Git ref, so a
-  // capture's other files use the text viewer, which loads context from the capture. A
-  // text image such as an SVG has hunks instead of bytes, as does a symlink that a type change
-  // turned into an image. An image that is only renamed, copied or changes mode has neither,
-  // and the capture's base commit need not be the patch's base, so it gets a note.
+  // viewer can show it. A text image such as an SVG has hunks instead of bytes, as does a
+  // symlink that a type change turned into an image, so it uses the text viewer. An image that
+  // is only renamed, copied or changes mode has neither, and the capture's base commit need not
+  // be the patch's base, so it gets a note. The Markdown and notebook viewers read each side
+  // from the capture, so they need a file the server can rebuild.
   const imageWithoutHunks = viewer.id === 'image' && file.chunks.length === 0;
   const showsCapturedBytes = imageWithoutHunks && file.isBinary === true;
   const headerOnlyNote =
     isCapture && imageWithoutHunks && !file.isBinary ? HEADER_ONLY_NOTES[file.status] : undefined;
-  const ViewerComponent = isCapture && !showsCapturedBytes ? TextDiffViewer : viewer.Component;
+  const ViewerComponent =
+    isCapture && !showsCapturedBytes && (viewer.id === 'image' || file.contextUnavailable)
+      ? TextDiffViewer
+      : viewer.Component;
   // Tokenize each side's whole file, so a line inside a multi-line comment or string, or inside
   // an SFC's <script> or <style> block, is colored by what surrounds it. A line tokenized alone
-  // can't see that. Only files on screen with lines to color load, and isVisible stays false for
-  // a file whose sides can't be read.
+  // can't see that. The Markdown viewer's Diff tab is the text viewer, so it gets them too. Only
+  // files on screen with lines to color load, and isVisible stays false for a file whose sides
+  // can't be read.
   const fileLevelTokens = useFileLevelTokens({
     file,
     enabled:
-      ViewerComponent === TextDiffViewer && file.chunks.length > 0 && isVisible && !isCollapsed,
+      (ViewerComponent === TextDiffViewer || viewer.id === 'markdown') &&
+      file.chunks.length > 0 &&
+      isVisible &&
+      !isCollapsed,
     baseCommitish,
     targetCommitish,
     capture,

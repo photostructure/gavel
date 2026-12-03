@@ -345,6 +345,38 @@ describe('DiffViewer in a named review', () => {
     expect(screen.getByText('16 lines outside this patch')).toBeInTheDocument();
   });
 
+  it.each(['notes.md', 'book.ipynb'])(
+    'previews %s from the capture, unless the review cannot rebuild it',
+    (path) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>(async () => new Response('')),
+      );
+      const shown: DiffFile = { ...file, path };
+      const view = renderViewer(
+        vi.fn(async () => {}),
+        mergedChunks,
+        vi.fn(async () => {}),
+        null,
+        shown,
+        { capture: { name: 'task', version: 2 } },
+      );
+      expect(screen.getByRole('button', { name: 'Diff Preview' })).toBeInTheDocument();
+      view.unmount();
+
+      renderViewer(
+        vi.fn(async () => {}),
+        mergedChunks,
+        vi.fn(async () => {}),
+        null,
+        { ...shown, contextUnavailable: true },
+        { capture: { name: 'task', version: 2 } },
+      );
+      expect(screen.queryByRole('button', { name: 'Diff Preview' })).toBeNull();
+      expect(screen.getByText('16 lines outside this patch')).toBeInTheDocument();
+    },
+  );
+
   it('keeps the text diff of an SVG, which Git captures as text', () => {
     const svg: DiffFile = { ...file, path: 'icon.svg' };
     renderViewer(
@@ -502,7 +534,10 @@ describe('DiffViewer syntax highlighting', () => {
     },
   );
 
-  it('colors a Markdown comment in a named review, which shows Markdown as text', async () => {
+  it.each([
+    ['a diff read by Git ref', {}],
+    ['a named review', { capture: { name: 'task', version: 2 } }],
+  ])("colors a Markdown comment on the Markdown viewer's Diff tab in %s", async (_, props) => {
     const markdown = '<!--\nTrue note\n-->\nBody\n';
     const md: DiffFile = {
       ...textFile('notes.md', 'modified'),
@@ -521,7 +556,8 @@ describe('DiffViewer syntax highlighting', () => {
         },
       ],
     };
-    renderOnScreen(md, { capture: { name: 'task', version: 2 } }, markdown);
+    renderOnScreen(md, props, markdown);
+    expect(screen.getByRole('button', { name: 'Diff Preview' })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('True').closest('.token')).toHaveClass('comment');

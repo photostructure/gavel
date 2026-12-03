@@ -165,6 +165,49 @@ describe('NotebookDiffViewer', () => {
     expect(fireEvent.click(install)).toBe(false);
   });
 
+  // The working tree may have moved on since the capture, so a named review reads neither ref.
+  it("reads both sides from a named review's capture", async () => {
+    (global.fetch as any).mockResolvedValue({ ok: true, text: async () => notebookContent });
+
+    renderViewer({
+      baseCommitish: 'abc123',
+      targetCommitish: '.',
+      capture: { name: 'task', version: 2 },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Full Preview' }));
+
+    expect(await screen.findByText('Notebook title')).toBeInTheDocument();
+    expect(
+      [...new Set((global.fetch as any).mock.calls.map(([url]: [string]) => url))].sort((a, b) =>
+        String(a).localeCompare(String(b)),
+      ),
+    ).toEqual([
+      '/api/blob/docs%2Fnotebook.ipynb?review=task&version=2&side=new',
+      '/api/blob/docs%2Fnotebook.ipynb?review=task&version=2&side=old',
+    ]);
+  });
+
+  // Diff Preview compares the whole notebooks, so it cannot leave out the hunks "New since vN"
+  // hides; it says so instead.
+  it('says Diff Preview shows every change when the changes-since view hides a hunk', async () => {
+    const changed = notebookContent.replace('Notebook title', 'Changed title');
+    (global.fetch as any).mockImplementation(async (url: string) => ({
+      ok: true,
+      text: async () => (url.includes('HEAD~1') ? notebookContent : changed),
+    }));
+    const hidden = { ...mergedChunks[0]!, lines: [], unchangedSince: 1 };
+
+    renderViewer({ mergedChunks: [hidden] });
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Diff Preview' }));
+
+    expect(
+      await screen.findByText('Shows every change, including ones unchanged since v1.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Changed title')).toBeInTheDocument();
+  });
+
   it('does not show Full Preview tab when notebook content cannot be fetched', async () => {
     (global.fetch as any).mockResolvedValue({
       ok: false,
