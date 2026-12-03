@@ -2,7 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased (minor)]
+## [Unreleased]
+
+## [8.1.0] - 2026-12-03
 
 ### New features
 
@@ -1638,6 +1640,7 @@ All notable changes to this project will be documented in this file.
 
 - First stable release 🌱
 
+[8.1.0]: https://github.com/photostructure/gavel/releases/tag/v8.1.0
 [8.0.0]: https://github.com/photostructure/gavel/releases/tag/v8.0.0
 [7.0.0]: https://github.com/photostructure/gavel/releases/tag/v7.0.0
 [6.0.0]: https://github.com/photostructure/gavel/releases/tag/v6.0.0
