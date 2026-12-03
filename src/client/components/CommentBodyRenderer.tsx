@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { type DiffLine, type ExpandedLine } from '../../types/diff';
 import { hasSuggestionBlock, parseSuggestionBlocks } from '../../utils/suggestionUtils';
 import { CommentLinkContext, type CommentLinkSource } from '../contexts/CommentLinkContext';
-import { rehypeBidiControls, renderBidiText } from '../utils/bidiControls';
+import { type HastNode, rehypeBidiControls, renderBidiText } from '../utils/bidiControls';
 import { parseCommentLink } from '../utils/commentLinks';
 import { reviewHref } from '../utils/reviewNavigation';
 import {
@@ -22,8 +22,19 @@ import { MermaidDiagram } from './MermaidDiagram';
 import { PrismSyntaxHighlighter } from './PrismSyntaxHighlighter';
 import type { AppearanceSettings } from './SettingsModal';
 
+// mdast-util-to-hast puts a "\n" text node between block elements and after each <br>, to
+// format the HTML source. Comment paragraphs and list items are white-space: pre-wrap, which
+// renders each one as a line break: a blank line above a loose list item's text, around a
+// nested list and between its items, and after every line break. A code block's text node
+// is empty or holds its content plus a final newline, so it is never a lone "\n".
+function dropFormattingNewlines(node: HastNode): void {
+  if (!node.children) return;
+  node.children = node.children.filter((child) => child.type !== 'text' || child.value !== '\n');
+  node.children.forEach(dropFormattingNewlines);
+}
+
 const COMMENT_REMARK_PLUGINS = [remarkGfm, remarkBreaks];
-const COMMENT_REHYPE_PLUGINS = [rehypeBidiControls];
+const COMMENT_REHYPE_PLUGINS = [() => dropFormattingNewlines, rehypeBidiControls];
 
 // Gavel links include `?review=…`, a relative URL that isSafeUrl does not list.
 const transformCommentUrl = (url: string) =>
@@ -130,11 +141,15 @@ const getCommentMarkdownComponents = (
   p: ({ children }: { children?: React.ReactNode }) => (
     <p className="my-2 first:mt-0 last:mb-0 whitespace-pre-wrap">{children}</p>
   ),
+  // A list inside a list item gets no margin, as GitHub renders it. first:mt-0 alone misses
+  // a nested list whenever its item's text starts with an element such as <strong>.
   ul: ({ children }: { children?: React.ReactNode }) => (
-    <ul className="list-disc pl-5 my-2 first:mt-0 last:mb-0 space-y-0.5">{children}</ul>
+    <ul className="list-disc pl-5 my-2 first:mt-0 last:mb-0 [li>&]:my-0 space-y-0.5">{children}</ul>
   ),
   ol: ({ children }: { children?: React.ReactNode }) => (
-    <ol className="list-decimal pl-5 my-2 first:mt-0 last:mb-0 space-y-0.5">{children}</ol>
+    <ol className="list-decimal pl-5 my-2 first:mt-0 last:mb-0 [li>&]:my-0 space-y-0.5">
+      {children}
+    </ol>
   ),
   li: ({ children }: { children?: React.ReactNode }) => (
     <li className="whitespace-pre-wrap">{children}</li>

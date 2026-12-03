@@ -48,12 +48,43 @@ describe('CommentBodyRenderer', () => {
     expect(del).toHaveTextContent('removed');
   });
 
-  it('keeps single newlines as line breaks', () => {
+  // Comment text is white-space: pre-wrap, so a newline text node left after the <br> would
+  // render as a second line break.
+  it('keeps each single newline as one line break', () => {
     const { container } = render(<CommentBodyRenderer body={'line one\nline two'} />);
 
-    expect(container.querySelector('br')).not.toBeNull();
-    expect(container).toHaveTextContent('line one');
-    expect(container).toHaveTextContent('line two');
+    expect(container.querySelector('p')?.innerHTML).toBe('line one<br>line two');
+  });
+
+  // Under pre-wrap, a newline text node before a loose item's paragraph would leave the
+  // item's marker alone on a blank line above its text.
+  it('starts each loose list item with its paragraph', () => {
+    const { container } = render(<CommentBodyRenderer body={'- one\n\n- two'} />);
+
+    const items = [...container.querySelectorAll('li')];
+    expect(items.map((li) => [...li.childNodes].map((node) => node.nodeName))).toEqual([
+      ['P'],
+      ['P'],
+    ]);
+  });
+
+  it('puts no newline text around a nested list or between its items', () => {
+    const { container } = render(
+      <CommentBodyRenderer
+        body={'- **A:** an option.\n  Costs:\n  - a nested item;\n  - another nested item.\n- B'}
+      />,
+    );
+
+    const itemA = container.querySelector('li')!;
+    expect(
+      [...itemA.childNodes].map((node) =>
+        node.nodeName === '#text' ? node.textContent : node.nodeName,
+      ),
+    ).toEqual(['STRONG', ' an option.', 'BR', 'Costs:', 'UL']);
+    expect([...itemA.querySelector('ul')!.childNodes].map((node) => node.nodeName)).toEqual([
+      'LI',
+      'LI',
+    ]);
   });
 
   it('keeps consecutive spaces inside paragraphs', () => {

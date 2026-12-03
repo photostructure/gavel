@@ -44,8 +44,8 @@ export function renderBidiText(text: string): ReactNode {
   );
 }
 
-// The parts of a hast tree this plugin reads: text nodes and nodes with children.
-interface HastNode {
+// The parts of a hast tree that comment rehype plugins read: text nodes and nodes with children.
+export interface HastNode {
   type: string;
   value?: string;
   children?: HastNode[];
