@@ -9,6 +9,4 @@ const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('VITE_'))),
 };
 
-export const __vite_env__ = env;
-
 export default env;
