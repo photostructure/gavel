@@ -96,6 +96,7 @@ interface CliOptions {
   select: string[];
   port?: number;
   host?: string;
+  allowHost: string[];
   open: boolean;
   comment: string[];
   pr?: string;
@@ -140,6 +141,12 @@ program
   )
   .option('--port <port>', 'preferred port (auto-assigned if occupied)', parseInt)
   .option('--host <host>', 'host address to bind (default: 127.0.0.1; localhost means 127.0.0.1)')
+  .option(
+    '--allow-host <name>',
+    'serve requests for this host name, such as a tunnel hostname; repeatable (IP addresses and localhost are always served)',
+    (value: string, previous: string[]) => [...previous, value],
+    [],
+  )
   .option('--no-open', 'do not automatically open browser')
   .option(
     '--comment <json>',
@@ -403,6 +410,7 @@ Editor configuration (set before starting gavel):
           repoPath: namedReview.capture.repositoryRoot,
           preferredPort: options.port,
           host: options.host,
+          allowedHosts: options.allowHost,
           openBrowser: options.open,
           clearComments: options.clean,
           shipIt: options.shipIt,
@@ -440,6 +448,7 @@ Editor configuration (set before starting gavel):
           stdinDiff,
           preferredPort: options.port,
           host: options.host,
+          allowedHosts: options.allowHost,
           openBrowser: options.open,
           clearComments: options.clean,
           shipIt: options.shipIt,
@@ -512,6 +521,7 @@ Editor configuration (set before starting gavel):
         explicitTarget: hasPositionalArgs,
         preferredPort: options.port,
         host: options.host,
+        allowedHosts: options.allowHost,
         openBrowser: options.open,
         clearComments: options.clean,
         shipIt: options.shipIt,

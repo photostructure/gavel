@@ -6,6 +6,7 @@ import { hostname, tmpdir } from 'os';
 import { join, resolve } from 'path';
 import express from 'express';
 import type { Server } from 'http';
+import { request as httpRequest } from 'node:http';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -22,6 +23,7 @@ import { LIVE_OTHER_SERVER, LIVE_RESTARTED, type LiveServerMessage } from '../ty
 import { WebSocket } from 'ws';
 import { FileWatcherService } from './file-watcher.js';
 import { firstPort, nextPort } from './server-port.js';
+import { allowedHostNames } from './server.js';
 import type { CommentImport, DiffCommentThread, DiffResponse } from '../types/diff.js';
 import type {
   ConversationStreamEvent,
@@ -1717,7 +1719,7 @@ describe('Server Integration Tests', () => {
 
         const response = await fetch(`http://localhost:${port}/api/comments`, {
           method: 'POST',
-          headers: { 'Content-Type': contentType, Origin: 'https://example.invalid' },
+          headers: { 'Content-Type': contentType },
           body: JSON.stringify({ comments }),
         });
 
@@ -2352,6 +2354,123 @@ describe('Server Integration Tests', () => {
       expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
       expect(response.headers.get('Access-Control-Allow-Methods')).toBeNull();
       expect(response.headers.get('Access-Control-Allow-Headers')).toBeNull();
+    });
+  });
+
+  // A DNS-rebinding page reaches the server under the page's own host name, and a page on
+  // another site sends its own Origin, which browsers also send on WebSocket upgrades.
+  describe('Host and Origin checks', () => {
+    /** The status of a request to 127.0.0.1 that names `headers.Host` as its host. */
+    function status(
+      port: number,
+      path: string,
+      headers: Record<string, string>,
+      method = 'GET',
+    ): Promise<number> {
+      return new Promise((resolveStatus, reject) => {
+        const request = httpRequest(
+          {
+            host: '127.0.0.1',
+            port,
+            path,
+            method,
+            headers: { 'X-Gavel-Token': TEST_ACCESS_TOKEN, ...headers },
+          },
+          (response) => {
+            response.resume();
+            resolveStatus(response.statusCode as number);
+          },
+        );
+        request.once('error', reject);
+        request.end();
+      });
+    }
+
+    /** 'open', or the status a live socket upgrade from `origin` was refused with. */
+    function upgrade(url: string, origin: string): Promise<number | 'open'> {
+      return new Promise((resolveUpgrade, reject) => {
+        const live = new WebSocket(liveUrl(url, { tab: 'tab', visible: 'true' }), { origin });
+        live.once('open', () => {
+          live.close();
+          resolveUpgrade('open');
+        });
+        live.once('unexpected-response', (request, response) => {
+          request.destroy();
+          resolveUpgrade(response.statusCode as number);
+        });
+        live.once('error', reject);
+      });
+    }
+
+    async function start(allowedHosts?: string[]) {
+      const result = await startServer({
+        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
+        preferredPort: 0,
+        keepAlive: true,
+        ...(allowedHosts ? { allowedHosts } : {}),
+      });
+      servers.push(result.server);
+      return result;
+    }
+
+    it('refuses a host name it was not given, for the page and the API', async () => {
+      const { port } = await start();
+      for (const path of ['/', '/api/diff']) {
+        expect(await status(port, path, { Host: `rebound.example:${port}` })).toBe(403);
+      }
+    });
+
+    it('accepts an IP address, localhost, and a host name it was given', async () => {
+      const { port } = await start(['Review.Example.com', 'bücher.example']);
+      for (const host of [
+        `127.0.0.1:${port}`,
+        `localhost:${port}`,
+        `[::1]:${port}`,
+        `10.1.1.24:${port}`,
+        'review.example.com',
+        'REVIEW.example.com:443',
+        // Browsers send an internationalized name in its ASCII form.
+        'xn--bcher-kva.example',
+      ]) {
+        expect(await status(port, '/api/diff', { Host: host }), host).toBe(200);
+      }
+    });
+
+    it('answers to the host name it binds, and refuses an allowed name that is not one', () => {
+      expect(allowedHostNames('Speedy', ['bücher.example'])).toEqual(
+        new Set(['speedy', 'xn--bcher-kva.example']),
+      );
+      expect(allowedHostNames(undefined, [])).toEqual(new Set());
+      expect(allowedHostNames('::1', [])).toEqual(new Set());
+      for (const name of ['https://review.example.com', 'review.example.com:443', 'a/b']) {
+        expect(() => allowedHostNames(undefined, [name]), name).toThrow(
+          `--allow-host takes a host name, such as review.example.com, not ${name}`,
+        );
+      }
+    });
+
+    it('refuses an API request or live socket from a page on another site', async () => {
+      const { port, url } = await start();
+      for (const origin of ['http://evil.example', 'http://203.0.113.9', 'null']) {
+        expect(await status(port, '/api/diff', { Origin: origin }), origin).toBe(403);
+        expect(await status(port, '/api/open-in-editor', { Origin: origin }, 'POST'), origin).toBe(
+          403,
+        );
+        expect(await upgrade(url, origin), origin).toBe(403);
+      }
+    });
+
+    it('accepts its own origin, a loopback origin, and a host name it was given', async () => {
+      const { port, url } = await start(['review.example.com']);
+      for (const origin of [
+        `http://127.0.0.1:${port}`,
+        // The Vite dev server's page, whose proxy rewrites Host but keeps Origin.
+        'http://localhost:5173',
+        'https://review.example.com',
+      ]) {
+        expect(await status(port, '/api/diff', { Origin: origin }), origin).toBe(200);
+        expect(await upgrade(url, origin), origin).toBe('open');
+      }
     });
   });
 
@@ -4524,7 +4643,7 @@ describe('Server Integration Tests', () => {
 
         const response = await fetch(`http://localhost:${port}/api/ship-it`, {
           method: 'POST',
-          headers: { 'Content-Type': contentType, Origin: 'https://example.invalid' },
+          headers: { 'Content-Type': contentType },
           body: '{}',
         });
 

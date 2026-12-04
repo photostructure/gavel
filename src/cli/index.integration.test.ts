@@ -11,7 +11,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { closeSync, openSync, rmSync, watch } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { devNull, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -448,6 +448,60 @@ describe('actual CLI launch protocol', () => {
     },
     10000,
   );
+
+  it('serves a host name given with --allow-host and refuses another', async () => {
+    const fixture = launch([
+      'HEAD~1',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '0',
+      '--no-open',
+      '--keep-alive',
+      '--allow-host',
+      'review.example.com',
+    ]);
+    try {
+      let ready: { launchUrl: string; port: number } | undefined;
+      await vi.waitFor(
+        () => {
+          const line = fixture
+            .output()
+            .stdout.split('\n')
+            .find((entry) => entry.includes('"type":"server.ready"'));
+          expect(line, fixture.output().stderr).toBeDefined();
+          ready = JSON.parse(line!) as { launchUrl: string; port: number };
+        },
+        { timeout: 5000 },
+      );
+      const token = new URLSearchParams(new URL(ready!.launchUrl).hash.slice(1)).get(
+        'gavel-token',
+      )!;
+      // fetch cannot set Host, so this asks over node:http as a proxy forwarding that name would.
+      const status = (host: string) =>
+        new Promise<number>((resolveStatus, reject) => {
+          const request = httpRequest(
+            {
+              host: '127.0.0.1',
+              port: ready!.port,
+              path: '/api/diff',
+              headers: { Host: host, 'X-Gavel-Token': token },
+            },
+            (response) => {
+              response.resume();
+              resolveStatus(response.statusCode as number);
+            },
+          );
+          request.once('error', reject);
+          request.end();
+        });
+      expect(await status('review.example.com')).toBe(200);
+      expect(await status('other.example.com')).toBe(403);
+    } finally {
+      fixture.child.kill('SIGTERM');
+      await fixture.closed;
+    }
+  }, 10000);
 
   it.each([
     { label: 'explicit stdin', args: ['-'] },

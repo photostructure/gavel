@@ -2,7 +2,7 @@ import { toCommentThread } from '../utils/commentThreads.js';
 import { spawn } from 'child_process';
 import { createHash, randomUUID, timingSafeEqual } from 'crypto';
 import { type Server } from 'http';
-import type { AddressInfo, Socket } from 'net';
+import { isIP, type AddressInfo, type Socket } from 'node:net';
 import { hostname } from 'os';
 import { join, dirname, isAbsolute, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
@@ -113,6 +113,8 @@ export interface ServerOptions {
   stdinDiff?: string;
   preferredPort?: number;
   host?: string;
+  /** Host names a proxy forwards to this server, such as a tunnel's; see `requestRefusal`. */
+  allowedHosts?: string[];
   openBrowser?: boolean;
   ignoreWhitespace?: boolean;
   clearComments?: boolean;
@@ -240,6 +242,7 @@ export async function startServer(options: ServerOptions): Promise<{
   if (options.namedReview && options.conversation === false) {
     throw new Error('Named reviews require conversation mode');
   }
+  const allowedHosts = allowedHostNames(options.host, options.allowedHosts ?? []);
   const app = express();
   const captureRepository = await getCaptureRepository(options.repoPath ?? process.cwd()).catch(
     (error) => {
@@ -572,6 +575,15 @@ export async function startServer(options: ServerOptions): Promise<{
       }
       next(error);
     };
+  // Checked before any route or body parser, for the page and the API alike.
+  app.use((req, res, next) => {
+    const refusal = requestRefusal(req.headers.host, req.headers.origin, allowedHosts);
+    if (refusal) {
+      res.status(403).type('text/plain').send(refusal);
+      return;
+    }
+    next();
+  });
   // Checked before any body is parsed. `<img>` and `<video>` sources cannot set a header, so
   // they name the token in the query instead.
   app.use('/api', (req, res, next) => {
@@ -2505,6 +2517,10 @@ export async function startServer(options: ServerOptions): Promise<{
       refuse('400 Bad Request');
       return;
     }
+    if (requestRefusal(request.headers.host, request.headers.origin, allowedHosts)) {
+      refuse('403 Forbidden');
+      return;
+    }
     // Browsers cannot set headers on a WebSocket, so the token comes in the query.
     if (!hasAccessToken(requestUrl.searchParams.get(ACCESS_TOKEN_PARAM))) {
       refuse('401 Unauthorized');
@@ -2713,6 +2729,68 @@ export async function startServer(options: ServerOptions): Promise<{
   pendingEvents.length = 0;
 
   return { port, url, launchUrl, isEmpty: initialDiffData.isEmpty || false, server, shutdown };
+}
+
+function parsedUrl(url: string): URL | undefined {
+  try {
+    return new URL(url);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A URL's host name without the brackets of an IPv6 address. */
+function bareHostname(url: URL): string {
+  return url.hostname.replace(/^\[(.*)\]$/, '$1');
+}
+
+const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1']);
+
+/**
+ * The host names a server answers to besides IP addresses and localhost: the host name it binds,
+ * and each `--allow-host` name, in the lowercase ASCII form browsers send.
+ */
+export function allowedHostNames(host: string | undefined, allowHosts: readonly string[]) {
+  const bound = listenHost(host);
+  return new Set(
+    [...(isIP(bound) === 0 ? [bound] : []), ...allowHosts].map((name) => {
+      const url = parsedUrl(`http://${name}`);
+      if (!url || url.host !== url.hostname || url.pathname !== '/' || url.username) {
+        throw new Error(`--allow-host takes a host name, such as review.example.com, not ${name}`);
+      }
+      return url.hostname;
+    }),
+  );
+}
+
+/**
+ * Why a request may not reach this server, or undefined when it may. A page that DNS rebinding
+ * pointed here names its own host, so the Host must be an IP address, localhost, or an allowed
+ * host name. A page on another site sends its own Origin, so an Origin must be this server's
+ * own, a loopback one, or an allowed host name.
+ */
+function requestRefusal(
+  host: string | undefined,
+  origin: string | undefined,
+  allowedHosts: ReadonlySet<string>,
+): string | undefined {
+  const hostUrl = host === undefined ? undefined : parsedUrl(`http://${host}`);
+  const hostName = hostUrl && bareHostname(hostUrl);
+  if (!hostUrl || !hostName) return 'gavel needs a valid Host header.';
+  if (isIP(hostName) === 0 && hostName !== 'localhost' && !allowedHosts.has(hostName)) {
+    return `gavel does not answer to the host name ${hostName}. Restart gavel with --allow-host ${hostName} to serve it.`;
+  }
+  if (origin === undefined) return undefined;
+  const originUrl = parsedUrl(origin);
+  if (
+    originUrl &&
+    (originUrl.host === hostUrl.host ||
+      LOOPBACK_HOSTNAMES.has(bareHostname(originUrl)) ||
+      allowedHosts.has(bareHostname(originUrl)))
+  ) {
+    return undefined;
+  }
+  return `gavel refuses requests from pages on ${origin}.`;
 }
 
 /**

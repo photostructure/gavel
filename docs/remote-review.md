@@ -35,12 +35,15 @@ OS permission.
   origin. The `pnpm dev` server is not a target.
 - Pass WebSocket upgrades on `/api/live`, which carries live updates and presence.
 - Not cache `/api/*`, and not log query strings.
+- Forward the host name the browser asked for, and start gavel with `--allow-host` and
+  that name. gavel answers only to IP addresses, `localhost`, and names passed with
+  `--allow-host`, so a web page that DNS rebinding points at gavel's port gets a 403.
 
 Start the server on the repository machine with `--keep-alive`, so a dropped browser
 connection does not end the review:
 
 ```sh
-gavel . --no-open --keep-alive
+gavel . --no-open --keep-alive --allow-host review.example.com
 ```
 
 gavel picks its own port between 10081 and 32767, hashed from the repository and the
@@ -70,11 +73,11 @@ including through a loopback proxy, cannot name an agent chat or inbox.
 [Tailscale Serve](https://tailscale.com/kb/1312/serve) gives the repository machine an
 HTTPS name, such as `https://speedy.example.ts.net`, that only devices signed in to your
 tailnet can open. Point it at a port once, and start gavel there on its default host,
-127.0.0.1:
+127.0.0.1, allowing the name Serve forwards:
 
 ```sh
 tailscale serve --bg 4966
-gavel . --no-open --keep-alive --port 4966
+gavel . --no-open --keep-alive --port 4966 --allow-host speedy.example.ts.net
 ```
 
 With `--bg`, the route stays, across reboots too, until `tailscale serve reset` removes
@@ -89,11 +92,12 @@ Without a Cloudflare account or domain, `cloudflared` 2026.9.2 or later opens a 
 addresses you list:
 
 ```sh
-cloudflared tunnel --url http://127.0.0.1:<port> --allowed-mail you@example.com
+cloudflared tunnel --url http://127.0.0.1:4966 --allowed-mail you@example.com
+gavel . --no-open --keep-alive --port 4966 --allow-host <name>.trycloudflare.com
 ```
 
-Use the port from the launch link. The hostname changes on each run, and access ends
-when `cloudflared` stops. Cloudflare offers
+Start the tunnel first: it prints the hostname that gavel's `--allow-host` needs. The
+hostname changes on each run, and access ends when `cloudflared` stops. Cloudflare offers
 [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for
 testing, with no uptime guarantee and at most 200 requests in flight. They have not been
 checked with gavel's WebSocket connection.
@@ -103,7 +107,8 @@ checked with gavel's WebSocket connection.
 For a hostname that stays the same, create a
 [named Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/get-started/) with a
 hostname such as `review.example.com`, routed to service type HTTP at `127.0.0.1:4966`,
-and start gavel with `--port 4966`. Then publish that hostname as a
+and start gavel with `--port 4966 --allow-host review.example.com`. Then publish that
+hostname as a
 [self-hosted Access application][access-app] with an Allow policy that lists your email
 address; Access turns away everyone else. To sign in without a third-party identity
 provider, add the [One-time PIN][access-otp] login method. This setup has not been checked
@@ -126,7 +131,8 @@ https://10-1-1-24.local-ip.sh:8443 {
 }
 ```
 
-Run `caddy run --config Caddyfile` and allow the reviewing device to reach port 8443.
+Run `caddy run --config Caddyfile`, start gavel with `--allow-host 10-1-1-24.local-ip.sh`,
+and allow the reviewing device to reach port 8443.
 `tls internal` uses Caddy's local CA, so install and trust its root certificate on each
 reviewing device, or configure a certificate they already trust with Caddy's
 [`tls` directive](https://caddyserver.com/docs/caddyfile/directives/tls).
