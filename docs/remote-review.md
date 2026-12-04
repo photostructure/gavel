@@ -11,8 +11,10 @@ when that is set). Without it, a browser sees an
 access screen and `/api` answers 401. The token is 128 random bits, all of your gavel
 servers share it, and it lasts until you delete that file and restart them. Anyone who
 gets a launch link, say from a chat log, a screenshot, or shell history, can read and act
-on every review you serve until then. To limit who can reach gavel at all, add an
-authenticated proxy such as Cloudflare Access or Tailscale.
+on every review you serve until then. To make a leaked link useless to anyone who cannot
+sign in, put a login in front of gavel: [Tailscale Serve](#tailscale-serve), a
+[Cloudflare Quick Tunnel](#cloudflare-quick-tunnel), or
+[Cloudflare Tunnel and Access](#cloudflare-tunnel-and-access).
 
 The token controls network access; gavel does not isolate reviews from other OS users
 on the same workstation. Those users may be able to read a browser launch URL in process
@@ -47,7 +49,11 @@ terminal, and takes the next free port when that one is busy. Point the proxy at
 port in the launch link it prints. A restart for the same repository and session
 usually gets the same port, but another agent session gets another port, so check each
 new launch link: every gavel server accepts the same token, so a proxy left on an old
-port serves that server's review without an error.
+port serves that server's review without an error. Tailscale Serve and a named Cloudflare
+Tunnel name their port once, so start gavel on it with `--port <port>`. gavel takes the
+next port when that one is busy, and a server holds reviews of only the repository it
+started in. Add that repository's later reviews to it as tabs, and stop it before you
+start a server on that port for another repository.
 
 Open the proxy's origin with the launch link's query and token fragment: for
 `http://127.0.0.1:<port>/?review=parser-fix#gavel-token=<token>`, open
@@ -59,13 +65,52 @@ Run agent-owned `gavel review create` and `gavel pending` on the repository mach
 They assign feedback to an agent session through a local socket. Review access over HTTP,
 including through a loopback proxy, cannot name an agent chat or inbox.
 
-## Cloudflare Tunnel
+## Tailscale Serve
 
-Create a [named Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/get-started/)
-with a hostname such as `review.example.com`, routed to service type HTTP at
-`127.0.0.1:<port>`. Add a Cloudflare Access policy for your reviewers to put a login in
-front of the token. [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
-have not been checked with gavel's WebSocket connection.
+[Tailscale Serve](https://tailscale.com/kb/1312/serve) gives the repository machine an
+HTTPS name, such as `https://speedy.example.ts.net`, that only devices signed in to your
+tailnet can open. Point it at a port once, and start gavel there on its default host,
+127.0.0.1:
+
+```sh
+tailscale serve --bg 4966
+gavel . --no-open --keep-alive --port 4966
+```
+
+With `--bg`, the route stays, across reboots too, until `tailscale serve reset` removes
+it; `tailscale serve status` shows it. Open `https://speedy.example.ts.net/` with the
+launch link's query and token fragment. Use `tailscale serve`, not `tailscale funnel`: Funnel
+publishes the port to the internet with no login.
+
+## Cloudflare Quick Tunnel
+
+Without a Cloudflare account or domain, `cloudflared` 2026.9.2 or later opens a temporary
+`trycloudflare.com` hostname that emails each visitor a one-time PIN, and lets in only the
+addresses you list:
+
+```sh
+cloudflared tunnel --url http://127.0.0.1:<port> --allowed-mail you@example.com
+```
+
+Use the port from the launch link. The hostname changes on each run, and access ends
+when `cloudflared` stops. Cloudflare offers
+[Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for
+testing, with no uptime guarantee and at most 200 requests in flight. They have not been
+checked with gavel's WebSocket connection.
+
+## Cloudflare Tunnel and Access
+
+For a hostname that stays the same, create a
+[named Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/get-started/) with a
+hostname such as `review.example.com`, routed to service type HTTP at `127.0.0.1:4966`,
+and start gavel with `--port 4966`. Then publish that hostname as a
+[self-hosted Access application][access-app] with an Allow policy that lists your email
+address; Access turns away everyone else. To sign in without a third-party identity
+provider, add the [One-time PIN][access-otp] login method. This setup has not been checked
+with gavel.
+
+[access-app]: https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/
+[access-otp]: https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/
 
 ## Caddy on a LAN
 
