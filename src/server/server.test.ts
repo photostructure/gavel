@@ -1414,6 +1414,33 @@ describe('Server Integration Tests', () => {
       );
     });
 
+    it('POST /api/diff adds the selected review for agents to find', async () => {
+      const selecting = await startServer({
+        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
+        preferredPort: 0,
+        conversation: true,
+      });
+      servers.push(selecting.server);
+      const parser = parserInstances.at(-1);
+      const diff = await parser.parseDiff();
+      parser.parseDiff.mockResolvedValue({
+        ...diff,
+        baseCommitish: 'main',
+        targetCommitish: 'feature',
+      });
+      const targets = async () =>
+        (
+          (await (
+            await fetch(`http://localhost:${selecting.port}/api/conversation/snapshot`)
+          ).json()) as { reviews: { selection: { targetCommitish: string } }[] }
+        ).reviews.map((review) => review.selection.targetCommitish);
+
+      await fetch(`http://localhost:${selecting.port}/api/diff?base=main&target=feature`);
+      expect(await targets()).not.toContain('feature');
+      await selectDiff(`http://localhost:${selecting.port}/api/diff?base=main&target=feature`);
+      expect(await targets()).toContain('feature');
+    });
+
     it('POST /api/diff refuses a body that is not JSON', async () => {
       const response = await fetch(`http://localhost:${port}/api/diff?base=main&target=feature`, {
         method: 'POST',
@@ -2520,6 +2547,62 @@ describe('Server Integration Tests', () => {
       ]) {
         expect(await status(port, '/api/diff', { Origin: origin }), origin).toBe(200);
         expect(await upgrade(url, origin), origin).toBe('open');
+      }
+    });
+  });
+
+  describe('GET routes', () => {
+    // Another site's page can make the browser send any GET without an Origin, which
+    // requestRefusal cannot refuse, so no GET may change state. Each GET route gets a request
+    // here for a selection the server has never seen; a new GET route fails the first
+    // assertion until it is added.
+    const selection = 'base=never-seen-base&target=never-seen-target';
+    const sampleUrls: Record<string, string> = {
+      '/api/reviews/:name': '/api/reviews/never-seen',
+      '/api/diff': `/api/diff?${selection}`,
+      [String(/^\/api\/generated-status\/(.*)$/)]: `/api/generated-status/a.ts?${selection}`,
+      '/api/revisions': '/api/revisions',
+      [String(/^\/api\/line-count\/(.*)$/)]: '/api/line-count/a.ts?oldRef=HEAD~1&newRef=HEAD',
+      [String(/^\/api\/blob\/(.*)$/)]: '/api/blob/a.ts?ref=HEAD',
+      '/api/review-summary': `/api/review-summary?${selection}`,
+      '/api/comments-json': `/api/comments-json?${selection}`,
+      '/api/comments-output': `/api/comments-output?${selection}`,
+      '/api/approval': `/api/approval?${selection}`,
+      '/api/local-control': '/api/local-control',
+      '/api/inbox': '/api/inbox',
+      '/api/presence': '/api/presence',
+      '/api/conversation/snapshot': '/api/conversation/snapshot',
+      '/api/conversation/events': '/api/conversation/events?wait=0',
+    };
+
+    it('change nothing, even for a selection the server has never seen', async () => {
+      const { port, server } = await startServer({
+        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
+        preferredPort: 0,
+        conversation: true,
+        shipIt: true,
+      });
+      servers.push(server);
+      const app = server!.listeners('request')[0] as unknown as {
+        router: {
+          stack: { route?: { path: string | RegExp; methods: Record<string, boolean> } }[];
+        };
+      };
+      const getRoutes = app.router.stack
+        .filter((layer) => layer.route?.methods.get)
+        .map((layer) => String(layer.route!.path));
+      expect(new Set(getRoutes)).toEqual(new Set(Object.keys(sampleUrls)));
+
+      const snapshot = async () =>
+        (
+          (await (await fetch(`http://localhost:${port}/api/conversation/snapshot`)).json()) as {
+            reviews: unknown[];
+          }
+        ).reviews;
+      const before = await snapshot();
+      for (const url of Object.values(sampleUrls)) {
+        await (await fetch(`http://localhost:${port}${url}`)).arrayBuffer();
+        expect(await snapshot(), url).toEqual(before);
       }
     });
   });

@@ -280,15 +280,16 @@ export async function startServer(options: ServerOptions): Promise<{
       console.error(`gavel ${cleanupError}`);
     }
   }
-  // Reviews another running server owns: this one neither restores nor saves them, and the
-  // snapshot names them, so an agent knows their changes here are not being saved.
+  // Reviews another running server owns that this one added: it neither restores nor saves
+  // them, and the snapshot names them, so an agent knows their changes here are not being saved.
   const ownedElsewhere = new Set<string>();
   // Under --clean, the launched review's key: it alone starts without its saved comments.
   let cleanKey: string | undefined;
-  function loadSavedReview(key: string | undefined): SavedReview | undefined {
+  // A read (adding false) records nothing, so a later add sees whether the owner still runs.
+  function loadSavedReview(key: string | undefined, adding: boolean): SavedReview | undefined {
     if (!reviewStore || !storeServer || !key) return undefined;
     if (reviewStore.ownedByAnotherServer(key, storeServer.owner)) {
-      ownedElsewhere.add(key);
+      if (adding) ownedElsewhere.add(key);
       return undefined;
     }
     const saved = reviewStore.load(key);
@@ -308,6 +309,7 @@ export async function startServer(options: ServerOptions): Promise<{
         createDiffSelection(capture.baseCommit, '.', undefined, name),
         capture,
       ),
+      true,
     );
     if (!reviewStore || !saved?.captures) return namedReviews.create(name, capture);
     const restored = namedReviews.restore(
@@ -437,7 +439,8 @@ export async function startServer(options: ServerOptions): Promise<{
           else pendingEvents.push(event);
         },
         undefined,
-        (selection) => (reviewStore ? loadSavedReview(reviewKey(selection)) : undefined),
+        (selection, adding) =>
+          reviewStore ? loadSavedReview(reviewKey(selection), adding) : undefined,
       )
     : undefined;
   // One request can emit several events, such as a summary change and the approval that follows it.
@@ -674,7 +677,7 @@ export async function startServer(options: ServerOptions): Promise<{
   // The diff of that review alone tells the page not to send an old browser copy of its comments.
   const cleanSelection = options.clearComments ? currentCommentSelection : undefined;
   // Ensure agents can discover the initial review even before a comment is posted.
-  conversation?.getSummary(currentCommentSelection);
+  conversation?.open(currentCommentSelection);
   if (initialNamedReview)
     conversation?.setCapture(currentCommentSelection, initialNamedReview.metadata);
   // Capture the initial review before listening; requests during later startup can change selection.
@@ -1057,22 +1060,24 @@ export async function startServer(options: ServerOptions): Promise<{
     }
   });
 
-  function getOrCreateCommentSession(selection: DiffSelection): CommentSessionState {
-    const key = createCommentSessionKey(selection);
-    const existing = commentSessions.get(key);
-    if (existing) {
-      return existing;
-    }
-
+  /** The comment session of `selection` for a GET, which keeps no new one. */
+  function readCommentSession(selection: DiffSelection): CommentSessionState {
+    const existing = commentSessions.get(createCommentSessionKey(selection));
+    if (existing) return existing;
     // A review an earlier server saved opens with its comments.
     const threads = conversation?.getThreads(selection) ?? [];
-    const nextSession: CommentSessionState = {
+    return {
       threads,
       version: threads.length > 0 ? 1 : 0,
       appliedOps: conversation?.getAppliedOps(selection) ?? [],
     };
-    commentSessions.set(key, nextSession);
-    return nextSession;
+  }
+
+  function getOrCreateCommentSession(selection: DiffSelection): CommentSessionState {
+    const key = createCommentSessionKey(selection);
+    const session = readCommentSession(selection);
+    commentSessions.set(key, session);
+    return session;
   }
 
   // Reading a diff changes nothing. The page selects one with a POST, which makes it the
@@ -1165,6 +1170,7 @@ export async function startServer(options: ServerOptions): Promise<{
     if (select) {
       currentSelection = requestedSelection;
       currentCommentSelection = responseSelection;
+      conversation?.open(responseSelection);
       await trackWorkingTreeReview(requestedSelection, responseSelection, responseDiffData);
       seedCommittedSummary(responseSelection, responseDiffData);
     }
@@ -2123,7 +2129,7 @@ export async function startServer(options: ServerOptions): Promise<{
 
   app.get('/api/comments-json', (req, res) => {
     const selection = getCommentSelectionFromQuery(req.query as Record<string, unknown>);
-    const session = getOrCreateCommentSession(selection);
+    const session = readCommentSession(selection);
     res.json({
       version: session.version,
       cursor: snapshotCursor(session),
@@ -2133,7 +2139,7 @@ export async function startServer(options: ServerOptions): Promise<{
 
   app.get('/api/comments-output', (req, res) => {
     const selection = getCommentSelectionFromQuery(req.query as Record<string, unknown>);
-    const session = getOrCreateCommentSession(selection);
+    const session = readCommentSession(selection);
     res.type('text/plain');
 
     if (session.threads.length > 0) {

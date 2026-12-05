@@ -63,7 +63,11 @@ export class Conversation {
   constructor(
     private readonly onEvent?: (event: ConversationStreamEvent) => void,
     private readonly capacity = 256,
-    private readonly restore?: (selection: DiffSelection) => SavedReviewState | undefined,
+    /** Saved state of `selection`; `adding` is false for a read, which must change nothing. */
+    private readonly restore?: (
+      selection: DiffSelection,
+      adding: boolean,
+    ) => SavedReviewState | undefined,
   ) {
     if (!Number.isSafeInteger(capacity) || capacity < 1)
       throw new Error('Conversation capacity must be a positive integer');
@@ -121,30 +125,48 @@ export class Conversation {
     return this.read(after);
   }
 
+  /** The review of `selection`, restored from its saved state or new, added if absent. */
   private getReview(selection: DiffSelection): Review {
     const key = getDiffSelectionKey(selection);
     let review = this.reviews.get(key);
     if (!review) {
-      const saved = this.restore?.(selection);
-      review = {
-        id: randomUUID(),
-        selection: { ...selection },
-        threads: saved?.threads ?? [],
-        progress: new Map<string, CommentProgress>(saved?.progress ?? []),
-        approval: saved?.approval ?? {},
-        summary: saved?.summary ?? { commitMessage: '', rationale: '', version: 0 },
-        appliedOps: saved?.appliedOps ?? [],
-        ...(saved?.capture ? { capture: saved.capture } : {}),
-        ...(saved?.withdrawal ? { withdrawal: saved.withdrawal } : {}),
-        ...(saved?.reviewedVersion ? { reviewedVersion: saved.reviewedVersion } : {}),
-      };
+      review = this.loadReview(selection, true);
       this.reviews.set(key, review);
     }
     return review;
   }
 
+  /**
+   * The review of `selection` for a read, which never adds one: another site's page can make a
+   * browser send any GET, so a GET for a new selection must not create a review.
+   */
+  private readReview(selection: DiffSelection): Review {
+    return this.reviews.get(getDiffSelectionKey(selection)) ?? this.loadReview(selection, false);
+  }
+
+  private loadReview(selection: DiffSelection, adding: boolean): Review {
+    const saved = this.restore?.(selection, adding);
+    return {
+      id: randomUUID(),
+      selection: { ...selection },
+      threads: saved?.threads ?? [],
+      progress: new Map<string, CommentProgress>(saved?.progress ?? []),
+      approval: saved?.approval ?? {},
+      summary: saved?.summary ?? { commitMessage: '', rationale: '', version: 0 },
+      appliedOps: saved?.appliedOps ?? [],
+      ...(saved?.capture ? { capture: saved.capture } : {}),
+      ...(saved?.withdrawal ? { withdrawal: saved.withdrawal } : {}),
+      ...(saved?.reviewedVersion ? { reviewedVersion: saved.reviewedVersion } : {}),
+    };
+  }
+
+  /** Adds the review of `selection`, restoring its saved state, so agents can find it. */
+  open(selection: DiffSelection): void {
+    this.getReview(selection);
+  }
+
   getThreads(selection: DiffSelection): DiffCommentThread[] {
-    return structuredClone(this.getReview(selection).threads);
+    return structuredClone(this.readReview(selection).threads);
   }
 
   /** The state a restarted server needs to restore this review. */
@@ -165,11 +187,11 @@ export class Conversation {
   }
 
   getReviewedVersion(selection: DiffSelection): number | undefined {
-    return this.getReview(selection).reviewedVersion;
+    return this.readReview(selection).reviewedVersion;
   }
 
   getAppliedOps(selection: DiffSelection): string[] {
-    return [...this.getReview(selection).appliedOps];
+    return [...this.readReview(selection).appliedOps];
   }
 
   /** Mirrors the review-op ledger into the state a restarted server restores. */
@@ -182,7 +204,7 @@ export class Conversation {
   }
 
   getApproval(selection: DiffSelection): ReviewApproval {
-    return structuredClone(this.getReview(selection).approval);
+    return structuredClone(this.readReview(selection).approval);
   }
 
   setCapture(selection: DiffSelection, capture: NamedReviewMetadata): void {
@@ -300,7 +322,7 @@ export class Conversation {
   }
 
   getSummary(selection: DiffSelection): ReviewSummary {
-    return { ...this.getReview(selection).summary };
+    return { ...this.readReview(selection).summary };
   }
 
   /** Records an agent's proposal; the browser cannot write one. */
@@ -544,7 +566,7 @@ export class Conversation {
   }
 
   withProgress(selection: DiffSelection, threads: DiffCommentThread[]): DiffCommentThread[] {
-    return this.threadsWithProgress(this.reviews.get(getDiffSelectionKey(selection)), threads);
+    return this.threadsWithProgress(this.readReview(selection), threads);
   }
 
   private threadsWithProgress(

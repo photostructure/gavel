@@ -44,6 +44,31 @@ describe('Conversation state and events', () => {
     expect(journal.snapshot().reviews[0]?.threads[0]?.messages[0]?.progress?.status).toBe('queued');
   });
 
+  it('reads a saved review with its progress without adding it or claiming it', () => {
+    const progress = {
+      status: 'thinking' as const,
+      cursor: 'stream:1',
+      updatedAt: thread.updatedAt,
+    };
+    const restore = vi.fn(() => ({
+      threads: [thread],
+      progress: [[JSON.stringify([thread.id, 'question-a']), progress]] as [
+        string,
+        typeof progress,
+      ][],
+      approval: {},
+      summary: { commitMessage: '', rationale: '', version: 0 },
+    }));
+    const journal = new Conversation(undefined, 256, restore);
+
+    const threads = journal.withProgress(selection, journal.getThreads(selection));
+    expect(threads[0]?.messages[0]?.progress).toEqual(progress);
+    expect(journal.snapshot().reviews).toEqual([]);
+    expect(restore).toHaveBeenCalledWith(selection, false);
+    journal.open(selection);
+    expect(restore).toHaveBeenLastCalledWith(selection, true);
+  });
+
   it('rejects expired, foreign, malformed and future cursors without discarding queued messages', () => {
     const journal = new Conversation(undefined, 2);
     const before = journal.cursor;

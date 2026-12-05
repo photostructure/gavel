@@ -365,6 +365,38 @@ describe('saved review state across server restarts', () => {
     });
   }
 
+  it('saves a review it only read while another server owned it, once that server stops', async () => {
+    writeFileSync(join(root, 'first.txt'), 'committed change\n');
+    git('commit', '--quiet', '--no-verify', '-am', 'second');
+    const owner = await startCommitTarget();
+    let query: URLSearchParams;
+    try {
+      running = owner;
+      await request('/api/comments', { threads: [thread('from-owner')] });
+      const { selection } = (await request<ConversationSnapshot>('/api/conversation/snapshot'))
+        .reviews[0]!;
+      query = new URLSearchParams({
+        base: selection.baseCommitish,
+        target: selection.targetCommitish,
+      });
+      await startNamed('task');
+      await request(`/api/review-summary?${query}`);
+    } finally {
+      // Once `startNamed` succeeds, afterEach closes only the second server.
+      await owner.shutdown('closed');
+    }
+
+    await request(`/api/diff?${query}`, {});
+    // A different body, so the post does not fold it into the owner's thread on the same line.
+    const reader = thread('from-reader');
+    reader.messages[0]!.body = 'Added after the owner stopped.';
+    await request(`/api/comments?${query}`, { threads: [reader] });
+    const saved = new ReviewStore(join(root, '.git', 'gavel')).list();
+    expect(saved.flatMap((review) => review.threads.map((entry) => entry.id))).toContain(
+      'from-reader',
+    );
+  });
+
   it('keeps the first saver’s comments when two servers open a review before either saves', async () => {
     writeFileSync(join(root, 'first.txt'), 'committed change\n');
     git('commit', '--quiet', '--no-verify', '-am', 'second');
