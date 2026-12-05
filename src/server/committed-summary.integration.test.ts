@@ -113,7 +113,7 @@ describe('committed review summary HTTP integration', () => {
 
   it('seeds the initial committed comparison with its actual full target message', async () => {
     await start();
-    const diff = await request<DiffResponse>('/api/diff');
+    const diff = await request<DiffResponse>('/api/diff', {});
     const summary = await request<ReviewSummary>(summaryPath(diff));
     const snapshot = await request<ConversationSnapshot>('/api/conversation/snapshot');
 
@@ -124,6 +124,16 @@ describe('committed review summary HTTP integration', () => {
     expect(snapshot.reviews[0]?.selection.targetCommitish).toBe(diff.targetCommitish);
   });
 
+  it('reads a commit with a GET without seeding its summary', async () => {
+    await start();
+    const previous = await request<DiffResponse>('/api/diff?base=HEAD%5E%5E&target=HEAD%5E');
+    expect(previous.targetCommitMessage).toBe(previousMessage);
+    expect(await request<ReviewSummary>(summaryPath(previous))).toMatchObject({
+      commitMessage: '',
+      version: 0,
+    });
+  });
+
   it('seeds selected commits independently and preserves saved edits and deliberate clears on refresh', async () => {
     git('config', 'i18n.logOutputEncoding', 'ISO-8859-1');
     await start({
@@ -131,11 +141,11 @@ describe('committed review summary HTTP integration', () => {
       commitMessage: 'feat: my working proposal',
       why: 'Keep the draft for the uncommitted review.',
     });
-    const proposal = await request<DiffResponse>('/api/diff');
+    const proposal = await request<DiffResponse>('/api/diff', {});
     const proposalSummary = await request<ReviewSummary>(summaryPath(proposal));
     expect(proposal.targetCommitMessage).toBeUndefined();
 
-    const current = await request<DiffResponse>('/api/diff?base=HEAD%5E&target=HEAD');
+    const current = await request<DiffResponse>('/api/diff?base=HEAD%5E&target=HEAD', {});
     const currentPath = summaryPath(current);
     const initial = await request<ReviewSummary>(currentPath);
     expect(initial.commitMessage).toBe(currentMessage);
@@ -149,7 +159,7 @@ describe('committed review summary HTTP integration', () => {
       (review) => review.selection.targetCommitish === current.targetCommitish,
     );
 
-    const previous = await request<DiffResponse>('/api/diff?base=HEAD%5E%5E&target=HEAD%5E');
+    const previous = await request<DiffResponse>('/api/diff?base=HEAD%5E%5E&target=HEAD%5E', {});
     expect(previous.targetCommitMessage).toBe(previousMessage);
     expect(await request<ReviewSummary>(summaryPath(previous))).toMatchObject({
       commitMessage: previousMessage,
@@ -157,16 +167,16 @@ describe('committed review summary HTTP integration', () => {
       version: 1,
     });
 
-    await request('/api/diff?base=HEAD%5E&target=HEAD');
+    await request('/api/diff?base=HEAD%5E&target=HEAD', {});
     expect(await request(currentPath)).toEqual(saved);
     const cleared = await proposeSummary(current, {
       commitMessage: '',
       rationale: '',
       baseVersion: saved.version,
     });
-    await request('/api/diff?base=HEAD%5E&target=HEAD');
+    await request('/api/diff?base=HEAD%5E&target=HEAD', {});
     expect(await request(currentPath)).toEqual(cleared);
-    await request('/api/diff?base=HEAD&target=.');
+    await request('/api/diff?base=HEAD&target=.', {});
     expect(await request(summaryPath(proposal))).toEqual(proposalSummary);
     const snapshot = await request<ConversationSnapshot>('/api/conversation/snapshot');
     expect(snapshot.reviews.find((review) => review.id === originalReview?.id)?.summary).toEqual(
@@ -177,7 +187,7 @@ describe('committed review summary HTTP integration', () => {
 
   it('marks a message copied from the commit until an agent saves the summary', async () => {
     await start();
-    const diff = await request<DiffResponse>('/api/diff');
+    const diff = await request<DiffResponse>('/api/diff', {});
     const copied = await request<ReviewSummary>(summaryPath(diff));
     expect(copied).toMatchObject({ commitMessage: currentMessage, fromCommit: true });
     const snapshot = await request<ConversationSnapshot>('/api/conversation/snapshot');
@@ -207,7 +217,7 @@ describe('committed review summary HTTP integration', () => {
   it('reads the commit message rather than an annotated tag description', async () => {
     git('tag', '-a', '-m', 'Tag annotation is not the commit message', 'review-tag');
     await start({ selection: { baseCommitish: 'HEAD^', targetCommitish: 'review-tag' } });
-    const diff = await request<DiffResponse>('/api/diff');
+    const diff = await request<DiffResponse>('/api/diff', {});
     expect(diff.targetCommitMessage).toBe(currentMessage);
     expect(await request<ReviewSummary>(summaryPath(diff))).toMatchObject({
       commitMessage: currentMessage,
@@ -216,7 +226,7 @@ describe('committed review summary HTTP integration', () => {
 
   it('keeps an explicit initial summary instead of replacing it with Git metadata', async () => {
     await start({ commitMessage: 'My explicit review draft', why: 'Keep the supplied rationale.' });
-    const diff = await request<DiffResponse>('/api/diff');
+    const diff = await request<DiffResponse>('/api/diff', {});
     expect(diff.targetCommitMessage).toBe(currentMessage);
     const summary = await request<ReviewSummary>(summaryPath(diff));
     expect(summary).toMatchObject({
@@ -235,7 +245,7 @@ describe('committed review summary HTTP integration', () => {
       commitMessage: 'feat: stage the draft',
       why: 'Keep the staged proposal.',
     });
-    await request<DiffResponse>('/api/diff');
+    await request<DiffResponse>('/api/diff', {});
 
     // The watcher clears the resolved-commit cache once it sees each commit.
     const clear = GitDiffParser.prototype.clearResolvedCommitCache;
@@ -284,11 +294,11 @@ describe('committed review summary HTTP integration', () => {
     });
 
     await moveHead('one.txt');
-    const first = request<DiffResponse>('/api/diff?base=HEAD&target=staged');
+    const first = request<DiffResponse>('/api/diff?base=HEAD&target=staged', {});
     await holding;
     await moveHead('two.txt');
     const secondParsed = new Promise<void>((resolve) => (parsed = resolve));
-    const second = request<DiffResponse>('/api/diff?base=HEAD&target=staged');
+    const second = request<DiffResponse>('/api/diff?base=HEAD&target=staged', {});
     // Let the second request handle its move before the first one finishes.
     await secondParsed;
     await new Promise((resolve) => setImmediate(resolve));
@@ -310,7 +320,7 @@ describe('committed review summary HTTP integration', () => {
       commitMessage: 'feat: stage the draft',
       why: 'Keep the staged proposal.',
     });
-    const before = await request<DiffResponse>('/api/diff');
+    const before = await request<DiffResponse>('/api/diff', {});
     const launchSummary = await request<ReviewSummary>(summaryPath(before));
     expect(launchSummary).toMatchObject({ commitMessage: 'feat: stage the draft', version: 1 });
 
@@ -323,7 +333,7 @@ describe('committed review summary HTTP integration', () => {
     let after = before;
     await vi.waitFor(
       async () => {
-        after = await request<DiffResponse>('/api/diff?base=HEAD&target=staged');
+        after = await request<DiffResponse>('/api/diff?base=HEAD&target=staged', {});
         expect(after.baseCommitish).not.toBe(before.baseCommitish);
       },
       { timeout: 5000, interval: 100 },
@@ -342,14 +352,14 @@ describe('committed review summary HTTP integration', () => {
       commitMessage: 'feat: stage the draft',
       why: 'Keep the staged proposal.',
     });
-    const before = await request<DiffResponse>('/api/diff');
+    const before = await request<DiffResponse>('/api/diff', {});
 
     // Another message, so only the empty diff keeps the summary from following.
     git('commit', '--quiet', '-m', 'feat: landed under another message');
     let landed = before;
     await vi.waitFor(
       async () => {
-        landed = await request<DiffResponse>('/api/diff?base=HEAD&target=staged');
+        landed = await request<DiffResponse>('/api/diff?base=HEAD&target=staged', {});
         expect(landed.baseCommitish).not.toBe(before.baseCommitish);
       },
       { timeout: 5000, interval: 100 },
@@ -361,7 +371,7 @@ describe('committed review summary HTTP integration', () => {
     let next = landed;
     await vi.waitFor(
       async () => {
-        next = await request<DiffResponse>('/api/diff?base=HEAD&target=staged');
+        next = await request<DiffResponse>('/api/diff?base=HEAD&target=staged', {});
         expect(next.isEmpty).toBe(false);
       },
       { timeout: 5000, interval: 100 },
@@ -381,7 +391,7 @@ describe('committed review summary HTTP integration', () => {
       commitMessage: 'feat: stage the draft\n\n\nWith a body.  \n',
       why: 'Keep the staged proposal.',
     });
-    const before = await request<DiffResponse>('/api/diff');
+    const before = await request<DiffResponse>('/api/diff', {});
 
     // The browser fetches only on Reload, so it may never see the empty index.
     // Git normalizes the message's whitespace, and --signoff appends a trailer.
@@ -391,7 +401,7 @@ describe('committed review summary HTTP integration', () => {
     let next = before;
     await vi.waitFor(
       async () => {
-        next = await request<DiffResponse>('/api/diff?base=HEAD&target=staged');
+        next = await request<DiffResponse>('/api/diff?base=HEAD&target=staged', {});
         expect(next.baseCommitish).not.toBe(before.baseCommitish);
       },
       { timeout: 5000, interval: 100 },
@@ -412,7 +422,7 @@ describe('committed review summary HTTP integration', () => {
       commitMessage: 'style: trailing space',
       why: 'Keep the whitespace proposal.',
     });
-    const before = await request<DiffResponse>('/api/diff?ignoreWhitespace=true');
+    const before = await request<DiffResponse>('/api/diff?ignoreWhitespace=true', {});
     expect(before.isEmpty).toBe(true);
 
     writeFileSync(join(root, 'other.txt'), 'unrelated\n');
@@ -423,6 +433,7 @@ describe('committed review summary HTTP integration', () => {
       async () => {
         after = await request<DiffResponse>(
           '/api/diff?base=HEAD&target=staged&ignoreWhitespace=true',
+          {},
         );
         expect(after.baseCommitish).not.toBe(before.baseCommitish);
       },
@@ -440,13 +451,13 @@ describe('committed review summary HTTP integration', () => {
       commitMessage: 'feat: captured proposal',
       why: 'Keep the named task draft.',
     });
-    const diff = await request<DiffResponse>('/api/diff?review=task');
+    const diff = await request<DiffResponse>('/api/diff?review=task', {});
     const summary = await request<ReviewSummary>('/api/review-summary?review=task');
     const snapshot = await request<ConversationSnapshot>('/api/conversation/snapshot');
     expect(diff.targetCommitMessage).toBeUndefined();
     expect(diff.capture?.patchDigest).toBe(capture.patchDigest);
     expect(summary).toMatchObject({ commitMessage: 'feat: captured proposal', version: 1 });
-    await request('/api/diff?review=task');
+    await request('/api/diff?review=task', {});
     expect(await request('/api/review-summary?review=task')).toEqual(summary);
     const refreshed = await request<ConversationSnapshot>('/api/conversation/snapshot');
     expect(refreshed.reviews[0]?.id).toBe(snapshot.reviews[0]?.id);

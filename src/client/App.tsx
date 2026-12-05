@@ -1540,7 +1540,11 @@ function App() {
           if (requestedSelection?.retained) params.set('retainedReview', '1');
         }
 
+        // A POST makes this the server's current selection; a GET only reads the diff.
         const response = await apiFetch(`/api/diff?${params}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
           signal: controller.signal,
         });
         if (!response.ok) {

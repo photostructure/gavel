@@ -1058,6 +1058,23 @@ describe('App Component - Header display controls', () => {
   });
 });
 
+describe('App Component - Diff selection', () => {
+  it("loads the diff with a JSON POST, which makes it the server's current selection", async () => {
+    mockFetch(mockDiffResponse);
+    renderApp();
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/api\/diff\?/),
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+        }),
+      );
+    });
+  });
+});
+
 describe('App Component - Diff load errors', () => {
   it("shows the server's explanation when the diff fails to load", async () => {
     vi.mocked(global.fetch).mockImplementation(async (url) =>

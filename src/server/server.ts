@@ -1075,7 +1075,11 @@ export async function startServer(options: ServerOptions): Promise<{
     return nextSession;
   }
 
-  app.get('/api/diff', async (req, res) => {
+  // Reading a diff changes nothing. The page selects one with a POST, which makes it the
+  // selection that requests without one use, follows a working-tree review across commits, and
+  // seeds a commit's message as its summary. Another site's page can send a GET with no Origin,
+  // from an <img> or a link, but not a JSON POST.
+  async function serveDiff(req: express.Request, res: express.Response, select: boolean) {
     const ignoreWhitespace = req.query.ignoreWhitespace === 'true';
     const hasBase = typeof req.query.base === 'string';
     const hasTarget = typeof req.query.target === 'string';
@@ -1152,18 +1156,18 @@ export async function startServer(options: ServerOptions): Promise<{
       }
     }
 
-    currentSelection = requestedSelection;
-
     // Other requests change currentCommentSelection while this one awaits below.
     const responseSelection = createResolvedCommentSelection(
       responseDiffData,
       requestedSelection,
       Boolean(options.stdinDiff),
     );
-    currentCommentSelection = responseSelection;
-
-    await trackWorkingTreeReview(requestedSelection, responseSelection, responseDiffData);
-    seedCommittedSummary(responseSelection, responseDiffData);
+    if (select) {
+      currentSelection = requestedSelection;
+      currentCommentSelection = responseSelection;
+      await trackWorkingTreeReview(requestedSelection, responseSelection, responseDiffData);
+      seedCommittedSummary(responseSelection, responseDiffData);
+    }
 
     const baseCommitish =
       responseDiffData.baseCommitish ?? (options.stdinDiff ? 'stdin' : undefined);
@@ -1214,6 +1218,14 @@ export async function startServer(options: ServerOptions): Promise<{
       stdinDiffDigest: namedReview ? undefined : stdinDiffDigest,
       autoViewedPatterns,
     });
+  }
+  app.get('/api/diff', (req, res) => serveDiff(req, res, false));
+  app.post('/api/diff', async (req, res) => {
+    if (!req.is('application/json')) {
+      res.status(415).json({ error: 'Selecting a diff requires application/json' });
+      return;
+    }
+    await serveDiff(req, res, true);
   });
 
   app.get(/^\/api\/generated-status\/(.*)$/, async (req, res) => {

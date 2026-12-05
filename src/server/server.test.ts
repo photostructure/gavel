@@ -45,6 +45,15 @@ function putVerdict(url: string, body: Record<string, unknown>) {
   });
 }
 
+/** Loads a diff as the browser does, which makes its selection current. */
+function selectDiff(url: string) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+}
+
 /** Writes the proposal as an agent does; the browser only reads it. */
 async function postAgentSummary(
   origin: string,
@@ -936,7 +945,7 @@ describe('Server Integration Tests', () => {
           baseCommitish: 'browser-base',
           targetCommitish: 'browser-target',
         });
-        const response = await fetch(`${origin}/api/diff?base=HEAD~2&target=HEAD~1`);
+        const response = await selectDiff(`${origin}/api/diff?base=HEAD~2&target=HEAD~1`);
         expect(response.status).toBe(200);
         expect(observed).toEqual([]);
         complete?.();
@@ -1373,6 +1382,47 @@ describe('Server Integration Tests', () => {
       );
     });
 
+    // Another site's <img> or link can send a GET with no Origin, so a GET must not move the
+    // selection that requests without one use. The ignoreWhitespace request misses the cache, so
+    // the parser shows which selection is current.
+    it('GET /api/diff leaves the current selection alone', async () => {
+      const parser = parserInstances.at(-1);
+      await fetch(`http://localhost:${port}/api/diff?base=main&target=feature`);
+      parser?.parseDiff.mockClear();
+
+      await fetch(`http://localhost:${port}/api/diff?ignoreWhitespace=true`);
+      expect(parser?.parseDiff).toHaveBeenLastCalledWith(
+        { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
+        true,
+        undefined,
+      );
+    });
+
+    it('POST /api/diff makes its selection current', async () => {
+      const parser = parserInstances.at(-1);
+      const selected = await selectDiff(
+        `http://localhost:${port}/api/diff?base=main&target=feature`,
+      );
+      expect(selected.status).toBe(200);
+      parser?.parseDiff.mockClear();
+
+      await fetch(`http://localhost:${port}/api/diff?ignoreWhitespace=true`);
+      expect(parser?.parseDiff).toHaveBeenLastCalledWith(
+        { targetCommitish: 'feature', baseCommitish: 'main' },
+        true,
+        undefined,
+      );
+    });
+
+    it('POST /api/diff refuses a body that is not JSON', async () => {
+      const response = await fetch(`http://localhost:${port}/api/diff?base=main&target=feature`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: '{}',
+      });
+      expect(response.status).toBe(415);
+    });
+
     it('GET /api/diff?ignoreWhitespace=true handles whitespace ignore', async () => {
       const response = await fetch(`http://localhost:${port}/api/diff?ignoreWhitespace=true`);
       const data = (await response.json()) as any;
@@ -1464,7 +1514,7 @@ describe('Server Integration Tests', () => {
         }),
       });
       for (let attempt = 0; attempt < 2; attempt++) {
-        const response = await fetch(`${origin}/api/diff${selected}&retainedReview=1`);
+        const response = await selectDiff(`${origin}/api/diff${selected}&retainedReview=1`);
         const data = (await response.json()) as import('../types/diff.js').DiffResponse;
         expect(data.baseCommitish).toBe('saved-base');
         expect(data.requestedBaseMode).toBe('merge-base');
@@ -1479,10 +1529,10 @@ describe('Server Integration Tests', () => {
         expect(current.threads[0]?.id).toBe('retained-thread');
       }
       const ordinary = (await (
-        await fetch(`${origin}/api/diff${selected}`)
+        await selectDiff(`${origin}/api/diff${selected}`)
       ).json()) as import('../types/diff.js').DiffResponse;
       expect(ordinary.baseCommitish).toBe('older-ancestor');
-      await fetch(`${origin}/api/diff${selected}&retainedReview=1`);
+      await selectDiff(`${origin}/api/diff${selected}&retainedReview=1`);
       const deleted = await fetch(`${origin}/api/comments/retained-thread`, { method: 'DELETE' });
       expect(deleted.status).toBe(200);
       const current = (await (await fetch(`${origin}/api/comments-json`)).json()) as {
@@ -2113,7 +2163,7 @@ describe('Server Integration Tests', () => {
       expect(output).toContain('Startup comment');
       expect(output).toContain('API comment');
 
-      await fetch(
+      await selectDiff(
         `http://localhost:${importServer.port}/api/diff?base=feat%2F292-comment-read-write&target=codex%2Fcomment-session-state`,
       );
 
@@ -2140,7 +2190,7 @@ describe('Server Integration Tests', () => {
       expect(output).not.toContain('Startup comment');
       expect(output).not.toContain('API comment');
 
-      await fetch(`http://localhost:${importServer.port}/api/diff?base=HEAD%5E&target=HEAD`);
+      await selectDiff(`http://localhost:${importServer.port}/api/diff?base=HEAD%5E&target=HEAD`);
 
       response = await fetch(`http://localhost:${importServer.port}/api/comments-output`);
       output = await response.text();
@@ -3877,7 +3927,7 @@ describe('Server Integration Tests', () => {
         baseCommitish: 'other-base',
         targetCommitish: 'other-target',
       });
-      await fetch(`${origin}/api/diff?base=other-base&target=other-target`);
+      await selectDiff(`${origin}/api/diff?base=other-base&target=other-target`);
       const reply = {
         reviewId: event.reviewId,
         threadId: event.threadId,
@@ -4615,7 +4665,7 @@ describe('Server Integration Tests', () => {
           baseCommitish: 'ccccccc',
           targetCommitish: 'bbbbbbb',
         });
-        await fetch(`http://localhost:${port}/api/diff?base=ccccccc&target=bbbbbbb`);
+        await selectDiff(`http://localhost:${port}/api/diff?base=ccccccc&target=bbbbbbb`);
 
         await fetch(`http://localhost:${port}/api/ship-it?base=def4567&target=abc1234`, {
           method: 'POST',
