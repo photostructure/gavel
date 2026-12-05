@@ -1,0 +1,114 @@
+---
+title: Make every gavel HTTP route mean what its method says
+priority: p1
+section: Server
+---
+
+# HTTP methods match their meaning
+
+## Goal
+
+Claude, Codex, and Gemini should use gavel's HTTP API correctly the first time, guessing
+from HTTP alone. So gavel follows RFC 9110: GET and HEAD never change anything, PUT
+replaces a resource and repeating it changes nothing more, DELETE removes one, and POST
+does everything else. A GET and a PUT on the same path read and write the same thing.
+
+This matters for safety too. With the access token gone, another site's page can make the
+browser send a GET with no `Origin` (an `<img>`, a link), which `requestRefusal` cannot
+refuse; it cannot send a POST, PUT, or DELETE without an `Origin`. A GET that changes
+state is therefore one any web page can trigger.
+
+The token removal (worktree `gavel-remove-token`, branch `feat/remove-token`) lands after
+the GET fixes below. No compatibility paths: gavel's callers are agents started the same
+day, and the page ships with the server.
+
+## Routes that break the rule
+
+These GETs change state today (traced through the code on `fe5c7ee8`):
+
+- `GET /api/review-summary`: `getReviewSummary` calls `Conversation.getSummary`, whose
+  private `getReview` creates a review when none exists. Codex reproduced the effect (R167-D):
+  an `<img>` on another site asking for `?base=HEAD^&target=staged` adds an empty review
+  that `verdictTabReviews` treats as the newest staged one, hiding the pending tab.
+- `GET /api/comments-json` and `GET /api/comments-output`: `getOrCreateCommentSession`
+  adds an in-memory comment session for any selection, and `Conversation.getThreads`
+  creates the review the same way.
+- `GET /api/approval` (`--ship-it` only): `Conversation.getApproval` creates the review.
+
+Fixed already: `GET /api/diff` selected the diff it returned, until `ae2d14e2` moved that to
+`POST /api/diff`.
+
+Fix, in the commit "stop GET routes from creating reviews": `Conversation`'s read methods
+(`getThreads`, `getSummary`, `getApproval`, `getAppliedOps`, `getReviewedVersion`,
+`withProgress`) read a review, or its saved state and progress, without adding it. A read
+also leaves the server's record of reviews another server owns alone, so a review read while
+its owner ran is still saved here once the owner stops. The new `Conversation.open` adds a
+review; the launch calls it, and so does the page's `POST /api/diff`, which keeps the diff
+the page opens discoverable by agents as its `GET /api/comments-json` used to. The comment
+GETs read a session without keeping it.
+
+Enforced by the server test "GET routes change nothing, even for a selection the server has
+never seen". It lists every GET route from the Express router, calls each for a selection
+the server has never seen, and compares the conversation snapshot before and after. A new
+GET route fails it until the test gets a sample URL for it. The snapshot does not show the
+ownership record, so the integration test "saves a review it only read while another server
+owned it, once that server stops" covers that.
+
+Open for the maintainer: two GETs mark presence while the request stays open, which ends
+when it closes. The live socket's handshake marks a reviewer connected; browsers send it
+an `Origin`, so another site cannot open it. `GET /api/conversation/events?listener=…`,
+which `gavel wait` sends, shows "Agent listener attached" while it waits. Another site's
+page can hold one open, but only while the event log is empty: Claude's reviewer
+reproduced it, and the reviewer's first comment ends it. Either the AGENTS.md rule allows
+presence that lasts only while a request is open, or `gavel wait` moves its listener to a
+POST.
+
+## Routes whose method or name would surprise a first-time caller
+
+Breaking changes are fine. Each is optional and independent of the token removal:
+
+- `POST /api/conversation/summary` writes what `GET /api/review-summary` reads. Proposed:
+  `PUT /api/review-summary`.
+- `GET /api/comments-json` reads what `POST /api/comments` writes. Proposed:
+  `GET /api/comments`, keeping `GET /api/comments-output` for the plain-text report.
+- `POST /api/reviews/:name/capture` replaces a capture at an expected version. Proposed:
+  `PUT /api/reviews/:name/capture`.
+- `POST /api/reviews/:name/rename`. Proposed: `PATCH /api/reviews/:name` with `{ name }`.
+- `POST /api/comments/:threadId/resolution` sets a state. Proposed:
+  `PUT /api/comments/:threadId/resolution`.
+- `POST /api/diff` returns a diff and makes it current, which no other route does. Its
+  alternative is `PUT /api/selection`, followed by `GET /api/diff`, at one more request
+  per page load.
+- Requests without a selection fall back to the diff the browser last selected
+  (`currentSelection`), so the same GET answers differently after someone clicks in a
+  browser. Not proposed yet: removing it needs every caller to name its review, and the
+  CLI's `comment add` documents the fallback ("the review the viewer last loaded").
+
+Routes that already follow the rule: `GET /api/reviews/:name`, `POST /api/reviews`,
+`DELETE /api/reviews/:name`, `POST /api/reviews/:name/withdraw`, `GET /api/diff`,
+`GET /api/generated-status/*`, `GET /api/revisions`, `GET /api/line-count/*`,
+`GET /api/blob/*`, `POST /api/comments`, `POST /api/review-ops`,
+`POST /api/comment-imports`, `DELETE /api/comments/:threadId`,
+`PUT /api/auto-viewed-patterns`, `POST /api/open-in-editor`, `PUT /api/approval`,
+`DELETE /api/approval`, `POST /api/inbox/attach`, `GET /api/local-control`,
+`GET /api/inbox`, `GET /api/presence`, `GET /api/conversation/snapshot`,
+`POST /api/conversation/status`, `POST /api/conversation/reply`. `POST /api/ship-it` is
+already slated for deletion in `p1-20261114-remove-backward-compat.md`.
+
+## Proposed rule for AGENTS.md
+
+Under "Design Principles", for the maintainer to approve:
+
+> **HTTP methods mean what RFC 9110 says.** GET and HEAD never change state, including
+> creating an empty record on first read. PUT replaces the resource at its path, DELETE
+> removes it, and POST does anything else. A GET and a PUT on the same path read and write
+> the same thing. Browsers send an `Origin` with every POST, PUT, PATCH, and DELETE, so
+> `requestRefusal` refuses one that another site's page sends; nothing refuses its GETs.
+
+## Decisions
+
+- 00-7 B (Matthew, 2026-12-04): make `GET /api/diff` read-only rather than patch the
+  `Sec-Fetch-Site` check or require a custom header. Landed as `ae2d14e2`.
+- 00-8 A, read from Matthew's reply (2026-12-04): "follow standard HTTP methods and design
+  a system that would be how casual observers would assume it would work". Reads never
+  create state; no custom header.
