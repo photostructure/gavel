@@ -21,6 +21,14 @@ Every change should leave the code with fewer things to understand, not more. Wh
 - **KISS.** Prefer the most direct design: a plain function over a class, a parameter over a context, a direct call over an event, and code in the file that uses it over a new module only that file imports. Split a file when the split removes coupling or conflicts that actually happen, not to make files shorter.
 - **Delete first.** Remove code a change makes obsolete in the same change, and delete dead code rather than keeping it "just in case". gavel has one user and its servers are ephemeral, so keep no compatibility paths for older gavel builds, data shapes, flags, or endpoints.
 - **Fail visibly.** Add no guard for a state that cannot happen, no default in place of an error, and no try/catch that only logs. If data should always exist, read it without checking.
+- **HTTP methods mean what RFC 9110 says.** GET and HEAD never change state, including creating
+  an empty record on first read. The one exception is presence: a GET that stays open, such as
+  `gavel wait`'s `/api/conversation/events?listener=…`, may show its listener as attached until
+  a second after it closes, so the badge stays steady between polls. PUT replaces the resource
+  at its path, DELETE removes it, and POST does anything else. A GET and a PUT on the same path
+  read and write the same thing. Browsers send an `Origin` with every POST, PUT, PATCH, and
+  DELETE, so `requestRefusal` refuses one that another site's page sends; nothing refuses its
+  GETs.
 - **One kind of change per commit.** Keep structural moves separate from behavior changes, so a reviewer can read a move as a move.
 
 Necessary complexity stays; speculative complexity goes. A review finding that asks for more guards, options, or layers than these rules allow is a defect in the review.

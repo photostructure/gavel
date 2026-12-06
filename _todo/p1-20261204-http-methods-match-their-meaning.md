@@ -54,18 +54,19 @@ GET route fails it until the test gets a sample URL for it. The snapshot does no
 ownership record, so the integration test "saves a review it only read while another server
 owned it, once that server stops" covers that.
 
-Open for the maintainer: two GETs mark presence while the request stays open, which ends
-when it closes. The live socket's handshake marks a reviewer connected; browsers send it
+Allowed (00-9 A): two GETs mark presence while the request stays open, which ends
+when it closes, or a second later for `gavel wait`'s listener, so its badge stays steady
+between polls. The live socket's handshake marks a reviewer connected; browsers send it
 an `Origin`, so another site cannot open it. `GET /api/conversation/events?listener=…`,
 which `gavel wait` sends, shows "Agent listener attached" while it waits. Another site's
 page can hold one open, but only while the event log is empty: Claude's reviewer
-reproduced it, and the reviewer's first comment ends it. Either the AGENTS.md rule allows
-presence that lasts only while a request is open, or `gavel wait` moves its listener to a
-POST.
+reproduced it, and the reviewer's first comment ends it. The AGENTS.md rule allows presence
+that lasts only while a request is open, plus that second.
 
 ## Routes whose method or name would surprise a first-time caller
 
-Breaking changes are fine. Each is optional and independent of the token removal:
+Breaking changes are fine. 00-10 A chose the five renames below, in one commit after the
+token removal; `POST /api/diff` and the fallback selection stay as they are:
 
 - `POST /api/conversation/summary` writes what `GET /api/review-summary` reads. Proposed:
   `PUT /api/review-summary`.
@@ -95,15 +96,10 @@ Routes that already follow the rule: `GET /api/reviews/:name`, `POST /api/review
 `POST /api/conversation/status`, `POST /api/conversation/reply`. `POST /api/ship-it` is
 already slated for deletion in `p1-20261114-remove-backward-compat.md`.
 
-## Proposed rule for AGENTS.md
+## The rule in AGENTS.md
 
-Under "Design Principles", for the maintainer to approve:
-
-> **HTTP methods mean what RFC 9110 says.** GET and HEAD never change state, including
-> creating an empty record on first read. PUT replaces the resource at its path, DELETE
-> removes it, and POST does anything else. A GET and a PUT on the same path read and write
-> the same thing. Browsers send an `Origin` with every POST, PUT, PATCH, and DELETE, so
-> `requestRefusal` refuses one that another site's page sends; nothing refuses its GETs.
+"HTTP methods mean what RFC 9110 says", under "Design Principles", states the goal above for
+every session that works on gavel.
 
 ## Decisions
 
@@ -112,3 +108,10 @@ Under "Design Principles", for the maintainer to approve:
 - 00-8 A, read from Matthew's reply (2026-12-04): "follow standard HTTP methods and design
   a system that would be how casual observers would assume it would work". Reads never
   create state; no custom header.
+- 00-9 A, accepted as recommended (2026-12-05): the AGENTS.md rule allows presence that lasts
+  only while a GET stays open, plus the one-second grace `ReviewPresence.connectListener` gives
+  a listener between polls; `gavel wait` keeps its GET listener.
+- 00-10 A, accepted as recommended (2026-12-05): make the five renames listed above in one
+  commit after the token removal; `POST /api/diff` stays.
+- 00-13 A, accepted as recommended (2026-12-05): add the rule to AGENTS.md as the plan
+  quoted it, plus the presence exception from 00-9, in its own commit after the token removal.
