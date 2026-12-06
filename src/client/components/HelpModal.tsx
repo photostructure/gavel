@@ -226,7 +226,7 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
                     C
                   </kbd>
                 </div>
-                <span className="ui-value">Show/hide Conversation</span>
+                <span className="ui-value">Show Conversation</span>
               </div>
               <div className="flex justify-between text-sm">
                 <div className="flex items-center gap-1">

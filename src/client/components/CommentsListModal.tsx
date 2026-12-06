@@ -13,6 +13,7 @@ import {
 import { useHotkeys, useHotkeysContext } from 'react-hotkeys-hook';
 
 import type { CommentThread, DiffSelection } from '../../types/diff';
+import { MEDIA_QUERIES } from '../constants/breakpoints';
 import { CommentLinkContext, type FollowCommentLink } from '../contexts/CommentLinkContext';
 import { hasActiveTextSelection } from '../utils/domUtils';
 import { useDraftAnchors } from '../hooks/useCommentDrafts';
@@ -154,11 +155,16 @@ export function CommentsListModal({
   const [generalDraft, setGeneralDraft] = useState('');
   const commentRefs = useRef<(HTMLDivElement | null)[]>([]);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const generalComposerRef = useRef<HTMLDivElement>(null);
   const { enableScope, disableScope } = useHotkeysContext();
   useEffect(() => {
     if (!isOpen) return;
     const previous = document.activeElement;
-    dialogRef.current?.focus();
+    // On a touch screen, focusing the composer would raise the keyboard over the panel.
+    const composer = window.matchMedia(MEDIA_QUERIES.touch).matches
+      ? null
+      : generalComposerRef.current?.querySelector('textarea');
+    (composer ?? dialogRef.current)?.focus();
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
@@ -502,10 +508,10 @@ export function CommentsListModal({
               ' On a thread from another review, use the dot; clicking the thread opens that review.'}
           </p>
           <div className="mt-2 text-xs text-github-text-secondary">
-            <span className="font-mono">j/k</span> or <span className="font-mono">↑/↓</span> to
-            navigate • <span className="font-mono">Enter</span> to jump •{' '}
-            <span className="font-mono">d</span> to resolve/reopen •{' '}
-            <span className="font-mono">Esc</span> to close
+            Click outside the comment box, then: <span className="font-mono">j/k</span> or{' '}
+            <span className="font-mono">↑/↓</span> to navigate •{' '}
+            <span className="font-mono">Enter</span> to jump • <span className="font-mono">d</span>{' '}
+            to resolve/reopen • <span className="font-mono">Esc</span> to close
           </div>
         </div>
 
@@ -521,13 +527,15 @@ export function CommentsListModal({
               />
             )}
             {onAddGeneralComment && (
-              <div className="mb-6 border-b border-github-border pb-5">
+              <div ref={generalComposerRef} className="mb-6 border-b border-github-border pb-5">
                 <CommentForm
                   embedded
                   submitLabel="Send"
                   value={generalDraft}
                   onChange={setGeneralDraft}
                   dismissOnOutsideClick={false}
+                  // The open effect focuses this box after recording the element to refocus
+                  // on close; autoFocus would move focus first and lose that element.
                   autoFocus={false}
                   title="General comment or question"
                   placeholder="Comment or ask about this review…"

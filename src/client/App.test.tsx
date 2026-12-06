@@ -2449,14 +2449,20 @@ describe('App Component - Sidebar persistence', () => {
     await waitFor(() => expect(toggleButton).toHaveAttribute('aria-expanded', 'true'));
   });
 
-  it('toggles Conversation with Shift+C', async () => {
+  // Conversation opens with focus in its comment box, which takes a second Shift+C as text.
+  it('opens Conversation with Shift+C and closes it with Escape from its comment box', async () => {
     renderApp();
     await screen.findByRole('button', { name: 'Conversation' });
 
     fireEvent.keyDown(document.body, { key: 'C', code: 'KeyC', shiftKey: true });
     expect(await screen.findByRole('dialog', { name: /Conversation/ })).toBeInTheDocument();
+    const composer = screen.getByPlaceholderText('Comment or ask about this review…');
+    expect(composer).toHaveFocus();
 
-    fireEvent.keyDown(document.body, { key: 'C', code: 'KeyC', shiftKey: true });
+    fireEvent.keyDown(composer, { key: 'C', code: 'KeyC', shiftKey: true });
+    expect(screen.getByRole('dialog', { name: /Conversation/ })).toBeInTheDocument();
+
+    fireEvent.keyDown(composer, { key: 'Escape', code: 'Escape' });
     expect(screen.queryByRole('dialog', { name: /Conversation/ })).toBeNull();
   });
 

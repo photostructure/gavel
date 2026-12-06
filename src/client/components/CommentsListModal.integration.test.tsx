@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
@@ -85,6 +85,8 @@ describe('Conversation keyboard navigation', () => {
     const onNavigate = vi.fn();
     render(<TriggerHarness onNavigate={onNavigate} onAddGeneralComment={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Open conversation' }));
+    await user.click(screen.getByRole('heading', { name: 'Conversation' }));
+    expect(screen.getByRole('dialog')).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -114,13 +116,40 @@ describe('Conversation keyboard navigation', () => {
     expect(screen.getByText('2 of 3 threads')).toBeInTheDocument();
   });
 
-  it('opens with navigation available instead of focusing the composer', async () => {
+  it('opens with focus in the general composer', async () => {
     const user = userEvent.setup();
     render(<KeyboardHarness />);
-    expect(generalComposer().getByRole('textbox')).not.toHaveFocus();
+    expect(generalComposer().getByRole('textbox')).toHaveFocus();
     await user.keyboard('j');
-    expect(screen.getByText('2 of 3 threads')).toBeInTheDocument();
-    expect(generalComposer().getByRole('textbox')).toHaveValue('');
+    expect(generalComposer().getByRole('textbox')).toHaveValue('j');
+    expect(screen.getByText('1 of 3 threads')).toBeInTheDocument();
+  });
+
+  // Focusing a text box on a touch screen raises the on-screen keyboard over the panel.
+  it('opens on a touch screen with focus on the panel, not the composer', () => {
+    const touchPoints = vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5);
+    try {
+      render(<KeyboardHarness />);
+      expect(screen.getByRole('dialog')).toHaveFocus();
+    } finally {
+      touchPoints.mockRestore();
+    }
+  });
+
+  it('opens on a requested thread with focus on its message, not the composer', async () => {
+    render(
+      <HotkeysProvider initiallyActiveScopes={['global']}>
+        <CommentsListModal
+          {...props}
+          comments={threads}
+          focusThreadId="B"
+          onToggleThreadResolved={vi.fn()}
+        />
+      </HotkeysProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Thread B').closest('[data-comment-message-id]')).toHaveFocus(),
+    );
   });
 });
 
