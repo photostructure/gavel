@@ -23,7 +23,7 @@ import { LIVE_OTHER_SERVER, LIVE_RESTARTED, type LiveServerMessage } from '../ty
 import { WebSocket } from 'ws';
 import { FileWatcherService } from './file-watcher.js';
 import { firstPort, nextPort } from './server-port.js';
-import { allowedHostNames } from './server.js';
+import { allowedHostNames, clientSnapshot } from './server.js';
 import type { CommentImport, DiffCommentThread, DiffResponse } from '../types/diff.js';
 import type {
   ConversationStreamEvent,
@@ -2318,22 +2318,35 @@ describe('Server Integration Tests', () => {
       expect(html).toContain('gavel development mode');
     });
 
-    it('serves static files in production mode', async () => {
-      process.env.NODE_ENV = 'production';
+    it('keeps serving the client files it read at startup after a build replaces them', async () => {
+      const clientDir = mkdtempSync(join(tmpdir(), 'gavel-client-'));
+      const app = express();
+      let listener: Server | undefined;
+      try {
+        await fs.mkdir(join(clientDir, 'assets'));
+        await fs.writeFile(join(clientDir, 'index.html'), '<p>old page</p>');
+        await fs.writeFile(join(clientDir, 'assets', 'old.js'), 'old();');
+        app.use(await clientSnapshot(clientDir));
+        listener = await new Promise<Server>((done) => {
+          const started = app.listen(0, '127.0.0.1', () => done(started));
+        });
+        const base = `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
 
-      const result = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9050,
-      });
-      servers.push(result.server);
+        await fs.writeFile(join(clientDir, 'index.html'), '<p>new page</p>');
+        await fs.rm(join(clientDir, 'assets', 'old.js'));
+        await fs.writeFile(join(clientDir, 'assets', 'new.js'), 'new();');
 
-      // In production, it should try to serve static files
-      // This might 404 if dist/client doesn't exist, but that's expected
-      const response = await fetch(`http://localhost:${result.port}/`);
-
-      // We don't expect a specific response since dist/client may not exist
-      // But the server should not crash
-      expect([200, 404]).toContain(response.status);
+        const page = await rawFetch(`${base}/?review=albums-plan`);
+        expect(page.headers.get('content-type')).toMatch(/^text\/html/);
+        expect(await page.text()).toBe('<p>old page</p>');
+        const script = await rawFetch(`${base}/assets/old.js`);
+        expect(script.headers.get('content-type')).toMatch(/^text\/javascript/);
+        expect(await script.text()).toBe('old();');
+        expect((await rawFetch(`${base}/assets/new.js`)).status).toBe(404);
+      } finally {
+        listener?.close();
+        rmSync(clientDir, { recursive: true, force: true });
+      }
     });
 
     it('returns 404 for unknown paths in production mode', async () => {

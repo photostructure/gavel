@@ -39,10 +39,10 @@ Next: task 1 (in-process compat), one commit per item. Task 2's thread-copy item
 
 - Before the difit-to-gavel rename (ec44ff7) and 318ce1b, gavel had settings migrations.
   They are gone: no `DIFIT_*` variables, no `difit-` storage keys, no `.git/difit` reads.
-- The only way a page and a server run different builds, apart from `pnpm dev`, is a
-  server left running across `pnpm build`: `express.static` (in `startServer`, server.ts) serves the
-  new `dist/client` to the old server's page. The access token is per user, not per
-  launch, so it does not stop this.
+- A server serves the `dist/client` that `clientSnapshot` (server.ts) read at startup, so a
+  later `pnpm build` no longer reaches its tabs. A page and a server still run different
+  builds under `pnpm dev`, and while a tab left open talks to a newer server that took its
+  port. The access token is per user, not per launch, so it does not stop this.
 - Saved reviews expire: `vacuum()` (review-store.ts, run from `startServer` in server.ts) deletes
   records untouched for 90 days (7 days until `REVIEW_RETENTION_MS` changed on 2026-11-21).
   Browser records never expire, because

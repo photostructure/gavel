@@ -17,7 +17,9 @@ The launcher serves its checkout's existing `dist/`. To verify the build, run
 for both `commit` and `diffHash`; both must match. If `diffHash` is `null`, verify
 **About → Uncommitted changes: None**; **Built from commit** shows the commit.
 These values cover Vite's input; `pnpm build` compiles `dist/cli` first, but a lone
-`vite build` leaves `dist/cli` unchecked.
+`vite build` leaves `dist/cli` unchecked. A running server keeps serving the client it
+read at startup, so after a build, launch a new server instead of reusing an older one;
+the grep check covers only the build on disk.
 
 For routine review, reuse a server or launch with `--background`. Share its URL,
 record pending work, and end the turn. Handle delivered events or read the named

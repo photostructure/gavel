@@ -85,6 +85,8 @@ beforeAll(async () => {
   const files: string[] = [];
   for (const folder of ['cli', 'server', 'types', 'utils']) files.push(...(await sources(folder)));
   compile(files);
+  // The server reads its client files at startup; these tests never request them.
+  await mkdir(join(directory, 'dist/client'));
   entrypoint = join(directory, 'dist/cli/index.js');
   // Hook Git variables must not redirect fixture setup into the caller's repository.
   const fixtureEnvironment = {

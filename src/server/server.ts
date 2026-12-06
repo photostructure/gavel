@@ -4,7 +4,8 @@ import { createHash, randomUUID, timingSafeEqual } from 'crypto';
 import { type Server } from 'http';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import { hostname } from 'os';
-import { join, dirname, isAbsolute, resolve, sep } from 'path';
+import { readdir, readFile } from 'node:fs/promises';
+import { join, dirname, extname, isAbsolute, relative, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 
 import express, { type Express, type ErrorRequestHandler } from 'express';
@@ -2463,8 +2464,7 @@ export async function startServer(options: ServerOptions): Promise<{
 
   if (isProduction) {
     // Find client files relative to the CLI executable location
-    const distPath = join(__dirname, '..', 'client');
-    app.use(express.static(distPath));
+    app.use(await clientSnapshot(join(__dirname, '..', 'client')));
   } else {
     app.get('/', (_req, res) => {
       res.send(`
@@ -2855,4 +2855,27 @@ async function startServerWithFallback(
       }
     });
   });
+}
+
+/**
+ * Serves the files under `directory` as they were when this was called. A build that rewrites
+ * `dist/` while a server runs would otherwise hand that server's tabs a page calling routes the
+ * running code lacks, and take away the lazily loaded chunks of pages already open.
+ */
+export async function clientSnapshot(directory: string): Promise<express.RequestHandler> {
+  const files = new Map<string, Buffer>();
+  for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    files.set(`/${relative(directory, path).split(sep).join('/')}`, await readFile(path));
+  }
+  return (req, res, next) => {
+    const path = req.path === '/' ? '/index.html' : req.path;
+    const body = req.method === 'GET' || req.method === 'HEAD' ? files.get(path) : undefined;
+    if (body === undefined) {
+      next();
+      return;
+    }
+    res.type(extname(path)).send(body);
+  };
 }

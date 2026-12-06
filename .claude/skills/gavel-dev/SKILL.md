@@ -38,6 +38,9 @@ the current tree; `pnpm build` compiles `dist/cli` just before it, but a lone
 the build, possibly only another session's edit. A build without those rows is a
 release build or predates them.
 Otherwise run `pnpm build` in the chosen checkout before opening human review.
+A running server keeps serving the client it read at startup, so after a build, launch a
+new server instead of adding the review to an older one; the grep check covers only the
+build on disk.
 Report build failures as failures, not as the user being away.
 
 Launch from the reviewed Git root, with the shared skill's targets and flags:
