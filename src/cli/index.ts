@@ -25,7 +25,6 @@ import { inboxTargetFromEnv } from '../server/session-inbox.js';
 import { detectAgentSession, readAgentSessionName } from './agent-session.js';
 import { createCommentCommand } from './comment.js';
 import { createApprovalCommand } from './approval.js';
-import { createIdleCommand } from './idle.js';
 import { createPendingCommand } from './pending.js';
 import { createSchemaCommand } from './schema.js';
 import { serverFetch } from './server-url.js';
@@ -127,7 +126,6 @@ program
   .addCommand(createCommentCommand())
   .addCommand(createReviewCommand())
   .addCommand(createWaitCommand())
-  .addCommand(createIdleCommand())
   .addCommand(createPendingCommand())
   .addCommand(createApprovalCommand())
   .argument(
