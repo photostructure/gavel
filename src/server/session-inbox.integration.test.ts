@@ -5,7 +5,7 @@ import { createServer as createHttpServer, request as httpRequest } from 'node:h
 import { devNull, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { fetch, startServer, TEST_ACCESS_TOKEN } from './test-access-token.js';
+import { fetch } from 'undici';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConversationSnapshot } from '../types/conversation.js';
@@ -15,6 +15,7 @@ import { DiffMode } from '../types/watch.js';
 
 import { captureWorkingTree } from './review-capture.js';
 import { localControlFetch, localControlPath } from './local-control.js';
+import { startServer } from './server.js';
 
 describe('pushing review activity to the owning session', () => {
   let root: string;
@@ -66,7 +67,6 @@ describe('pushing review activity to the owning session', () => {
       id,
       path,
       JSON.stringify(body),
-      TEST_ACCESS_TOKEN,
       AbortSignal.timeout(2000),
     );
     expect(response.status).toBe(status);

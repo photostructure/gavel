@@ -3,41 +3,39 @@
 To review from a phone or another computer, put gavel behind an HTTPS proxy or
 tunnel on the machine that holds the repository.
 
-## What the access token protects
+## What protects a review
 
-Every request for review data needs the access token from the launch link
-(`#gavel-token=…`, also kept in `~/.gavel/access-token`, or `$GAVEL_CONFIG_DIR/access-token`
-when that is set). Without it, a browser sees an
-access screen and `/api` answers 401. The token is 128 random bits, all of your gavel
-servers share it, and it lasts until you delete that file and restart them. Anyone who
-gets a launch link, say from a chat log, a screenshot, or shell history, can read and act
-on every review you serve until then. To make a leaked link useless to anyone who cannot
-sign in, put a login in front of gavel: [Tailscale Serve](#tailscale-serve), a
+gavel keeps web pages on other sites out. It answers only to IP addresses, `localhost`,
+the host name given with `--host`, and names passed with `--allow-host`, so a web page
+that uses DNS rebinding to reach gavel's port gets a 403. It refuses requests whose
+`Origin` header names another site, which browsers send with every request that changes
+a review and with the live-update connection, and forbids other sites to frame the review
+page. A request without an `Origin`, such as an `<img>` on another site, only reads, and
+the browser does not show that site the answer. A link on another site still opens a
+review.
+
+gavel has no login: anyone who can reach a server's address can read every review on it
+and use its controls, including **Approve**. Bind the default loopback address, 127.0.0.1,
+or an address on a network you trust. To review from anywhere else, put a login in front
+of gavel: [Tailscale Serve](#tailscale-serve), a
 [Cloudflare Quick Tunnel](#cloudflare-quick-tunnel), or
 [Cloudflare Tunnel and Access](#cloudflare-tunnel-and-access).
 
-The token controls network access; gavel does not isolate reviews from other OS users
-on the same workstation. Those users may be able to read a browser launch URL in process
-arguments. After a server stops, another local process can reuse its port and receive a
-token from an open tab's retries, or read the origin's browser storage after a reload.
-Deleting the token file does not revoke the copy held by a running server: stop every
-server when rotating it.
+gavel does not isolate reviews from other OS users or processes on the same workstation:
+any of them can connect to a server's port, including on 127.0.0.1.
 The same OS-account boundary applies to Windows named pipes: an SMB client with pipe-write
-permission can reach the control pipe. Possessing the gavel token alone does not grant that
-OS permission.
+permission can reach the control pipe.
 
 ## What the proxy must do
 
-- Serve HTTPS. The token travels in the `X-Gavel-Token` header of every API request
-  and in the query string of image, video, and `/api/live` requests, so plain HTTP
-  exposes it to the network.
+- Serve HTTPS. Requests carry the diff, comments, and verdicts, so plain HTTP exposes
+  them to the network.
 - Proxy the built server, which serves both the UI and `/api`, at the root of one
   origin. The `pnpm dev` server is not a target.
 - Pass WebSocket upgrades on `/api/live`, which carries live updates and presence.
-- Not cache `/api/*`, and not log query strings.
+- Not cache `/api/*`.
 - Forward the host name the browser asked for, and start gavel with `--allow-host` and
-  that name. gavel answers only to IP addresses, `localhost`, and names passed with
-  `--allow-host`, so a web page that DNS rebinding points at gavel's port gets a 403.
+  that name, which gavel otherwise refuses with a 403.
 
 Start the server on the repository machine with `--keep-alive`, so a dropped browser
 connection does not end the review:
@@ -51,18 +49,17 @@ agent session that launched it, or from the repository alone when you start it f
 terminal, and takes the next free port when that one is busy. Point the proxy at the
 port in the launch link it prints. A restart for the same repository and session
 usually gets the same port, but another agent session gets another port, so check each
-new launch link: every gavel server accepts the same token, so a proxy left on an old
-port serves that server's review without an error. Tailscale Serve and a named Cloudflare
+new launch link: a proxy left on an old port serves whatever gavel server now runs
+there. Tailscale Serve and a named Cloudflare
 Tunnel name their port once, so start gavel on it with `--port <port>`. gavel takes the
 next port when that one is busy, and a server holds reviews of only the repository it
 started in. Add that repository's later reviews to it as tabs, and stop it before you
 start a server on that port for another repository.
 
-Open the proxy's origin with the launch link's query and token fragment: for
-`http://127.0.0.1:<port>/?review=parser-fix#gavel-token=<token>`, open
-`https://review.example.com/?review=parser-fix#gavel-token=<token>`. The browser
-remembers the token for that origin. Agent commands keep talking to 127.0.0.1 on the
-repository machine.
+Open the proxy's origin with the launch link's query: for
+`http://127.0.0.1:<port>/?review=parser-fix`, open
+`https://review.example.com/?review=parser-fix`. Agent commands keep talking to 127.0.0.1
+on the repository machine.
 
 Run agent-owned `gavel review create` and `gavel pending` on the repository machine.
 They assign feedback to an agent session through a local socket. Review access over HTTP,
@@ -82,8 +79,8 @@ gavel . --no-open --keep-alive --port 4966 --allow-host speedy.example.ts.net
 
 With `--bg`, the route stays, across reboots too, until `tailscale serve reset` removes
 it; `tailscale serve status` shows it. Open `https://speedy.example.ts.net/` with the
-launch link's query and token fragment. Use `tailscale serve`, not `tailscale funnel`: Funnel
-publishes the port to the internet with no login.
+launch link's query. Use `tailscale serve`, not `tailscale funnel`: Funnel publishes the
+port to the internet with no login.
 
 ## Cloudflare Quick Tunnel
 
@@ -132,17 +129,18 @@ https://10-1-1-24.local-ip.sh:8443 {
 ```
 
 Run `caddy run --config Caddyfile`, start gavel with `--allow-host 10-1-1-24.local-ip.sh`,
-and allow the reviewing device to reach port 8443.
+and allow the reviewing device to reach port 8443. Caddy adds no login, so any device that
+reaches port 8443 can use your reviews: use this only on a LAN you trust.
 `tls internal` uses Caddy's local CA, so install and trust its root certificate on each
 reviewing device, or configure a certificate they already trust with Caddy's
 [`tls` directive](https://caddyserver.com/docs/caddyfile/directives/tls).
 local-ip.sh also publishes a wildcard certificate, but its private key is public, so it
-does not keep the token private.
+does not keep the review traffic private.
 
 ## Check the setup
 
-Open the HTTPS page with no certificate warning, adding the token fragment on the first
-visit. Choose **Copy prompt** from a comment's ⋯ menu and paste it into a text editor.
+Open the HTTPS page with no certificate warning. Choose **Copy prompt** from a comment's ⋯
+menu and paste it into a text editor.
 Add a comment from the remote browser, and confirm that the agent's reply appears
 without a refresh.
 

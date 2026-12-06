@@ -33,7 +33,7 @@ function startVite(cliServerUrl) {
     env: {
       ...process.env,
       VITE_GAVEL_API_URL: serverUrl.origin,
-      ...(openBrowser ? { GAVEL_VITE_OPEN_PATH: `/${serverUrl.search}${serverUrl.hash}` } : {}),
+      ...(openBrowser ? { GAVEL_VITE_OPEN_PATH: `/${serverUrl.search}` } : {}),
     },
   });
   viteProcess.stdout.on('data', writeStderr);

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 
 import type { DiffResponse } from '../../types/diff';
-import { apiFetch } from '../utils/accessToken';
 
 type Delta = NonNullable<DiffResponse['delta']>;
 
@@ -23,7 +22,7 @@ export function useCaptureDelta(
     const params = new URLSearchParams({ review, since: String(since) });
     void (async () => {
       try {
-        const response = await apiFetch(`/api/diff?${params}`, { signal: controller.signal });
+        const response = await fetch(`/api/diff?${params}`, { signal: controller.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const { delta } = (await response.json()) as DiffResponse;
         setState({ key, delta });

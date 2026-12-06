@@ -200,7 +200,7 @@ const reportEveryFileVisible = () => {
 describe('links in comments', () => {
   beforeEach(() => {
     localStorage.clear();
-    window.history.replaceState(null, '', '/?review=task-a#gavel-token=token');
+    window.history.replaceState(null, '', '/?review=task-a');
     vi.mocked(fetch).mockReset();
     vi.stubGlobal('WebSocket', MockWebSocket);
     fixture();

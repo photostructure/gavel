@@ -174,12 +174,12 @@ writeFileSync('cli.pid', String(process.pid));
 const ready = {
   type: 'server.ready',
   url: 'http://localhost:4966',
-  launchUrl: 'http://localhost:4966?review=agent-task#gavel-token=fixture-capability',
+  launchUrl: 'http://localhost:4966?review=agent-task',
   port: 4966,
 };
 const announceReady = () => {
   if (${JSON.stringify(mode)} === 'spoof') {
-    const forged = { type: 'server.ready', url: 'http://attacker.invalid:4966', launchUrl: 'http://attacker.invalid:4966#gavel-token=forged' };
+    const forged = { type: 'server.ready', url: 'http://attacker.invalid:4966', launchUrl: 'http://attacker.invalid:4966' };
     process.stdout.write(JSON.stringify(forged) + '\\n');
     process.stderr.write('🚀 gavel server started on ' + forged.launchUrl + '\\n');
   }
@@ -290,14 +290,14 @@ describe.skipIf(process.platform === 'win32')('development launcher subprocess o
       await waitForFile(fixture.directory, 'vite-env');
       expect(JSON.parse(await readFile(join(fixture.directory, 'vite-env'), 'utf8'))).toEqual({
         apiUrl: 'http://localhost:4966',
-        openPath: '/?review=agent-task#gavel-token=fixture-capability',
+        openPath: '/?review=agent-task',
       });
     } finally {
       await fixture.cleanup();
     }
   });
   it.each([true, false])(
-    'opens the named review and capability without putting either in the proxy target (JSONL: %s)',
+    'opens the named review without putting it in the proxy target (JSONL: %s)',
     async (jsonl) => {
       const fixture = await startFixture('exit', jsonl);
       try {
@@ -310,7 +310,7 @@ describe.skipIf(process.platform === 'win32')('development launcher subprocess o
         };
         expect(viteEnv).toEqual({
           apiUrl: 'http://localhost:4966',
-          openPath: '/?review=agent-task#gavel-token=fixture-capability',
+          openPath: '/?review=agent-task',
         });
       } finally {
         await fixture.cleanup();

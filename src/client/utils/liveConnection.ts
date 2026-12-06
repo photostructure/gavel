@@ -7,7 +7,6 @@ import {
 } from '../../types/live';
 import { createId } from '../../utils/createId';
 
-import { withAccessTokenQuery } from './accessToken';
 import { resolveServerUrl } from './serverUrl';
 
 export interface LiveListener {
@@ -60,7 +59,7 @@ function liveUrl(): string {
     if (reloadFor.agentSessionId) query.set('session', reloadFor.agentSessionId);
   }
   url.search = query.toString();
-  return withAccessTokenQuery(url.toString());
+  return url.toString();
 }
 
 function reportVisibility() {

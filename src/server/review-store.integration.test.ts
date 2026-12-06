@@ -14,7 +14,7 @@ import {
 import { devNull, hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { fetch, startServer } from './test-access-token.js';
+import { fetch } from 'undici';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConversationSnapshot, ReviewApproval, ReviewSummary } from '../types/conversation.js';
@@ -33,6 +33,7 @@ import {
   type ReviewOwner,
   type SavedReview,
 } from './review-store.js';
+import { startServer } from './server.js';
 
 const now = '2026-11-07T12:00:00.000Z';
 const message = 'fix: keep approvals across restarts';

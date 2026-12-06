@@ -1,5 +1,4 @@
 import type { DiffSide, LineNumber } from '../../types/diff';
-import { ACCESS_TOKEN_PARAM } from '../../utils/accessToken';
 
 // Links in comment bodies that move around gavel: the query names a named review
 // (`?review=api-split`), and the fragment names a place in the review (`#thread=tour-2`,
@@ -37,7 +36,7 @@ function parsePlace(fragment: string): CommentLinkPlace | { error: string } | nu
   const params = new URLSearchParams(fragment);
   if (!PLACE_KEYS.some((key) => params.has(key))) return null;
   for (const key of params.keys()) {
-    if (key !== ACCESS_TOKEN_PARAM && !(PLACE_KEYS as readonly string[]).includes(key))
+    if (!(PLACE_KEYS as readonly string[]).includes(key))
       return { error: `${CANNOT} it has an unknown part, "${key}".` };
   }
   const thread = params.get('thread');

@@ -1,8 +1,6 @@
 import { InvalidArgumentError } from 'commander';
 
-import { loadAccessToken } from '../server/access-token.js';
 import { localControlFetch } from '../server/local-control.js';
-import { ACCESS_TOKEN_HEADER } from '../utils/accessToken.js';
 
 export function parseServerPort(value: string): number {
   const port = Number(value);
@@ -24,18 +22,14 @@ export function serverUrl(host: string, port: number, path: string): string {
   }
 }
 
-/** `fetch` from a companion command, carrying this user's access token. */
+/** `fetch` from a companion command. */
 export function serverFetch(
   host: string,
   port: number,
   path: string,
-  init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {},
-  accessToken: string = loadAccessToken(),
+  init: RequestInit = {},
 ): Promise<Response> {
-  return fetch(serverUrl(host, port, path), {
-    ...init,
-    headers: { ...init.headers, [ACCESS_TOKEN_HEADER]: accessToken },
-  });
+  return fetch(serverUrl(host, port, path), init);
 }
 
 /** Discover an instance over HTTP, but send agent ownership only over its local socket. */
@@ -46,9 +40,8 @@ export async function localServerFetch(
   body: string,
   signal: AbortSignal,
 ): Promise<Response> {
-  const token = loadAccessToken();
-  const discovery = await serverFetch(host, port, '/api/local-control', { signal }, token);
+  const discovery = await serverFetch(host, port, '/api/local-control', { signal });
   if (!discovery.ok) return discovery;
   const { id } = (await discovery.json()) as { id: string };
-  return localControlFetch(id, path, body, token, signal);
+  return localControlFetch(id, path, body, signal);
 }

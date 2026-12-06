@@ -96,8 +96,7 @@ Defects the audit found are in their own placeholder TPPs and do not wait for th
   knip counts imports from tests as use, and it cannot see unused fields of a returned
   object, class methods, or interface members.
 - The repo convention for test-only modules that sit in `src/` is `*.testing.ts`
-  (`src/client/utils/liveConnection.testing.ts`) or a `test-*.ts` file
-  (`src/server/test-access-token.ts`). Check that knip accepts a new one.
+  (`src/client/utils/liveConnection.testing.ts`). Check that knip accepts a new one.
 - Upstream (`UPSTREAM.md`): after the splits, upstream difit patches to `App.tsx` and
   `server.ts` no longer apply mechanically. The fork already re-implements upstream items
   case by case, so this changes how an item is ported, not whether.

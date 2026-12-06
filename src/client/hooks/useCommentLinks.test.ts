@@ -47,10 +47,10 @@ function setup(overrides: { threads?: CommentThread[]; jumps?: boolean } = {}) {
 }
 
 describe('useCommentLinks', () => {
-  beforeEach(() => window.history.replaceState(null, '', '/?review=here#gavel-token=k'));
+  beforeEach(() => window.history.replaceState(null, '', '/?review=here'));
   afterEach(() => window.history.replaceState(null, '', '/'));
 
-  it('jumps to a thread in the same history entry, leaving the access token out', () => {
+  it('jumps to a thread in the same history entry', () => {
     const { result, calls } = setup();
     const before = window.history.length;
     act(() => result.current.follow('#thread=t2', {}));

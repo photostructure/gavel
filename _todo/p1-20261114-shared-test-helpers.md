@@ -30,8 +30,7 @@ Next: task 1.
 ## Required reading
 
 - `AGENTS.md`, `p1-20261114-refactor-arc.md`
-- `src/server/test-access-token.ts` and `src/client/utils/liveConnection.testing.ts`
-  (existing test-only modules in `src/`)
+- `src/client/utils/liveConnection.testing.ts` (the existing test-only module in `src/`)
 - `p3-20261110-git-env-config-isolation.md` (same Git environment
   question as task 1)
 - `p1-20261114-agent-updates-render-count-flake.md` (how the render-count tests in
@@ -77,10 +76,9 @@ Next: task 1.
 
 1. **Server fixture repo and request helper.** Add `createFixtureRepo()` returning
    `{root, git, cleanup}`, `requestJson(running, path, {body, method, status})`, and a
-   `lineThread(id)` factory in `src/server/test-access-token.ts`, renamed to
-   `src/server/test-server.ts` in the same commit. It already wraps `startServer` and
-   `fetch` for tests; 8 files import it. Replace the copies in review-ops, named-reviews,
-   review-store, live-approval, committed-summary and session-inbox integration tests,
+   `lineThread(id)` factory in a new `src/server/test-server.ts`. Replace the copies in
+   review-ops, named-reviews, review-store, live-approval, committed-summary and
+   session-inbox integration tests,
    approval.test.ts, unapply.test.ts, review-capture.test.ts (the `git` helper in its
    "read-only working tree captures" block plus the inline `git('-C', …, 'init')` calls in
    its submodule tests), git-client.test.ts, git-diff.capture.test.ts,

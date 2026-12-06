@@ -964,7 +964,6 @@ describe('App Component - Clear Comments Functionality', () => {
 
       expect(vi.mocked(global.fetch)).toHaveBeenCalledWith(
         `/api/comments-json?base=${mockDiffResponse.baseCommitish}&target=HEAD`,
-        undefined,
       );
     });
   });
@@ -1246,7 +1245,7 @@ describe('App Component - Editor launch', () => {
   ])('sends only the file and line $name', async ({ navigateToAnchor }) => {
     vi.clearAllMocks();
     mockComments = [];
-    window.history.replaceState({}, '', '/#gavel-token=test-capability');
+    window.history.replaceState({}, '', '/');
     mockFetch({
       ...mockDiffResponse,
       files: [
@@ -1289,7 +1288,6 @@ describe('App Component - Editor launch', () => {
         '/api/open-in-editor',
         expect.objectContaining({
           method: 'POST',
-          headers: expect.objectContaining({ 'X-Gavel-Token': 'test-capability' }),
           body: JSON.stringify({ filePath: mockDiffResponse.files[0]!.path, line: 1 }),
         }),
       );
@@ -2565,11 +2563,11 @@ describe('App Component - Review navigation', () => {
     mockConfirm.mockReturnValue(false);
   });
 
-  it('loads a bookmarked comparison, preserves other query parameters, and drops the token', async () => {
+  it('loads a bookmarked comparison and preserves other query parameters', async () => {
     window.history.replaceState(
       { retained: true },
       '',
-      '/?base=chosen-base&target=chosen-tip&baseMode=merge-base&retained=yes#gavel-token=fixture',
+      '/?base=chosen-base&target=chosen-tip&baseMode=merge-base&retained=yes',
     );
     mockFetch({
       ...mockDiffResponse,
@@ -2593,7 +2591,6 @@ describe('App Component - Review navigation', () => {
       expect(new URLSearchParams(window.location.search).get('base')).toBe('chosen-base'),
     );
     expect(new URLSearchParams(window.location.search).get('retained')).toBe('yes');
-    expect(window.location.hash).toBe('');
     expect(window.history.state).toMatchObject({ retained: true });
   });
 

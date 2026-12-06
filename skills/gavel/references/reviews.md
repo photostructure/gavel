@@ -70,13 +70,12 @@ matches only whole-commit patches.
 ## Detached servers
 
 `--background` detaches without opening a browser or streaming stdout. Share the
-`url` in its `server.background` record, keeping its `#gavel-token=…` fragment;
-recover state through snapshots. It cannot read a named patch from stdin: launch
-unnamed on `HEAD --background --keep-alive` without `--comment`,
-`--commit-message`, or `--why`. Then create the named review from stdin, add
-comments and summary, and put the `review` query before the fragment:
-`<url origin>/?review=<name>#gavel-token=<token>`. This keeps the bootstrap from
-becoming a review tab.
+`url` in its `server.background` record; recover state through snapshots. It
+cannot read a named patch from stdin: launch unnamed on
+`HEAD --background --keep-alive` without `--comment`, `--commit-message`, or
+`--why`. Then create the named review from stdin, add comments and summary, and
+share `<url origin>/?review=<name>`. This keeps the bootstrap from becoming a
+review tab.
 
 ## Refresh a capture
 

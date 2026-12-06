@@ -19,7 +19,6 @@ import {
 import { PreviewModeTabs, type PreviewMode } from './PreviewModeTabs';
 import { TextDiffViewer } from './TextDiffViewer';
 import type { DiffViewerBodyProps } from './types';
-import { apiFetch } from '../utils/accessToken';
 
 type PreviewLineType = 'add' | 'delete' | 'context';
 
@@ -490,7 +489,7 @@ const buildSourceLines = (text: string, type: PreviewLineType): NotebookSourceLi
 const isFetchableRef = (ref?: string): ref is string => Boolean(ref && ref !== 'stdin');
 
 const fetchNotebookContent = async (url: string): Promise<string | null> => {
-  const response = await apiFetch(url);
+  const response = await fetch(url);
   if (!response.ok) return null;
   return response.text();
 };

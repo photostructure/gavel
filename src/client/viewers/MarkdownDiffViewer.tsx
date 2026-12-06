@@ -21,7 +21,6 @@ import {
 import { PreviewModeTabs, type PreviewMode } from './PreviewModeTabs';
 import { TextDiffViewer } from './TextDiffViewer';
 import type { DiffViewerBodyProps } from './types';
-import { apiFetch } from '../utils/accessToken';
 
 type PreviewBlockType = 'add' | 'delete' | 'change' | 'context';
 
@@ -773,7 +772,7 @@ export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
 
     const fetchBlob = async (url: string | null): Promise<string | null> => {
       if (!url) return null;
-      const response = await apiFetch(url);
+      const response = await fetch(url);
       if (!response.ok) {
         throw new Error(`Failed to fetch preview: ${response.statusText}`);
       }

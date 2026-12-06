@@ -35,8 +35,8 @@ answer without asking again.
 - For uncommitted edits in a shared checkout from a named review: use the digest of the
   last capture you sent, `capture.patchDigest` in your launch's `server.ready` record or
   `patchDigest` in the JSON your latest `review create` or `review update` printed. Never
-  take it from a dry run without `--patch-digest`, a snapshot, or the page: anyone with the
-  page's token can replace the capture, and those report the newest one. If you no longer
+  take it from a dry run without `--patch-digest`, a snapshot, or the page: anyone who can
+  reach the server can replace the capture, and those report the newest one. If you no longer
   have that output, do not unapply: say so and ask how to revert. Put the output of
   `<gavel-command> review unapply <name> --dry-run --patch-digest <your digest>` in your
   question. On a yes, run `review unapply <name> --patch-digest <your digest>`. It runs

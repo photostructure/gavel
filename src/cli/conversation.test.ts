@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCommentCommand } from './comment.js';
 import { readStdin, detectStdinSource } from './utils.js';
-import { loadAccessToken } from '../server/access-token.js';
 
 vi.mock('./utils.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./utils.js')>()),
@@ -319,7 +318,7 @@ describe('conversation commands', () => {
       'http://127.0.0.1:4966/api/conversation/reply',
       expect.objectContaining({
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Gavel-Token': loadAccessToken() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(reply),
       }),
     );

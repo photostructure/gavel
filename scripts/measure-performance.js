@@ -106,8 +106,6 @@ async function startGavelServer(size, options = {}) {
       const output = data.toString().trim();
       log(`  Server output: ${output}`, colors.cyan);
 
-      // server.ready's launchUrl carries the access token, under whatever fragment name the
-      // build under test uses; without it a current build shows only an access screen.
       const launchMatch = output.match(/"launchUrl":"([^"]+)"/);
       if (launchMatch) resolve(launchMatch[1]);
     });

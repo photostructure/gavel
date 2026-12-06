@@ -17,7 +17,6 @@ import type { ReviewCapture } from '../types/review.js';
 import { createReviewCommand, resolveNamedReview, validateReviewName } from './review.js';
 import { findSavedCapture, revertCapture, type RevertResult } from './unapply.js';
 import { detectStdinSource, readStdin } from './utils.js';
-import { loadAccessToken } from '../server/access-token.js';
 import { localControlFetch } from '../server/local-control.js';
 
 vi.mock('../server/local-control.js', () => ({ localControlFetch: vi.fn() }));
@@ -263,7 +262,7 @@ describe('named review CLI', () => {
       'http://127.0.0.1:4983/api/reviews',
       expect.objectContaining({
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Gavel-Token': loadAccessToken() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'task-b', capture, inbox: null }),
       }),
     );
@@ -280,7 +279,7 @@ describe('named review CLI', () => {
     await run('create', 'task-b', '--port', '4983');
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       'http://127.0.0.1:4983/api/local-control',
-      expect.objectContaining({ headers: { 'X-Gavel-Token': loadAccessToken() } }),
+      expect.anything(),
     );
     const body = JSON.parse(vi.mocked(localControlFetch).mock.calls[0]![2]) as { inbox: unknown };
     expect(body.inbox).toEqual({ kind: 'codex', sessionId, home: '/home/test/.codex' });
@@ -325,7 +324,7 @@ describe('named review CLI', () => {
       'http://10.1.1.24:4983/api/reviews/task/rename',
       expect.objectContaining({
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Gavel-Token': loadAccessToken() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'better' }),
       }),
     );
@@ -414,7 +413,7 @@ describe('named review CLI', () => {
       'http://127.0.0.1:4983/api/reviews/task/capture',
       expect.objectContaining({
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Gavel-Token': loadAccessToken() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ expectedVersion: 3, capture }),
       }),
     );

@@ -42,13 +42,6 @@ describe('parseCommentLink', () => {
     });
   });
 
-  it('ignores the access token that the launch URL carries in the fragment', () => {
-    expect(parseCommentLink('#gavel-token=abc&thread=tour-2')).toEqual({
-      place: { kind: 'thread', threadId: 'tour-2' },
-    });
-    expect(parseCommentLink('#gavel-token=abc')).toBeNull();
-  });
-
   it('leaves links that are not gavel links alone', () => {
     for (const href of [
       'https://example.com/#thread=x',
@@ -123,12 +116,12 @@ describe('linkPlaceFragment', () => {
 
 describe('withoutLinkPlace', () => {
   it('removes only the place', () => {
-    expect(withoutLinkPlace('#gavel-token=k&file=a/b.ts&line=3')).toBe('#gavel-token=k');
+    expect(withoutLinkPlace('#other=k&file=a/b.ts&line=3')).toBe('#other=k');
     expect(withoutLinkPlace('#thread=t1')).toBe('');
   });
 
   it('leaves other fragments untouched', () => {
-    for (const hash of ['#summary', '#file', '#gavel-token=token', '']) {
+    for (const hash of ['#summary', '#file', '#other=k', '']) {
       expect(withoutLinkPlace(hash)).toBe(hash);
     }
   });

@@ -823,7 +823,8 @@ export class GitDiffParser {
         }
 
         // Git metadata and ignored files (credentials in .git/config, .env) are not part of any
-        // review, so a token holder gets the same answer as for a path outside the repository.
+        // review, so a client asking for one gets the same answer as for a path outside the
+        // repository.
         const relativePath = relative(repositoryPath, absolutePath).split(sep).join('/');
         if (
           relativePath.split('/')[0].toLowerCase() === '.git' ||

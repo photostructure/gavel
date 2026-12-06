@@ -391,13 +391,11 @@ const definitions: Record<string, Schema> = {
       port: { type: 'integer', minimum: 1, maximum: 65535 },
       url: {
         type: 'string',
-        description:
-          'API origin for companion commands. It lacks the access token: never give it to the user.',
+        description: 'API origin for companion commands; give the user launchUrl instead.',
       },
       launchUrl: {
         type: 'string',
-        description:
-          'The link to give the user, unchanged: its #gavel-token fragment is the access token.',
+        description: 'The link to give the user, unchanged.',
       },
       pid: { type: 'integer', minimum: 1 },
       reviewContext: ref('ReviewContext'),
@@ -422,8 +420,7 @@ const definitions: Record<string, Schema> = {
     port: { type: 'integer', minimum: 1, maximum: 65535 },
     url: {
       type: 'string',
-      description:
-        'The link to give the user, unchanged: its #gavel-token fragment is the access token.',
+      description: 'The link to give the user, unchanged.',
     },
     pid: { type: 'integer', minimum: 1 },
     timestamp,

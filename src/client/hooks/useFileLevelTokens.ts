@@ -5,7 +5,6 @@ import { type DiffFile } from '../../types/diff';
 import { getPrismLanguageFromFilename } from '../utils/languageDetection';
 import { loadPrismLanguage } from '../utils/languageLoader';
 import Prism from '../utils/prism';
-import { apiFetch } from '../utils/accessToken';
 
 import { blobUrl, type CaptureRef } from './useExpandedLines';
 
@@ -28,7 +27,7 @@ const MAX_WHOLE_FILE_LINES = 2000;
 
 async function fetchBlobText(url: string): Promise<string | null> {
   try {
-    const response = await apiFetch(url);
+    const response = await fetch(url);
     if (!response.ok) return null;
     return await response.text();
   } catch {

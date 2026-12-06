@@ -83,8 +83,8 @@ make server.ts easier to read, not to remove many conflicts.
 
 ## Lore
 
-- Middleware order must not change: the token check (the `/api` middleware that calls
-  `hasAccessToken`) first; the 16 MiB JSON parsers for `/api/reviews` and
+- Middleware order must not change: the Host and Origin check (the first `app.use`, which
+  calls `requestRefusal`) first; the 16 MiB JSON parsers for `/api/reviews` and
   `/api/review-ops` (with `handleJsonBodyLimit`) before the default `express.json()`, or
   large bodies get the 100 KB limit (pinned by named-reviews.integration.test.ts's "accepts
   named JSON bodies above the ordinary default budget" and "returns JSON for oversized
@@ -185,7 +185,7 @@ server.test.ts.
 2. The MIME-table move, its own commit. Pins: the blob content-type `it`s ("sets correct
    content type for different image formats", "sets default content type for unknown
    extensions").
-   (`hasAccessToken` stays in server.ts: the `/api` middleware and the WebSocket upgrade
+   (`requestRefusal` stays in server.ts: the first middleware and the WebSocket upgrade
    already call the one function, so moving it removes no duplicate.)
 3. Leaf modules, one commit each: static (describe "Static file serving"; first add a test
    that a built `dist/client` is served with 200 at `/`, or run `node dist/cli/index.js`

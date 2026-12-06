@@ -3,9 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { readReviewLocation, writeLocationHash, writeReviewLocation } from './reviewNavigation';
 
 describe('review browser locations', () => {
-  beforeEach(() =>
-    window.history.replaceState({ kept: true }, '', '/?theme=dark#gavel-token=token'),
-  );
+  beforeEach(() => window.history.replaceState({ kept: true }, '', '/?theme=dark#summary'));
 
   it('loads a named review without requiring or trusting revision parameters', () => {
     window.history.replaceState(null, '', '/?review=task-a&base=wrong&target=wrong&baseMode=bad');
@@ -32,7 +30,7 @@ describe('review browser locations', () => {
       retained: true,
     });
     expect(window.location.search).toBe('?theme=dark&review=task-a');
-    expect(window.location.hash).toBe('#gavel-token=token');
+    expect(window.location.hash).toBe('#summary');
     expect(window.history.state).toEqual({ kept: true });
     const first = window.location.href;
     writeReviewLocation({ baseCommitish: 'new-base', targetCommitish: '.', reviewName: 'task-a' });
@@ -67,11 +65,11 @@ describe('review browser locations', () => {
   });
 
   it("drops a comment link's place when the review changes, and keeps it otherwise", () => {
-    window.history.replaceState(null, '', '/?review=a#gavel-token=k&thread=t2');
+    window.history.replaceState(null, '', '/?review=a#thread=t2');
     writeReviewLocation({ baseCommitish: '', targetCommitish: '', reviewName: 'a' });
-    expect(window.location.hash).toBe('#gavel-token=k&thread=t2');
+    expect(window.location.hash).toBe('#thread=t2');
     writeReviewLocation({ baseCommitish: '', targetCommitish: '', reviewName: 'b' });
     expect(window.location.search).toBe('?review=b');
-    expect(window.location.hash).toBe('#gavel-token=k');
+    expect(window.location.hash).toBe('');
   });
 });

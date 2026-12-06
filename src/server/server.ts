@@ -1,6 +1,6 @@
 import { toCommentThread } from '../utils/commentThreads.js';
 import { spawn } from 'child_process';
-import { createHash, randomUUID, timingSafeEqual } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { type Server } from 'http';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import { hostname } from 'os';
@@ -62,7 +62,6 @@ import {
   parseEditorArgsTemplate,
   resolveEditorOption,
 } from '../utils/editorOptions.js';
-import { ACCESS_TOKEN_HEADER, ACCESS_TOKEN_PARAM } from '../utils/accessToken.js';
 import { getFileExtension } from '../utils/fileUtils.js';
 import { applyReviewOp, parseReviewOp, parseReviewOpBatch } from '../utils/reviewOps.js';
 
@@ -106,8 +105,6 @@ import {
 import { verdictTabReviews } from '../utils/reviewTabs.js';
 
 export interface ServerOptions {
-  /** Every `/api` request and live WebSocket must carry this token; see `loadAccessToken`. */
-  accessToken: string;
   namedReview?: NamedReviewStart;
   selection?: DiffSelection;
   // The command line named the commit-ish rather than defaulting to HEAD.
@@ -345,15 +342,6 @@ export async function startServer(options: ServerOptions): Promise<{
     initialNamedReview &&
     commentsOutsideHunks(options.commentImports ?? [], initialNamedReview.capture.files);
   if (commentRefusal) throw new Error(commentRefusal);
-  const accessTokenBytes = Buffer.from(options.accessToken);
-  const hasAccessToken = (supplied: unknown): boolean => {
-    if (typeof supplied !== 'string') return false;
-    const suppliedBytes = Buffer.from(supplied);
-    return (
-      suppliedBytes.length === accessTokenBytes.length &&
-      timingSafeEqual(suppliedBytes, accessTokenBytes)
-    );
-  };
   // Privacy opt-outs that stop About from asking registry.npmjs.org for the latest release.
   // DO_NOT_TRACK, DNT, and GPC count only as 1 or true, as PhotoStructure reads them;
   // NO_UPDATE_NOTIFIER counts whenever it is set, as the update-notifier package documents.
@@ -597,23 +585,16 @@ export async function startServer(options: ServerOptions): Promise<{
       }
       next(error);
     };
-  // Checked before any route or body parser, for the page and the API alike.
+  // Checked before any route or body parser, for the page and the API alike. A page on another
+  // site may link to a review, but not frame it, where it could steer a click onto Approve.
   app.use((req, res, next) => {
     const refusal = requestRefusal(req.headers.host, req.headers.origin, allowedHosts);
     if (refusal) {
       res.status(403).type('text/plain').send(refusal);
       return;
     }
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
     next();
-  });
-  // Checked before any body is parsed. `<img>` and `<video>` sources cannot set a header, so
-  // they name the token in the query instead.
-  app.use('/api', (req, res, next) => {
-    if (hasAccessToken(req.get(ACCESS_TOKEN_HEADER) ?? req.query[ACCESS_TOKEN_PARAM])) {
-      next();
-      return;
-    }
-    res.status(401).json({ error: 'Missing or wrong gavel access token' });
   });
   app.use(
     '/api/reviews',
@@ -2561,11 +2542,6 @@ export async function startServer(options: ServerOptions): Promise<{
       refuse('403 Forbidden');
       return;
     }
-    // Browsers cannot set headers on a WebSocket, so the token comes in the query.
-    if (!hasAccessToken(requestUrl.searchParams.get(ACCESS_TOKEN_PARAM))) {
-      refuse('401 Unauthorized');
-      return;
-    }
     const tab = requestUrl.searchParams.get('tab');
     const visible = requestUrl.searchParams.get('visible');
     if (
@@ -2649,7 +2625,7 @@ export async function startServer(options: ServerOptions): Promise<{
     });
   }
 
-  const launchUrl = `${url}${initialNamedReview ? `?review=${encodeURIComponent(initialNamedReview.metadata.name)}` : ''}#${ACCESS_TOKEN_PARAM}=${options.accessToken}`;
+  const launchUrl = `${url}${initialNamedReview ? `?review=${encodeURIComponent(initialNamedReview.metadata.name)}` : ''}`;
 
   let shutdownEmitted = false;
   function outputShutdown(reason: ServerShutdownEvent['reason']) {
@@ -2835,7 +2811,7 @@ function requestRefusal(
 
 /**
  * The address a server listens on. `localhost` becomes 127.0.0.1: Chrome tries ::1 first for
- * localhost, where another local process could listen and read the launch link's token.
+ * localhost, where another local process listening on ::1 would receive the page's requests.
  */
 export function listenHost(host: string | undefined): string {
   return !host || host === 'localhost' ? '127.0.0.1' : host;

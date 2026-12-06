@@ -91,8 +91,8 @@ Acceptance for each: the listed tests pass unchanged, `pnpm build` and `pnpm che
    it on close", CommentsListModal.unread.test.tsx's "keeps Tab focus inside Conversation
    and restores the opener on close", SettingsModal, AboutPanel, RevisionDetailModal tests.
 3. **Copy feedback.** Two kinds of copy button exist today. `CopyResumePrompt` in
-   AgentDeliveryStatus.tsx and the copy buttons in `ReviewPresenceIndicator` and
-   `AccessTokenGate` never reset: they show
+   AgentDeliveryStatus.tsx and the copy button in `ReviewPresenceIndicator` never reset:
+   they show
    "…copied" until unmount and "Copy failed; try again" on rejection. The file-path,
    About, Copy reply, Copy prompt and Copy All Prompt buttons already share `useCopy`
    (src/client/hooks/useCopy.ts), which resets after 2000 ms and shows a failure on the
@@ -102,7 +102,7 @@ Acceptance for each: the listed tests pass unchanged, `pnpm build` and `pnpm che
    handler and labels. The two differ only in `title` (AgentDeliveryStatus has one) and in
    classes (`shrink-0 text-xs` against `justify-center`). Use the AgentDeliveryStatus
    markup for both, as its own commit, since the presence button gains a tooltip. Leave
-   AccessTokenGate alone (its labels differ), and the `useCopy` buttons too. Leave
+   the `useCopy` buttons alone. Leave
    `copyPrompt` in `useVerdictFollowUp.ts` alone; it is a phase machine.
 4. **Revision menu parts.** `getItemClasses` is identical in DiffQuickMenu.tsx
    and RevisionSelector.tsx. The commit and branch button bodies and the empty
@@ -122,8 +122,8 @@ Acceptance for each: the listed tests pass unchanged, `pnpm build` and `pnpm che
    DiffQuickMenu.test.ts, DiffQuickMenu.positioning.test.ts, RevisionSelector.test.tsx,
    RevisionDetailModal.test.tsx.
 5. **One blob URL builder and shared response types.** Move `blobUrl(path, source)`
-   (useExpandedLines.ts, which useFileLevelTokens.ts already imports) beside `apiFetch` in
-   `client/utils/accessToken.ts`, and use it at the other blob-URL sites. Add no
+   (useExpandedLines.ts, which useFileLevelTokens.ts already imports) into a new
+   `client/utils/blobUrl.ts`, and use it at the other blob-URL sites. Add no
    `apiJson` / `apiText`: the callers below use different error styles, so a shared reader
    would either throw, forcing the null-returning callers to add try/catch, or take an
    error-style option. Call sites and
@@ -137,9 +137,8 @@ Acceptance for each: the listed tests pass unchanged, `pnpm build` and `pnpm che
    Blob URLs are built in the local `blobUrl` in ImageDiffViewer.tsx,
    `fetchNotebookContent` in NotebookDiffViewer.tsx, `fetchBlob` in MarkdownDiffViewer.tsx,
    `blobUrl` in useExpandedLines.ts.
-   ImageDiffViewer's URL feeds an `<img src>`, so it is wrapped in `withAccessTokenQuery`
-   and falls back to `HEAD~1` / `HEAD` (its local `blobUrl`); it resolves the fallback and
-   wraps the result itself, so `blobUrl` takes no option.
+   ImageDiffViewer's local `blobUrl` falls back to `HEAD~1` / `HEAD`; it resolves the
+   fallback itself, so `blobUrl` takes no option.
    Declare response types in `src/types`: `LineCountResponse` (the `/api/line-count` route
    in server.ts, `fetchLineCount` in useExpandedLines.ts), the comments-json snapshot
    (`Snapshot` in useReviewOps.ts equals

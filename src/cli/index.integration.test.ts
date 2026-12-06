@@ -10,7 +10,7 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises';
-import { closeSync, openSync, rmSync, watch } from 'node:fs';
+import { closeSync, openSync, watch } from 'node:fs';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { devNull, tmpdir } from 'node:os';
@@ -20,7 +20,6 @@ import { createRequire } from 'node:module';
 import { fetch } from 'undici';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { loadAccessToken } from '../server/access-token.js';
 import type { ServerEvent } from '../types/events.js';
 import type { DiffResponse, RevisionsResponse } from '../types/diff.js';
 import type { BackgroundServerInfo } from './background.js';
@@ -111,13 +110,6 @@ beforeAll(async () => {
 afterAll(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
 });
-
-/** Asks a launched server's API with the access token its launch URL carries. */
-function fetchLaunched(path: string, launchUrl: string) {
-  const token = new URLSearchParams(new URL(launchUrl).hash.slice(1)).get('gavel-token');
-  if (!token) throw new Error(`Launch URL has no access token: ${launchUrl}`);
-  return fetch(new URL(path, launchUrl), { headers: { 'X-Gavel-Token': token } });
-}
 
 function launch(
   args: string[],
@@ -436,7 +428,7 @@ describe('actual CLI launch protocol', () => {
           ready = JSON.parse(line!) as { launchUrl: string };
         });
         expect(handshake!.url).toBe(ready!.launchUrl);
-        const response = await fetchLaunched('/api/inbox', handshake!.url);
+        const response = await fetch(new URL('/api/inbox', handshake!.url));
         const inbox = (await response.json()) as { reviews: { delivery: { status: string } }[] };
         expect(inbox.reviews.length).toBeGreaterThan(0);
         expect(inbox.reviews.every((review) => review.delivery.status === 'unavailable')).toBe(
@@ -464,7 +456,7 @@ describe('actual CLI launch protocol', () => {
       'review.example.com',
     ]);
     try {
-      let ready: { launchUrl: string; port: number } | undefined;
+      let ready: { port: number } | undefined;
       await vi.waitFor(
         () => {
           const line = fixture
@@ -472,13 +464,10 @@ describe('actual CLI launch protocol', () => {
             .stdout.split('\n')
             .find((entry) => entry.includes('"type":"server.ready"'));
           expect(line, fixture.output().stderr).toBeDefined();
-          ready = JSON.parse(line!) as { launchUrl: string; port: number };
+          ready = JSON.parse(line!) as { port: number };
         },
         { timeout: 5000 },
       );
-      const token = new URLSearchParams(new URL(ready!.launchUrl).hash.slice(1)).get(
-        'gavel-token',
-      )!;
       // fetch cannot set Host, so this asks over node:http as a proxy forwarding that name would.
       const status = (host: string) =>
         new Promise<number>((resolveStatus, reject) => {
@@ -487,7 +476,7 @@ describe('actual CLI launch protocol', () => {
               host: '127.0.0.1',
               port: ready!.port,
               path: '/api/diff',
-              headers: { Host: host, 'X-Gavel-Token': token },
+              headers: { Host: host },
             },
             (response) => {
               response.resume();
@@ -537,7 +526,7 @@ describe('actual CLI launch protocol', () => {
           port: expect.any(Number),
           pid: expect.any(Number),
         });
-        const response = await fetchLaunched('/api/diff', background!.url);
+        const response = await fetch(new URL('/api/diff', background!.url));
         const diff = (await response.json()) as DiffResponse;
         expect(response.ok).toBe(true);
         expect(diff.reviewContext?.source).toBe('stdin');
@@ -637,7 +626,7 @@ describe('actual CLI launch protocol', () => {
         const output = fixture.output().stdout.trim();
         if (output) background = JSON.parse(output) as BackgroundServerInfo;
         expect(exitCode, fixture.output().stderr).toBe(0);
-        const response = await fetchLaunched('/api/diff', background!.url);
+        const response = await fetch(new URL('/api/diff', background!.url));
         const diff = (await response.json()) as DiffResponse;
         expect(diff.reviewContext).toMatchObject(expected);
         expect(diff.reviewContext?.agentSessionName).toBe(expected.agentSessionName);
@@ -657,7 +646,7 @@ describe('actual CLI launch protocol', () => {
       const output = fixture.output().stdout.trim();
       if (output) background = JSON.parse(output) as BackgroundServerInfo;
       expect(exitCode, fixture.output().stderr).toBe(0);
-      const response = await fetchLaunched('/api/revisions', background!.url);
+      const response = await fetch(new URL('/api/revisions', background!.url));
       const revisionOptions = (await response.json()) as RevisionsResponse;
       // The launch names the commits HEAD~1^ and HEAD~1 resolved to, so a later HEAD
       // does not move it.
@@ -710,7 +699,7 @@ describe('actual CLI launch protocol', () => {
           { timeout: 10000 },
         );
         const review = (await (
-          await fetchLaunched('/api/reviews/commit-task', ready!.launchUrl)
+          await fetch(new URL('/api/reviews/commit-task', ready!.launchUrl))
         ).json()) as {
           baseCommit: string;
           targetCommit: string;
@@ -719,7 +708,7 @@ describe('actual CLI launch protocol', () => {
         expect(review).toMatchObject({ baseCommit: revisions[1], targetCommit: revisions[0] });
         expect(review.files.map((file) => file.path)).toEqual(['fixture.txt']);
         const diff = (await (
-          await fetchLaunched('/api/diff?review=commit-task', ready!.launchUrl)
+          await fetch(new URL('/api/diff?review=commit-task', ready!.launchUrl))
         ).json()) as DiffResponse;
         expect(diff.files[0]?.chunks[0]?.lines).toEqual(
           expect.arrayContaining([
@@ -728,7 +717,7 @@ describe('actual CLI launch protocol', () => {
           ]),
         );
         const summary = (await (
-          await fetchLaunched('/api/review-summary?review=commit-task', ready!.launchUrl)
+          await fetch(new URL('/api/review-summary?review=commit-task', ready!.launchUrl))
         ).json()) as { commitMessage: string; rationale: string };
         expect(summary).toMatchObject({
           commitMessage: 'fix: seeded message',
@@ -1225,13 +1214,9 @@ describe('actual CLI launch protocol', () => {
     // Rejects the named review, or with no name the launched one.
     async function reject(port: number, name?: string): Promise<void> {
       const origin = `http://127.0.0.1:${port}`;
-      // The launched server shares this process's GAVEL_CONFIG_DIR, so its token.
-      const tokenHeader = { 'X-Gavel-Token': loadAccessToken() };
       let body: Record<string, unknown> = { verdict: 'reject' };
       if (name !== undefined) {
-        const capture = (await (
-          await fetch(new URL(`/api/reviews/${name}`, origin), { headers: tokenHeader })
-        ).json()) as {
+        const capture = (await (await fetch(new URL(`/api/reviews/${name}`, origin))).json()) as {
           version: number;
           patchDigest: string;
         };
@@ -1240,7 +1225,7 @@ describe('actual CLI launch protocol', () => {
       const query = name === undefined ? '' : `?review=${name}`;
       const response = await fetch(new URL(`/api/approval${query}`, origin), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...tokenHeader },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       expect(response.status, await response.text()).toBe(200);
@@ -1434,50 +1419,6 @@ describe('actual CLI launch protocol', () => {
       } finally {
         if (pid !== undefined && alive(pid)) process.kill(pid, 'SIGKILL');
         await stop(launcher.child);
-      }
-    },
-    15000,
-  );
-
-  // Ground truth: rm "$GAVEL_CONFIG_DIR/access-token" while the server runs, then SIGHUP it.
-  it.skipIf(process.platform === 'win32')(
-    'flushes human-readable comments after the token file is deleted to rotate it',
-    async () => {
-      const configDirectory = await mkdtemp(join(directory, 'config-'));
-      const fixture = launch(
-        [
-          ...revisions,
-          '--host',
-          '127.0.0.1',
-          '--port',
-          '0',
-          '--no-open',
-          '--keep-alive',
-          '--no-jsonl',
-          '--comment',
-          JSON.stringify({
-            type: 'thread',
-            filePath: 'fixture.txt',
-            position: { side: 'new', line: 1 },
-            body: 'Keep this comment after a token rotation',
-          }),
-        ],
-        undefined,
-        { GAVEL_CONFIG_DIR: configDirectory },
-      );
-      let signalled = false;
-      fixture.child.stderr?.on('data', () => {
-        if (!signalled && fixture.output().stderr.includes('gavel server started on')) {
-          signalled = true;
-          rmSync(join(configDirectory, 'access-token'));
-          fixture.child.kill('SIGHUP');
-        }
-      });
-      try {
-        expect(await fixture.closed).toBe(0);
-        expect(fixture.output().stdout).toContain('Keep this comment after a token rotation');
-      } finally {
-        await stop(fixture.child);
       }
     },
     15000,

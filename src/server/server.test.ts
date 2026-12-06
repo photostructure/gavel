@@ -13,8 +13,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // Set environment variable to skip fetch mocking
 process.env.VITEST_SERVER_TEST = 'true';
 
-import { fetch as rawFetch } from 'undici';
-import { fetch, startServer, TEST_ACCESS_TOKEN, type ServerOptions } from './test-access-token.js';
+import { fetch } from 'undici';
+import { allowedHostNames, clientSnapshot, startServer, type ServerOptions } from './server.js';
 import { createSchemaCommand } from '../cli/schema.js';
 import { createCommentCommand } from '../cli/comment.js';
 import type { ServerEvent } from '../types/events.js';
@@ -23,7 +23,6 @@ import { LIVE_OTHER_SERVER, LIVE_RESTARTED, type LiveServerMessage } from '../ty
 import { WebSocket } from 'ws';
 import { FileWatcherService } from './file-watcher.js';
 import { firstPort, nextPort } from './server-port.js';
-import { allowedHostNames, clientSnapshot } from './server.js';
 import type { CommentImport, DiffCommentThread, DiffResponse } from '../types/diff.js';
 import type {
   ConversationStreamEvent,
@@ -88,7 +87,7 @@ function capturedEvents(port: number, skip = 0) {
   return { events: events.slice(skip), count: events.length };
 }
 
-// CLI commands under test use the global fetch; it carries the test access token too.
+// CLI commands under test use the global fetch.
 globalThis.fetch = fetch as any;
 const parserInstances = vi.hoisted(() => [] as any[]);
 
@@ -196,7 +195,7 @@ vi.mock('./git-diff.js', () => {
 });
 
 const liveUrl = (url: string, query: Record<string, string>) =>
-  `${url.replace(/^http/, 'ws')}/api/live?${new URLSearchParams({ ...query, 'gavel-token': TEST_ACCESS_TOKEN })}`;
+  `${url.replace(/^http/, 'ws')}/api/live?${new URLSearchParams(query)}`;
 
 async function openLive(
   url: string,
@@ -1108,49 +1107,24 @@ describe('Server Integration Tests', () => {
       launchUrl = result.launchUrl;
     });
 
-    it('puts the access token in the launch link fragment', () => {
-      expect(new URL(launchUrl).hash).toBe(`#gavel-token=${TEST_ACCESS_TOKEN}`);
+    it('gives the launch link no fragment', () => {
+      expect(new URL(launchUrl).hash).toBe('');
     });
 
-    it.each([
-      ['no token', {}],
-      ['an empty token', { 'X-Gavel-Token': '' }],
-      ['a different token of the same length', { 'X-Gavel-Token': 'gavel_test_token_00001' }],
-    ])('refuses an API request with %s', async (_label, headers) => {
-      for (const path of ['/api/diff', '/api/comments-json', '/api/blob/test.js?ref=HEAD']) {
-        const response = await rawFetch(`http://localhost:${port}${path}`, { headers });
-        expect(response.status).toBe(401);
+    it('answers API requests that carry no credentials', async () => {
+      for (const path of ['/api/diff', '/api/comments-json']) {
+        expect((await fetch(`http://localhost:${port}${path}`)).status).toBe(200);
       }
-      const posted = await rawFetch(`http://localhost:${port}/api/open-in-editor`, {
-        method: 'POST',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filePath: 'test.js', line: 1 }),
-      });
-      expect(posted.status).toBe(401);
     });
 
-    it('serves the app shell without a token and refuses a large body before parsing it', async () => {
-      expect((await rawFetch(`http://localhost:${port}/`)).status).not.toBe(401);
-      const posted = await rawFetch(`http://localhost:${port}/api/reviews`, {
+    // Parsed, this body would reach the route, which answers 400.
+    it('refuses a body over 16 MiB before parsing it', async () => {
+      const posted = await fetch(`http://localhost:${port}/api/reviews`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: `{"name":"x","capture":"${'x'.repeat(17 * 1024 * 1024)}"}`,
       });
-      expect(posted.status).toBe(401);
-    });
-
-    it('accepts the token in the header or, for media sources, the query', async () => {
-      expect(
-        (
-          await rawFetch(`http://localhost:${port}/api/diff`, {
-            headers: { 'X-Gavel-Token': TEST_ACCESS_TOKEN },
-          })
-        ).status,
-      ).toBe(200);
-      expect(
-        (await rawFetch(`http://localhost:${port}/api/diff?gavel-token=${TEST_ACCESS_TOKEN}`))
-          .status,
-      ).toBe(200);
+      expect(posted.status).toBe(413);
     });
 
     it('rejects client-selected editor commands and arguments', async () => {
@@ -2336,13 +2310,13 @@ describe('Server Integration Tests', () => {
         await fs.rm(join(clientDir, 'assets', 'old.js'));
         await fs.writeFile(join(clientDir, 'assets', 'new.js'), 'new();');
 
-        const page = await rawFetch(`${base}/?review=albums-plan`);
+        const page = await fetch(`${base}/?review=albums-plan`);
         expect(page.headers.get('content-type')).toMatch(/^text\/html/);
         expect(await page.text()).toBe('<p>old page</p>');
-        const script = await rawFetch(`${base}/assets/old.js`);
+        const script = await fetch(`${base}/assets/old.js`);
         expect(script.headers.get('content-type')).toMatch(/^text\/javascript/);
         expect(await script.text()).toBe('old();');
-        expect((await rawFetch(`${base}/assets/new.js`)).status).toBe(404);
+        expect((await fetch(`${base}/assets/new.js`)).status).toBe(404);
       } finally {
         listener?.close();
         rmSync(clientDir, { recursive: true, force: true });
@@ -2464,7 +2438,7 @@ describe('Server Integration Tests', () => {
             port,
             path,
             method,
-            headers: { 'X-Gavel-Token': TEST_ACCESS_TOKEN, ...headers },
+            headers,
           },
           (response) => {
             response.resume();
@@ -2548,6 +2522,13 @@ describe('Server Integration Tests', () => {
         );
         expect(await upgrade(url, origin), origin).toBe(403);
       }
+    });
+
+    it('forbids pages on other sites to frame it', async () => {
+      const { url } = await start();
+      const response = await fetch(url);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'none'");
     });
 
     it('accepts its own origin, a loopback origin, and a host name it was given', async () => {
@@ -3242,7 +3223,7 @@ describe('Server Integration Tests', () => {
         await new Promise<void>((resolve, reject) => {
           socket.once('connect', () =>
             socket.write(
-              `GET /api/live?tab=probe&visible=true&server=another-server&gavel-token=${TEST_ACCESS_TOKEN} HTTP/1.1\r\n` +
+              'GET /api/live?tab=probe&visible=true&server=another-server HTTP/1.1\r\n' +
                 'Host: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
                 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
             ),
@@ -3314,24 +3295,21 @@ describe('Server Integration Tests', () => {
     });
 
     it.each([
-      ['/api/live?tab=bad%20id&visible=true', 400],
-      ['/api/live?tab=tab', 400],
-      ['/api/other?tab=tab&visible=true', 400],
-      ['/api/live?tab=tab&visible=true&gavel-token=', 401],
-      ['/api/live?tab=tab&visible=true&gavel-token=gavel_test_token_00001', 401],
-    ])('refuses the upgrade request %s', async (path, expected) => {
+      '/api/live?tab=bad%20id&visible=true',
+      '/api/live?tab=tab',
+      '/api/other?tab=tab&visible=true',
+    ])('refuses the upgrade request %s', async (path) => {
       const result = await startServer({ preferredPort: 0, keepAlive: true });
       servers.push(result.server);
       try {
-        const token = path.includes('gavel-token=') ? '' : `&gavel-token=${TEST_ACCESS_TOKEN}`;
-        const live = new WebSocket(`${result.url.replace(/^http/, 'ws')}${path}${token}`);
+        const live = new WebSocket(`${result.url.replace(/^http/, 'ws')}${path}`);
         const status = await new Promise<number | string>((resolve) => {
           live.once('unexpected-response', (_request, response) =>
             resolve(response.statusCode ?? 0),
           );
           live.once('error', (error) => resolve(String(error)));
         });
-        expect(status).toBe(expected);
+        expect(status).toBe(400);
       } finally {
         await result.shutdown('closed');
       }

@@ -109,14 +109,8 @@ describe('NotebookDiffViewer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Full Preview' }));
 
     expect(await screen.findByText('Notebook title')).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/blob/docs%2Fnotebook.ipynb?ref=HEAD~1',
-      undefined,
-    );
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/blob/docs%2Fnotebook.ipynb?ref=HEAD',
-      undefined,
-    );
+    expect(global.fetch).toHaveBeenCalledWith('/api/blob/docs%2Fnotebook.ipynb?ref=HEAD~1');
+    expect(global.fetch).toHaveBeenCalledWith('/api/blob/docs%2Fnotebook.ipynb?ref=HEAD');
   });
 
   it('opens upper-case external links in a new tab and drops protocol-relative ones', async () => {

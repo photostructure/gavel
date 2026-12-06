@@ -42,7 +42,7 @@ Next: task 1 (in-process compat), one commit per item. Task 2's thread-copy item
 - A server serves the `dist/client` that `clientSnapshot` (server.ts) read at startup, so a
   later `pnpm build` no longer reaches its tabs. A page and a server still run different
   builds under `pnpm dev`, and while a tab left open talks to a newer server that took its
-  port. The access token is per user, not per launch, so it does not stop this.
+  port.
 - Saved reviews expire: `vacuum()` (review-store.ts, run from `startServer` in server.ts) deletes
   records untouched for 90 days (7 days until `REVIEW_RETENTION_MS` changed on 2026-11-21).
   Browser records never expire, because
@@ -112,8 +112,7 @@ Next: task 1 (in-process compat), one commit per item. Task 2's thread-copy item
 Each is its own commit.
 
 - **`POST /api/ship-it`** (server.ts, commented "Compatibility for older
-  clients"). No client code calls it, and since 32e7e75 it needs `X-Gavel-Token`, which
-  no script sends. Also remove the shutdown reason `'approved'` that only this route
+  clients"). No client code calls it. Also remove the shutdown reason `'approved'` that only this route
   emits (`ServerShutdownEvent.reason` in types/events.ts and schema.ts) and the `selection`
   parameter of `outputFinalComments` (server.ts). Delete these six tests in server.test.ts's
   "Ship it option" describe: "prints comments, then the approval line, then exits on POST
@@ -135,10 +134,11 @@ Each is its own commit.
   server has no inbox endpoint" (useInboxDelivery.test.ts). Delete the non-JSON fallback
   (`.catch(() => undefined)`, the `Array.isArray(body?.reviews)` check, the "server older
   than the inbox" comment) and the "predates the inbox" test, which serves HTML with status 200. Keep
-  `response.ok`: a current server answers a missing or wrong token with HTTP 401 and
-  `{error}` (the `/api` middleware in server.ts that calls `hasAccessToken`), and `apiFetch` does not throw on a
-  non-OK status. Change the "no inbox endpoint" 404 test to that 401 case and rename it. Not confirmed: whether the hook
-  runs while the access screen shows; if it cannot, the `ok` check can go too.
+  `response.ok`: behind a proxy (docs/remote-review.md), requests to a stopped or restarting
+  gavel get the proxy's own error page, such as a 502, and `fetch` does not throw on a
+  non-OK status. Change the "no inbox endpoint" 404 test to a proxy's 502 with an HTML body
+  and rename it. Not confirmed: what a proxy's login answers once its session expires;
+  check that before deleting the non-JSON fallback.
 - **Upstream diff-mode names** `side-by-side` / `inline` (`normalizeDiffViewMode` in utils/diffMode.ts
   and `parseDiffViewMode` in App.tsx). No
   gavel build wrote them into the `gavel-settings` cookie. Unknown values already fall

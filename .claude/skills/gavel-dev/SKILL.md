@@ -48,8 +48,7 @@ use a supplied patch for isolated uncommitted work, a named patch review
 (`git diff --full-index <sha>^ <sha> | <launcher> - --review <name>`) for a commit
 not yet on `main`, so that a replay can update it, and the SHA for work on `main`.
 Use the same launcher for companion commands. Share `server.ready.launchUrl`, or
-the detached server's `server.background.url`, unchanged: its `#gavel-token=…` fragment
-is the access token, without which the page shows only an access screen.
+the detached server's `server.background.url`, unchanged.
 
 Run `review create` and `review update` from the server's worktree: captures are
 bound to the repository root. Provide `- < <patch>` for each additional patch
@@ -69,8 +68,7 @@ and does not support `--background`; retain its handle.
 
 Companion commands use the API port from `server.ready`, not the Vite port.
 The API URL serves a development placeholder. Use the Vite UI origin printed on
-stderr, preserving the query and `#gavel-token=…` fragment from `launchUrl` when
-composing a URL.
+stderr, preserving the query from `launchUrl` when composing a URL.
 
 For human review, follow the shared skill's "Wait for feedback" section. A server
 launched from a Claude Code session with `node dist/cli/index.js` sends verdicts

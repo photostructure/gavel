@@ -53,7 +53,7 @@ tree, for example after a Reject, and `gavel review reapply <name>` puts it back
 read the saved capture, so no server needs to run. Pass the digest of the capture you
 sent: `capture.patchDigest` in the launch's `server.ready` record, or `patchDigest` in the
 output of `review create` or `review update`. Without `--patch-digest`, both read the
-newest saved capture, which anyone with the page's access token can replace. Run a dry
+newest saved capture, which anyone who can reach the server can replace. Run a dry
 run first:
 
 ```sh

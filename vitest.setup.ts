@@ -10,9 +10,9 @@ import { Agent, setGlobalDispatcher } from 'undici';
 // Use pipelining=0 instead of keepAlive=false for this version of undici
 setGlobalDispatcher(new Agent({ pipelining: 0 }));
 
-// Keep servers and CLI commands under test away from the developer's ~/.gavel. Loading the
-// access token creates this directory, so each test file removes it when it finishes; tests
-// that save settings point GAVEL_CONFIG_DIR at their own.
+// Keep servers and CLI commands under test away from the developer's ~/.gavel. Each test file
+// removes this directory when it finishes; tests that save settings point GAVEL_CONFIG_DIR at
+// their own.
 const testConfigDirectory = join(tmpdir(), `gavel-test-config-${process.pid}`);
 process.env.GAVEL_CONFIG_DIR = testConfigDirectory;
 afterAll(() => rmSync(testConfigDirectory, { recursive: true, force: true }));

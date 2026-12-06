@@ -117,7 +117,6 @@ import {
 } from './utils/ignoreWhitespace';
 import { hideUnchangedChunks } from './utils/changesSince';
 import { useCaptureDelta } from './hooks/useCaptureDelta';
-import { apiFetch } from './utils/accessToken';
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const EMPTY_FILES: DiffFile[] = [];
@@ -1542,7 +1541,7 @@ function App() {
         }
 
         // A POST makes this the server's current selection; a GET only reads the diff.
-        const response = await apiFetch(`/api/diff?${params}`, {
+        const response = await fetch(`/api/diff?${params}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: '{}',
@@ -1676,7 +1675,7 @@ function App() {
 
   // Fetch revision options on mount
   useEffect(() => {
-    apiFetch('/api/revisions')
+    fetch('/api/revisions')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: RevisionsResponse | null) => {
         setRevisionOptions(data);
@@ -1696,7 +1695,7 @@ function App() {
   const loadRecentReviews = useCallback(async () => {
     const requestId = ++recentReviewsRequestRef.current;
     try {
-      const response = await apiFetch('/api/conversation/snapshot');
+      const response = await fetch('/api/conversation/snapshot');
       if (!response.ok) return;
       const snapshot = (await response.json()) as ConversationSnapshot;
       if (requestId !== recentReviewsRequestRef.current) return;
@@ -2137,7 +2136,7 @@ function App() {
 
   const handleOpenInEditor = useCallback(async (filePath: string, lineNumber: number) => {
     try {
-      const response = await apiFetch('/api/open-in-editor', {
+      const response = await fetch('/api/open-in-editor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

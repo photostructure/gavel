@@ -91,15 +91,16 @@ GitHub PRs require an authenticated GitHub CLI (`gh`). You can also run
 `npx @photostructure/gavel` without a global install. See `gavel --help` or the
 [CLI reference](docs/cli.md) for more options.
 
-### Access token
+### Who can open a review
 
-Open the full launch link, including `#gavel-token=…`, to access a review.
-Anyone with that link can read the diff and use its review controls.
+gavel has no login: anyone who can reach a server's address can read every review
+on it and use its controls, including **Approve**. A web page on another site can
+link to a review but cannot read it, change it, or frame it.
 
 ### HTTPS and remote browsers
 
-The same reviews work on a phone. Ask your agent for a reachable link and use
-HTTPS to protect the token and review traffic. See [remote browser setup](docs/remote-review.md).
+The same reviews work on a phone. Ask your agent for a reachable link, and put
+remote access behind HTTPS and a login. See [remote browser setup](docs/remote-review.md).
 
 ### Privacy
 

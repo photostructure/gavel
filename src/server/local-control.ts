@@ -5,8 +5,6 @@ import { join } from 'node:path';
 
 import type { Express } from 'express';
 
-import { ACCESS_TOKEN_HEADER } from '../utils/accessToken.js';
-
 /** The identifier is public; access comes from the host OS's socket or pipe permissions. */
 export function localControlPath(id: string): string {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))
@@ -48,7 +46,6 @@ export function localControlFetch(
   id: string,
   path: string,
   body: string,
-  accessToken: string,
   signal: AbortSignal,
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
@@ -59,10 +56,7 @@ export function localControlFetch(
         method: 'POST',
         agent: false,
         signal,
-        headers: {
-          'Content-Type': 'application/json',
-          [ACCESS_TOKEN_HEADER]: accessToken,
-        },
+        headers: { 'Content-Type': 'application/json' },
       },
       (response) => {
         const chunks: Buffer[] = [];
