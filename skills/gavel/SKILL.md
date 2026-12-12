@@ -59,6 +59,9 @@ without new state, preserve pending work, report the problem, and end the turn.
   `<last-sha> <first-sha>^` for one approval. When each commit needs its own
   approval, stack them: one server, one tab per commit in landing order, as
   [Add reviews](#add-reviews) shows. Never start a server per commit.
+  Never show the reviewer code that a later commit deletes or rewrites: they
+  would read it as the final change. When a later commit does that, show the
+  range as one review instead of a stack.
   If unrelated commits intervene, name them and ask whether to include them or
   show this session's commits separately. Use immutable SHAs when approval matters.
 - Fixes belong in new reviewed commits; do not amend or rebase reviewed commits
