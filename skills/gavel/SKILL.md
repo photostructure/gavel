@@ -141,6 +141,19 @@ uncommitted work and commits alike, one tab each in creation order; share its on
 link. Start another server only for another checkout or the other agent host; a
 commit from any worktree of the repository is reachable from the server's checkout,
 so add it from there. When a server dies, relaunch its open reviews on one server.
+gavel refuses to launch, create, or update a review of uncommitted work whose changes
+the working tree no longer holds, as when a later commit rewrote those files; the error
+names each file and, when one did, the newest commit that changed it. Recapture it only
+when your own changes to those files are in the working tree, using the review's pathspecs
+or patch source: launch or run `review create` again, or run `review update` when the
+server already holds the review. Otherwise leave it unsent. gavel
+checks a patch whose `index` lines name the blobs of the capture's base commit, as native
+captures and piped `git diff` output do; check any other patch of uncommitted work with
+`git apply -R --check <patch>`. Within about 15 minutes of capturing, these checks are
+enough. For an older capture, every relaunch of a saved review included, also read
+`git log <capture.baseCommit>..HEAD` for its files and the files as they are now, and
+confirm the change is still correct and still wanted before you send its link; when it
+is not, fix it and recapture, or leave it unsent.
 Add uncommitted work with `review create <name> --host <host> --port <port> [--pathspec ...]`,
 and a commit, diffed from `<base>` (default `<sha>^`), as a named review:
 

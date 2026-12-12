@@ -544,13 +544,13 @@ describe('named review HTTP integration', () => {
     });
     const current = await review();
     const eventStart = events.length;
-    for (const suppliedCapture of [initialCapture, next]) {
-      await post(
-        `/api/reviews/${name}/capture`,
-        { expectedVersion: 1, capture: suppliedCapture },
-        409,
-      );
-    }
+    // The working tree no longer holds the initial capture's changes, which gavel refuses first.
+    await post(
+      `/api/reviews/${name}/capture`,
+      { expectedVersion: 1, capture: initialCapture },
+      422,
+    );
+    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next }, 409);
     await put(`/api/approval${query}`, binding(initialCapture, 1), 409);
     await put(
       `/api/approval${query}`,
@@ -811,6 +811,52 @@ describe('named review HTTP integration', () => {
     // Clearing the verdict given before the withdrawal still works.
     await request(`/api/approval${query}`, 'DELETE');
     expect(await approval()).not.toHaveProperty('verdict');
+  });
+
+  it('refuses to create, update, or launch a review whose captured changes left the working tree', async () => {
+    writeFileSync(join(root, 'first.txt'), 'before first\n');
+    const refusal = expect.stringContaining(
+      'the working tree no longer holds its changes to first.txt',
+    );
+    expect(
+      await post<{ error: string }>(
+        '/api/reviews',
+        { name: 'other', capture: initialCapture },
+        422,
+      ),
+    ).toEqual({ error: refusal });
+    expect((await snapshot()).reviews.map(({ capture }) => capture?.name)).toEqual([name]);
+    expect(
+      await post<{ error: string }>(
+        `/api/reviews/${name}/capture`,
+        { expectedVersion: 1, capture: initialCapture },
+        422,
+      ),
+    ).toEqual({ error: refusal });
+    const relaunched = startServer({
+      namedReview: { name: 'relaunched', capture: initialCapture },
+      repoPath: root,
+      preferredPort: 0,
+      openBrowser: false,
+      keepAlive: true,
+      conversation: true,
+    });
+    try {
+      await expect(relaunched).rejects.toThrow(
+        'Review "relaunched" is stale: the working tree no longer holds its changes to first.txt.',
+      );
+    } finally {
+      const unexpected = await relaunched.catch(() => undefined);
+      await unexpected?.shutdown('closed');
+    }
+    // A capture of what the working tree holds now goes through.
+    const next = await changedCapture();
+    expect(
+      await post<ReviewResponse>(`/api/reviews/${name}/capture`, {
+        expectedVersion: 1,
+        capture: next,
+      }),
+    ).toMatchObject({ version: 2 });
   });
 
   it('files a default-selection comment after a delete under the diff the default view shows', async () => {

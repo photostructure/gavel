@@ -20,12 +20,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   capturedFileContent,
   capturePatch,
+  captureRevisions,
   captureWorkingTree,
   filesWithoutAddedLines,
   getCaptureRepository,
   MAX_CAPTURE_BYTES,
   pathsWithoutContext,
   selectCapture,
+  staleCaptureFiles,
   validateCapture,
 } from './review-capture.js';
 
@@ -711,6 +713,143 @@ describe('read-only working tree captures', () => {
       `${before}appended\n`,
     );
     expect(await pathsWithoutContext(artifact)).toEqual([]);
+  });
+
+  describe('staleCaptureFiles', () => {
+    const numbered = (name: string) =>
+      Array.from({ length: 30 }, (_, index) => `${name} ${index + 1}\n`).join('');
+    const edit = (path: string, from: string, to: string) =>
+      writeFileSync(join(root, path), readFileSync(join(root, path), 'utf8').replace(from, to));
+    const pipe = async (patch: string) => capturePatch(patch, await getCaptureRepository(root));
+    const head = () => git('rev-parse', 'HEAD').trim();
+    beforeEach(() => {
+      writeFileSync(join(root, 'a.txt'), numbered('a'));
+      writeFileSync(join(root, 'b.txt'), numbered('b'));
+      commit();
+    });
+
+    it('finds nothing stale while the working tree holds the captured changes', async () => {
+      edit('a.txt', 'a 5\n', 'five\n');
+      writeFileSync(join(root, 'new.txt'), 'new\n');
+      writeFileSync(join(root, 'image.bin'), Buffer.from([0, 1, 2]));
+      git('add', '-N', 'image.bin');
+      const native = await captureWorkingTree({ cwd: root, includeUntracked: true });
+      // Plain `git diff` has only "Binary files … differ" for image.bin, which git apply cannot
+      // check: `git apply -R --check` says "cannot apply binary patch to 'image.bin' without
+      // full index line" though the working tree holds it.
+      const piped = await pipe(git('diff'));
+      expect(piped.patch).toContain('Binary files /dev/null and b/image.bin differ');
+      // Another session's edit elsewhere in the file leaves the reviewed hunk in place.
+      edit('a.txt', 'a 25\n', 'twenty-five\n');
+      expect(await staleCaptureFiles(native)).toEqual([]);
+      expect(await staleCaptureFiles(piped)).toEqual([]);
+      // Committing the reviewed edits as they are keeps them in the working tree.
+      commit();
+      expect(await staleCaptureFiles(native)).toEqual([]);
+    });
+
+    it('names each file whose captured changes are gone, and the commit that changed it', async () => {
+      edit('a.txt', 'a 5\n', 'five\n');
+      edit('b.txt', 'b 5\n', 'five\n');
+      writeFileSync(join(root, 'new.txt'), 'new\n');
+      const base = head();
+      const native = await captureWorkingTree({ cwd: root, includeUntracked: true });
+      // An abbreviated, piped patch of uncommitted work is checked as well.
+      const piped = await pipe(git('diff', '--', 'b.txt'));
+      git('checkout', '--', 'a.txt', 'b.txt');
+      git('mv', 'b.txt', 'renamed.txt');
+      git('commit', '--quiet', '--no-verify', '-m', 'Rename b');
+      const renamed = head();
+      rmSync(join(root, 'new.txt'));
+      const rename = { sha: renamed, subject: 'Rename b' };
+      expect(native.baseCommit).toBe(base);
+      expect(await staleCaptureFiles(native)).toEqual([
+        { path: 'a.txt' },
+        { path: 'b.txt', commit: rename },
+        { path: 'new.txt' },
+      ]);
+      expect(await staleCaptureFiles(piped)).toEqual([{ path: 'b.txt', commit: rename }]);
+    });
+
+    it('checks a capture that also moves a submodule pointer', async () => {
+      // Reported by the Codex reviewer: `git cat-file --batch-check=%(objectname)` prints
+      // "<sha> submodule" for a gitlink, which left the whole capture unchecked.
+      const source = mkdtempSync(join(tmpdir(), 'gavel-capture-submodule-'));
+      const gitIn = (cwd: string, ...args: string[]) =>
+        execFileSync(
+          'git',
+          ['-c', 'user.name=gavel', '-c', 'user.email=gavel@example.com', ...args],
+          { cwd, env: setupEnv, encoding: 'utf8' },
+        );
+      try {
+        gitIn(source, 'init', '--quiet');
+        writeFileSync(join(source, 's.txt'), 'one\n');
+        gitIn(source, 'add', 's.txt');
+        gitIn(source, '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'one');
+        git('-c', 'protocol.file.allow=always', 'submodule', 'add', '--quiet', source, 'sub');
+        git('commit', '--quiet', '--no-verify', '-m', 'Add sub');
+        writeFileSync(join(root, 'sub', 's.txt'), 'two\n');
+        gitIn(join(root, 'sub'), 'add', 's.txt');
+        gitIn(join(root, 'sub'), '-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'two');
+        edit('a.txt', 'a 5\n', 'five\n');
+        const native = await captureWorkingTree({ cwd: root });
+        expect(native.patch).toContain('+Subproject commit');
+        expect(await staleCaptureFiles(native)).toEqual([]);
+        git('checkout', '--', 'a.txt');
+        expect(await staleCaptureFiles(native)).toEqual([{ path: 'a.txt' }]);
+      } finally {
+        rmSync(source, { recursive: true, force: true });
+      }
+    });
+
+    it('checks patches without a/ and b/ prefixes, whatever apply.whitespace says', async () => {
+      mkdirSync(join(root, 'dir'));
+      writeFileSync(join(root, 'dir', 'c.txt'), numbered('c'));
+      writeFileSync(join(root, 'd.txt'), 'trailing \nkeep\n');
+      commit();
+      edit('a.txt', 'a 5\n', 'five\n');
+      edit('dir/c.txt', 'c 5\n', 'five\n');
+      writeFileSync(join(root, 'd.txt'), 'trailing\nkeep\n');
+      // Reported by the Claude reviewer: `git apply -R` reads the removed "trailing " line as an
+      // added whitespace error, which apply.whitespace=error turns into a failure.
+      git('config', 'apply.whitespace', 'error');
+      const noprefix = await pipe(git('-c', 'diff.noprefix=true', 'diff', '--full-index'));
+      expect(noprefix.patch).toContain('diff --git dir/c.txt dir/c.txt');
+      expect(await staleCaptureFiles(noprefix)).toEqual([]);
+      git('checkout', '--', 'dir/c.txt');
+      expect(await staleCaptureFiles(noprefix)).toEqual([{ path: 'dir/c.txt' }]);
+    });
+
+    it('leaves a detected copy unchecked and checks the files around it', async () => {
+      // Reported by the Codex reviewer: reversing "copy from a.txt" makes git apply recreate
+      // a.txt, which fails with "a.txt: already exists in working directory".
+      git('config', 'diff.renames', 'copies');
+      writeFileSync(join(root, 'copy.txt'), numbered('a').replace('a 9\n', 'nine\n'));
+      edit('a.txt', 'a 5\n', 'five\n');
+      git('add', 'a.txt', 'copy.txt');
+      const native = await captureWorkingTree({ cwd: root });
+      expect(native.patch).toContain('copy to copy.txt');
+      expect(await staleCaptureFiles(native)).toEqual([]);
+      git('checkout', 'HEAD', '--', 'a.txt');
+      expect(await staleCaptureFiles(native)).toEqual([{ path: 'a.txt' }]);
+    });
+
+    it('does not check captures of commits', async () => {
+      edit('a.txt', 'a 5\n', 'five\n');
+      commit();
+      edit('a.txt', 'five\n', 'FIVE\n');
+      commit();
+      // The first of two stacked commits no longer reverse-applies to the working tree.
+      const first = await pipe(git('diff', '--full-index', 'HEAD~2', 'HEAD~1'));
+      const last = await pipe(git('diff', '--full-index', 'HEAD~1', 'HEAD'));
+      const revisions = await captureRevisions({ cwd: root, base: 'HEAD~2', target: 'HEAD~1' });
+      const plain = await pipe('--- a/a.txt\n+++ b/a.txt\n@@ -5 +5 @@\n-a 5\n+five\n');
+      git('checkout', 'HEAD~2', '--', 'a.txt');
+      for (const capture of [first, last, revisions])
+        expect(await staleCaptureFiles(capture)).toEqual([]);
+      // A plain unified patch names no blobs, so gavel cannot tell what it starts from.
+      expect(await staleCaptureFiles(plain)).toEqual([]);
+    });
   });
 
   it('rebuilds a file whose unchanged runs are longer than a call can spread', async () => {

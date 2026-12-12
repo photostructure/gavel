@@ -205,12 +205,13 @@ const definitions: Record<string, Schema> = {
       },
       ['name', 'capture'],
     ),
-    description: 'POST /api/reviews creates a named review at capture version 1.',
+    description:
+      'POST /api/reviews creates a named review at capture version 1. A capture of uncommitted work whose changes the working tree no longer holds gets HTTP 422, with an error naming each such file and the newest commit that changed it.',
   },
   ReviewCaptureUpdate: {
     ...object({ expectedVersion: captureVersion, capture: ref('ReviewCapture') }),
     description:
-      'POST /api/reviews/:name/capture. expectedVersion must match the current capture version, including for unchanged patches. A changed patch advances the version, moves Approve to the new capture, and leaves Reject in place; an identical patch preserves the version and verdict and records the commits it came from.',
+      'POST /api/reviews/:name/capture. expectedVersion must match the current capture version, including for unchanged patches. A changed patch advances the version, moves Approve to the new capture, and leaves Reject in place; an identical patch preserves the version and verdict and records the commits it came from. A capture of uncommitted work whose changes the working tree no longer holds gets HTTP 422, as for POST /api/reviews.',
   },
   NamedReviewCatalogueResponse: {
     ...object(

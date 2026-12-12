@@ -33,6 +33,15 @@ named reviews. A server saves each review's comments, proposal, and verdict unde
 `<git-common-dir>/gavel/`, and a later server that opens the same name and patch
 restores them.
 
+A saved review of uncommitted work can outlive its changes, as when a later commit
+rewrites the file or someone reverts the edits. When the working tree no longer holds a
+capture's changes to a file (`git apply -R --check` of that file's part of the patch
+fails), launching the review, `review create`, and `review update` exit with an error
+naming each such file and the newest commit that changed it. gavel checks a patch whose
+`index` lines name the blobs of the capture's base commit, as native captures and piped
+`git diff` output do; reviews of commits, and patches without `index` lines such as a
+capture of only renames, are not checked. A review already open is not checked again.
+
 To tell servers apart in the browser, pass a short `--title`, such as
 `--title 'parser recovery'`. Browsers only show the first 10-20 characters. The title
 belongs to the server, so every review tab on that server shares it.

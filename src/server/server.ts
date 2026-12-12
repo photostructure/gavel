@@ -28,6 +28,7 @@ import {
   capturedFileContent,
   getCaptureRepository,
   pathsWithoutContext,
+  staleCaptureFiles,
   validateCapture,
 } from './review-capture.js';
 import { openReviewStore, savedReviewKey, type SavedReview } from './review-store.js';
@@ -232,6 +233,19 @@ function normalizeCommitMessage(message: string): string {
     .trim();
 }
 
+/**
+ * Why gavel refuses a named review of uncommitted work whose changes the working tree no longer
+ * holds, so an agent never sends a link to edits a commit or revert has replaced.
+ */
+async function staleRefusal(name: string, capture: ReviewCapture): Promise<string | undefined> {
+  const stale = await staleCaptureFiles(capture);
+  if (stale.length === 0) return undefined;
+  const files = stale.map(({ path, commit }) =>
+    commit ? `${path} (changed in ${commit.sha.slice(0, 8)} "${commit.subject}")` : path,
+  );
+  return `Review "${name}" is stale: the working tree no longer holds its changes to ${files.join(', ')}. Recapture your own current changes with the same pathspecs or patch source, or do not send this review.`;
+}
+
 export async function startServer(options: ServerOptions): Promise<{
   port: number;
   url: string;
@@ -320,6 +334,10 @@ export async function startServer(options: ServerOptions): Promise<{
     // The same patch may come from new commits, as after a rebase; record them.
     return namedReviews.update(name, restored.metadata.version, capture).review;
   }
+  const launchRefusal =
+    options.namedReview &&
+    (await staleRefusal(options.namedReview.name, options.namedReview.capture));
+  if (launchRefusal) throw new Error(launchRefusal);
   const initialNamedReview = options.namedReview
     ? createNamedReview(options.namedReview.name, options.namedReview.capture)
     : undefined;
@@ -838,7 +856,7 @@ export async function startServer(options: ServerOptions): Promise<{
     }
   });
 
-  app.post('/api/reviews', (req, res) => {
+  app.post('/api/reviews', async (req, res) => {
     try {
       if (!conversation) throw new NamedReviewError('Named reviews require conversation mode', 400);
       const input = req.body as { name?: unknown; capture?: unknown; inbox?: unknown } | null;
@@ -858,6 +876,8 @@ export async function startServer(options: ServerOptions): Promise<{
         throw new NamedReviewError('Inbox targets require the local control socket', 403);
       const capture = validateCapture(input.capture);
       parser.parseStdinDiff(capture.patch);
+      const refusal = await staleRefusal(input.name, capture);
+      if (refusal) throw new NamedReviewError(refusal, 422);
       const review = createNamedReview(input.name, capture);
       conversation.setCapture(review.selection, review.metadata);
       const described = describeNamedReview(review);
@@ -873,13 +893,15 @@ export async function startServer(options: ServerOptions): Promise<{
     }
   });
 
-  app.post('/api/reviews/:name/capture', (req, res) => {
+  app.post('/api/reviews/:name/capture', async (req, res) => {
     try {
       const input = req.body as { expectedVersion?: unknown; capture?: unknown } | null;
       if (!input || typeof input.expectedVersion !== 'number')
         throw new NamedReviewError('Expected expectedVersion and capture', 400);
       const capture = validateCapture(input.capture);
       parser.parseStdinDiff(capture.patch);
+      const refusal = await staleRefusal(req.params.name, capture);
+      if (refusal) throw new NamedReviewError(refusal, 422);
       const previous = namedReviews.get(req.params.name);
       const { review, changed } = namedReviews.update(
         req.params.name,

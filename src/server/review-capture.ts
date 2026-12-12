@@ -1117,3 +1117,111 @@ export async function captureRevisions(options: {
   const { output } = await runGit(cwd, ['diff', ...DIFF_OPTIONS, baseCommit, targetCommit]);
   return capturePatch(decodeOutput(output), { repositoryRoot, baseCommit, targetCommit });
 }
+
+/**
+ * A file of a review of uncommitted work whose captured changes the working tree no longer holds,
+ * and the newest commit since the capture's base that touched it, when one did.
+ */
+export interface StaleFile {
+  path: string;
+  commit?: { sha: string; subject: string };
+}
+
+/**
+ * The files of a capture of uncommitted work whose captured changes the working tree no longer
+ * holds: `git apply -R --check` of the file's part of the patch fails there. Each names the newest
+ * commit since the capture's base that touched it, when one did.
+ *
+ * A capture is of uncommitted work when it has no target commit and its patch starts from its
+ * base commit: every `index` line's old blob is the one its path has there, or none for an added
+ * file. That covers native captures and piped `git diff` output, abbreviated or not. A piped
+ * commit's patch starts from the commit's parent, and a plain unified patch names no blobs, so
+ * neither is checked and both report nothing.
+ */
+export async function staleCaptureFiles(capture: ReviewCapture): Promise<StaleFile[]> {
+  if (capture.targetCommit !== undefined) return [];
+  const root = capture.repositoryRoot;
+  const rawFiles = parsePatch(capture.patch);
+  const named = rawFiles.flatMap((raw) => {
+    const blobs = indexBlobIds(raw);
+    return blobs ? [{ path: raw.oldPath ?? raw.path, old: blobs.old }] : [];
+  });
+  if (named.length === 0) return [];
+  // An unborn base has no files, so only added files start from it.
+  const baseBlobs =
+    capture.baseCommit === 'unborn'
+      ? []
+      : decodeOutput(
+          (
+            await runGit(
+              root,
+              ['cat-file', '--batch-check=%(objectname)'],
+              [],
+              undefined,
+              named.map(({ path }) => `${capture.baseCommit}:${path}\n`).join(''),
+            )
+          ).output,
+        ).split('\n');
+  const startsFromBase = named.every(({ old }, index) => {
+    // One line per request: the full ID, the ID and "submodule" for a gitlink, or the request
+    // followed by "missing".
+    const blob = baseBlobs[index]?.match(/^[\da-f]+(?=$| submodule$)/)?.[0];
+    return isMissingBlob(old) ? blob === undefined : blob?.startsWith(old) === true;
+  });
+  if (!startsFromBase) return [];
+  // git apply cannot check a binary file that has only "Binary files … differ", as plain
+  // `git diff` prints, nor a copy that diff.renames=copies detected: reversed, it recreates the
+  // source, which "already exists in working directory". Neither file ever reads as stale.
+  const checked = capture.files.flatMap((file, index) => {
+    const raw = rawFiles[index];
+    if (!raw) throw new Error('Review capture catalogue is incomplete');
+    return raw.raw.slice(raw.header.length).startsWith('Binary files ') ||
+      /^copy from /m.test(raw.header)
+      ? []
+      : [{ file, raw }];
+  });
+  const [first] = checked;
+  if (!first) return [];
+  // The parser strips an a/, b/, or mnemonic prefix only when one is there, so git apply must
+  // too: a patch made with diff.noprefix names its files from the repository root.
+  const strip = /^diff --git "?[abciw]\//.test(first.raw.header) ? '-p1' : '-p0';
+  // Reversed, a removed line that ends in whitespace reads as an added whitespace error, which
+  // apply.whitespace=error would refuse.
+  const reverses = (patch: string) =>
+    runGit(
+      root,
+      ['apply', '-R', '--check', '--whitespace=nowarn', strip, '-'],
+      [1],
+      undefined,
+      patch,
+    ).then(({ code }) => code === 0);
+  // One check covers the usual case; only a failure needs each file's own check to name it.
+  if (await reverses(checked.map(({ raw }) => raw.raw).join(''))) return [];
+  const stale = await Promise.all(
+    checked.map(async ({ file, raw }) => ((await reverses(raw.raw)) ? [] : [file])),
+  );
+  return Promise.all(
+    stale.flat().map(async (file): Promise<StaleFile> => {
+      // A repository that had no commits when captured names no commit.
+      if (capture.baseCommit === 'unborn') return { path: file.path };
+      const paths = file.oldPath === undefined ? [file.path] : [file.path, file.oldPath];
+      const log = decodeOutput(
+        (
+          await runGit(root, [
+            '--literal-pathspecs',
+            'log',
+            '-1',
+            '--format=%H%x00%s',
+            `${capture.baseCommit}..HEAD`,
+            '--',
+            ...paths,
+          ])
+        ).output,
+      ).trim();
+      const [sha, subject] = log.split('\0');
+      return sha && subject !== undefined
+        ? { path: file.path, commit: { sha, subject } }
+        : { path: file.path };
+    }),
+  );
+}

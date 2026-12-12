@@ -127,8 +127,21 @@ reviewed commits without asking.
 
 Before reporting missing approval, read every review's snapshot `approval`.
 Reopening the same named patch or commits restores saved reviews, but changes
-review IDs and event streams. The server saves comments itself. For restored
-reviews, read `comment snapshot` before status, reply, or summary writes; use the
+review IDs and event streams. The server saves comments itself.
+gavel refuses to launch, create, or update a review of uncommitted work whose changes
+the working tree no longer holds, as when a later commit rewrote those files; the error
+names each file and, when one did, the newest commit that changed it. Recapture it only
+when your own changes to those files are in the working tree, using the review's pathspecs
+or patch source: launch or run `review create` again, or run `review update` when the
+server already holds the review. Otherwise leave it unsent. gavel
+checks a patch whose `index` lines name the blobs of the capture's base commit, as native
+captures and piped `git diff` output do; check any other patch of uncommitted work with
+`git apply -R --check <patch>`. Within about 15 minutes of capturing, these checks are
+enough. For an older capture, every relaunch of a saved review included, also read
+`git log <capture.baseCommit>..HEAD` for its files and the files as they are now, and
+confirm the change is still correct and still wanted before you send its link; when it
+is not, fix it and recapture, or leave it unsent.
+For restored reviews, read `comment snapshot` before status, reply, or summary writes; use the
 restored summary version. `approval status <sha>` reads saved approvals
 after server shutdown. Report `store.error` and why changes are not being saved.
 

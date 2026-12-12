@@ -127,5 +127,7 @@ review. Once the user may have seen a review, withdraw it rather than delete it.
 
 Reopening the same named patch or commits restores saved conversations, proposals,
 and approval, but review IDs and event cursors change. Snapshot before sending
-status, replies, or summaries. `approval status <sha>` also reads saved approval
+status, replies, or summaries. gavel refuses to reopen a capture of uncommitted
+work whose changes a commit or revert has since removed; SKILL.md's "Add reviews"
+says what to do then. `approval status <sha>` also reads saved approval
 after server shutdown.

@@ -368,6 +368,9 @@ describe('saved review state across server restarts', () => {
   it('saves a review it only read while another server owned it, once that server stops', async () => {
     writeFileSync(join(root, 'first.txt'), 'committed change\n');
     git('commit', '--quiet', '--no-verify', '-am', 'second');
+    // The commit took the fixture capture's change, so the named review needs a current one.
+    writeFileSync(join(root, 'first.txt'), 'uncommitted change\n');
+    capture = await captureWorkingTree({ cwd: root, pathspecs: ['first.txt'] });
     const owner = await startCommitTarget();
     let query: URLSearchParams;
     try {
