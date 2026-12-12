@@ -136,7 +136,14 @@ describe('SessionInbox', () => {
     expect(content).toContain('Review IDs: ["r1"]');
     expect(content).toContain('"body":"Please explain this result"');
     expect(content).toContain('"code":"const result = 1;"');
-    expect(content).toContain('before committing read a fresh');
+    // The agent may have compacted away the skill, so the message says how to answer.
+    expect(content).toContain(
+      '- answer a comment: `gavel comment reply --host localhost --port 4966` with JSON on stdin: {"reviewId","threadId","inReplyTo":<its messageId>,"cursor","body"}\n',
+    );
+    expect(content).toContain(
+      '- mark one that needs no answer: `gavel comment status --host localhost --port 4966` with {"reviewId","threadId","messageId","cursor","status":"noted"}\n',
+    );
+    expect(content).toContain('- before committing, read a fresh');
   });
 
   it('keeps all large human context for the Codex transport to split', async () => {

@@ -443,10 +443,16 @@ export class Conversation {
       if (!liveKeys.has(key)) review.progress.delete(key);
     }
     const pending: ConversationStreamEvent[] = [];
+    // An agent reply shows under every comment above it in the thread, so it answers them all,
+    // even ones edited or posted after the agent last read the thread; those still reach the
+    // agent's inbox. A retried reply adds no message, so it answers nothing posted since.
+    const answered: [threadId: string, messageId: string][] = [];
     for (const thread of next) {
       const oldThread = previous.find((candidate) => candidate.id === thread.id);
-      for (const message of thread.messages) {
+      for (const [index, message] of thread.messages.entries()) {
         const oldMessage = oldThread?.messages.find((candidate) => candidate.id === message.id);
+        if (!oldMessage && (message.origin ?? origin) === 'agent')
+          for (const above of thread.messages.slice(0, index)) answered.push([thread.id, above.id]);
         if (oldMessage?.body === message.body && oldMessage.intent === message.intent) continue;
         this.sequence += 1;
         const progressKey = JSON.stringify([thread.id, message.id]);
@@ -531,6 +537,10 @@ export class Conversation {
     }
     // New feedback leaves the verdict alone: the agent acts on it before committing.
     for (const event of pending) this.emit(event);
+    for (const [threadId, messageId] of answered) {
+      const progress = review.progress.get(JSON.stringify([threadId, messageId]));
+      if (progress) this.setProgress(review.id, threadId, messageId, progress.cursor, 'replied');
+    }
   }
 
   get cursor(): string {
@@ -808,13 +818,6 @@ export function registerConversationRoutes(
         ),
       );
     }
-    // Only revision-aware replies can attest that the current wording was answered.
-    if (
-      progress &&
-      input.cursor === progress.cursor &&
-      conversation.setProgress(review.id, thread.id, input.inReplyTo, progress.cursor, 'replied')
-    )
-      progressChanged(review.selection);
     res.json({ success: true, reviewId: review.id, threadId: thread.id, messageId: id });
   });
 }

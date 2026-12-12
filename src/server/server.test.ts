@@ -3968,8 +3968,9 @@ describe('Server Integration Tests', () => {
       expect((await post('/api/conversation/reply', { ...reply, cursor: undefined })).status).toBe(
         200,
       );
+      // A reply without a cursor still shows under the edited comment, so it answers it.
       const afterLegacyReply = await getThreads();
-      expect(afterLegacyReply.threads[0]!.messages[0]!.progress?.status).toBe('queued');
+      expect(afterLegacyReply.threads[0]!.messages[0]!.progress?.status).toBe('replied');
       const nextCursor = afterLegacyReply.threads[0]!.messages[0]!.progress!.cursor;
       const nextReply = { ...reply, cursor: nextCursor };
       expect((await post('/api/conversation/reply', nextReply)).status).toBe(200);
@@ -3985,6 +3986,65 @@ describe('Server Integration Tests', () => {
       expect((await post('/api/conversation/status', { ...identity, status: 'read' })).status).toBe(
         404,
       );
+    });
+
+    it('marks every comment above an agent reply replied, and none posted after it', async () => {
+      const { port, server } = await startObservedServer({ conversation: true, keepAlive: true });
+      servers.push(server);
+      const origin = `http://localhost:${port}`;
+      const post = (path: string, body: unknown) =>
+        fetch(`${origin}${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      const getThreads = async () =>
+        (await (await fetch(`${origin}/api/comments-json`)).json()) as {
+          version: number;
+          threads: import('../types/diff.js').DiffCommentThread[];
+        };
+      const addUserMessage = async (id: string, body: string) => {
+        const current = await getThreads();
+        const now = new Date().toISOString();
+        current.threads[0]!.messages.push({
+          id,
+          origin: 'user',
+          body,
+          createdAt: now,
+          updatedAt: now,
+        });
+        await post('/api/comments', current);
+      };
+      await post('/api/comments', {
+        comments: [{ id: 'q', file: 'a.ts', line: 1, body: 'First thought' }],
+      });
+      const threadId = (await getThreads()).threads[0]!.id;
+      await addUserMessage('second', 'Second thought');
+      const event = capturedEvents(port).events.find(isCommentEvent)!;
+      const reply = {
+        reviewId: event.reviewId,
+        threadId,
+        inReplyTo: 'second',
+        body: 'Answer to both',
+      };
+      expect((await post('/api/conversation/reply', reply)).status).toBe(200);
+      const answered = await getThreads();
+      expect(answered.threads[0]!.messages.map((message) => message.progress?.status)).toEqual([
+        'replied',
+        'replied',
+        undefined,
+      ]);
+      // Retrying the reply after a lost response does not answer a comment posted since.
+      await addUserMessage('third', 'Third thought');
+      expect((await post('/api/conversation/reply', reply)).status).toBe(200);
+      expect((await getThreads()).threads[0]!.messages.at(-1)!.progress?.status).toBe('queued');
+      // An agent that answers with `comment add` instead of `comment reply` answers it too.
+      await post('/api/comment-imports', [
+        { type: 'reply', filePath: 'a.ts', position: { side: 'new', line: 1 }, body: 'Imported' },
+      ]);
+      const imported = await getThreads();
+      expect(imported.threads[0]!.messages.at(-1)!.body).toBe('Imported');
+      expect(imported.threads[0]!.messages.at(-2)!.progress?.status).toBe('replied');
     });
 
     it('delivers comments before approval and routes idempotent replies to the original review', async () => {
@@ -4044,13 +4104,12 @@ describe('Server Integration Tests', () => {
         threads: unknown[];
       };
       expect(other.threads).toEqual([]);
+      // The retry adds neither a second reply nor a second progress event.
       const events = capturedEvents(port, batch.count);
-      expect(events.events).toHaveLength(1);
-      expect(events.events[0]).toMatchObject({
-        origin: 'agent',
-        body: 'Because…',
-        reviewId: event.reviewId,
-      });
+      expect(events.events).toMatchObject([
+        { origin: 'agent', body: 'Because…', reviewId: event.reviewId },
+        { type: 'comment.progress', progress: { status: 'replied' } },
+      ]);
       expect(
         (await post('/api/conversation/reply', { ...reply, inReplyTo: 'missing' })).status,
       ).toBe(404);
@@ -4243,12 +4302,10 @@ describe('Server Integration Tests', () => {
         ).status,
       ).toBe(200);
       const resumed = capturedEvents(port, beforeReply);
-      expect(resumed.events).toHaveLength(1);
-      expect(resumed.events[0]).toMatchObject({
-        body: 'Recovered.',
-        origin: 'agent',
-        reviewId: review.id,
-      });
+      expect(resumed.events).toMatchObject([
+        { body: 'Recovered.', origin: 'agent', reviewId: review.id },
+        { type: 'comment.progress', progress: { status: 'replied' } },
+      ]);
     });
 
     it('requires opt-in and validates conversation requests', async () => {

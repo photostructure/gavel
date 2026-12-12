@@ -500,7 +500,8 @@ export class SessionInbox {
   ): { content: string; carriesEvents: boolean } {
     const snapshot = this.options.snapshot();
     const { host, port } = this.options.server;
-    const command = `gavel comment snapshot --host ${host} --port ${port}`;
+    const server = `--host ${host} --port ${port}`;
+    const command = `gavel comment snapshot ${server}`;
     const scope = `Review IDs: ${JSON.stringify(entries.map(([id]) => id))}. Do not act on other reviews in the snapshot.`;
     const lines = entries.flatMap(([id]) => {
       const review = snapshot.reviews.find((candidate) => candidate.id === id);
@@ -523,8 +524,10 @@ export class SessionInbox {
         ? [`Review changes are not being saved: ${snapshot.store.error}`]
         : []),
       '',
-      'This message reports activity; it is not an approval by itself. Handle it as the gavel skill directs: answer or mark Noted each pending message, and before committing read a fresh',
-      `\`${command}\` (using the gavel launcher this checkout prescribes) and check its approval.`,
+      'This message reports activity; it is not an approval by itself. Using the gavel launcher this checkout prescribes:',
+      `- answer a comment: \`gavel comment reply ${server}\` with JSON on stdin: {"reviewId","threadId","inReplyTo":<its messageId>,"cursor","body"}`,
+      `- mark one that needs no answer: \`gavel comment status ${server}\` with {"reviewId","threadId","messageId","cursor","status":"noted"}`,
+      `- before committing, read a fresh \`${command}\` and check its approval.`,
       '',
       carriesEvents
         ? `Your human events since the last message (each comment's cursor is its revision for receipts and replies; read the snapshot for a thread's earlier messages, and a fresh one before acting on a verdict):\n${events}`

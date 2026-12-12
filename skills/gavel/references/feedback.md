@@ -56,8 +56,10 @@ composing JSON. Write JSON with a file-writing tool, then send it on stdin:
 Status requires `reviewId`, `threadId`, `messageId`, the message revision `cursor`,
 and `status`: `delivered`, `read`, `thinking`, `replying`, or `noted`. In Claude Code
 the server marks a comment `delivered` once a message carrying it reaches your inbox.
-Reply requires `reviewId`, `threadId`, `inReplyTo` (the message ID), `cursor`, and
-`body`. Replies mark Replied. Neither action resolves a thread.
+Reply requires `reviewId`, `threadId`, `inReplyTo` (the message ID), and `body`.
+Send the message's `cursor` too: if the reviewer edited the comment after you read it,
+the reply returns 409 instead of answering the old wording. A reply marks Replied the
+comment it answers and every earlier comment in its thread. Neither action resolves a thread.
 Summary and approval events need no comment receipt.
 
 When a message continues an earlier exchange, read that thread's earlier messages

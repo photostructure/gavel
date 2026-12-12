@@ -97,6 +97,10 @@ Next: task 1 (in-process compat), one commit per item. Task 2's thread-copy item
   the non-object `return null` check at its top (`readClientSettings` already throws on a non-object
   cookie). Keep the two spreads:
   `raw === undefined ? DEFAULT_SETTINGS : { ...DEFAULT_SETTINGS, ...raw, approvalAnimations: {...} }`.
+- A reply without a revision cursor (the optional `cursor` of the `/api/conversation/reply`
+  route in `registerConversationRoutes`). Agents that never loaded the skill, or lost it to
+  compaction, leave it out; the reply still marks Replied every comment above it in the
+  thread. A cursor, when sent, only makes a reply to an edited comment return 409.
 - The `positionalArgs` check in `main` of scripts/measure-performance.js rejects a positional size argument. It is
   argument validation, not compat: without it `pnpm perf large` would silently run the
   `medium` case. Keep it (a generic "unexpected argument" message is fine).
@@ -246,13 +250,6 @@ the `Changelog:` trailer what an agent must change.
 - **Thread-level `isQuestion`**, which predates root-message `intent` (498a059 then
   e56fe35). Moved to p2-20261117-drop-comment-intents.md, which removes it together with
   `intent`; the page stopped reading and writing both in 429df7f.
-- **Reply without a revision cursor** (the optional-`cursor` validation and the
-  `input.cursor` checks in the `/api/conversation/reply` route of `registerConversationRoutes`,
-  server/conversation.ts; `ReplyRequest`'s required list and description in schema.ts; the
-  `reply` argument help in `addConversationCommands`, src/cli/conversation.ts, which says
-  "optional cursor/author"). The skill already requires the cursor (the "Reply requires"
-  sentence in skills/gavel/references/feedback.md). Find the tests that reply without
-  one (`rg "conversation/reply" src --glob '*.test.*'`) before changing them.
 - **Prefixed rename and copy metadata in input patches** (`extractMetadataPath`,
   git-diff.ts, from 4335456). Git never writes `rename from a/<path>`; only a
   hand-made stdin patch could. git-diff.test.ts's "handles rename metadata with
