@@ -8,10 +8,11 @@ interface CommentButtonProps {
 
 export const CommentButton: React.FC<CommentButtonProps> = React.memo(
   ({ onMouseDown, title = 'Add a comment' }) => {
+    // A touch screen gets a larger button, since a finger covers more than a pointer does.
     return (
       <button
         type="button"
-        className="absolute -right-2 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded transition-all duration-150 hover:scale-110 z-10"
+        className="absolute -right-2 top-1/2 -translate-y-1/2 w-7 h-7 pointer-coarse:w-9 pointer-coarse:h-9 flex items-center justify-center rounded transition-all duration-150 hover:scale-110 z-10"
         data-comment-button="true"
         style={{
           backgroundColor: 'var(--color-yellow-btn-bg)',
@@ -30,7 +31,7 @@ export const CommentButton: React.FC<CommentButtonProps> = React.memo(
         onClick={(e) => e.stopPropagation()}
         title={title}
       >
-        <MessageSquare className="w-4 h-4" />
+        <MessageSquare className="w-4 h-4 pointer-coarse:w-5 pointer-coarse:h-5" />
       </button>
     );
   },
