@@ -70,6 +70,11 @@ const RUN_ALIGNMENT_BUDGET_MS = 10;
 
 const normalize = (content: string) => content.replace(/[ \t\r\f\v]/g, '');
 
+/**
+ * Shows each deleted line and added line that differ only in whitespace as one unchanged line,
+ * with both line numbers and the added line's text, as `git diff -w` does. A pair that a
+ * comment covers on either side keeps both lines.
+ */
 export function hideWhitespaceChanges<T extends DiffChunk>(
   chunks: T[],
   threads: CommentThread[],
@@ -78,9 +83,11 @@ export function hideWhitespaceChanges<T extends DiffChunk>(
   const hasComment = lineHasComment(threads);
 
   return chunks.map((chunk) => {
-    const hidden = new Set<DiffLine>();
+    const lines: DiffLine[] = [];
+    let merged = false;
     let index = 0;
     while (index < chunk.lines.length) {
+      const runStart = index;
       const oldLines: DiffLine[] = [];
       const newLines: DiffLine[] = [];
       let characters = 0;
@@ -91,45 +98,64 @@ export function hideWhitespaceChanges<T extends DiffChunk>(
         characters += line.content.length;
         index++;
       }
-      if (
+      const changes =
         Date.now() <= deadline &&
         oldLines.length > 0 &&
         newLines.length > 0 &&
         oldLines.length + newLines.length <= MAX_RUN_LINES &&
         characters <= MAX_RUN_CHARACTERS
-      ) {
-        const changes = diffArrays(
-          oldLines.map((line) => normalize(line.content)),
-          newLines.map((line) => normalize(line.content)),
-          { maxEditLength: MAX_EDIT_LENGTH, timeout: RUN_ALIGNMENT_BUDGET_MS },
-        );
-        let oldIndex = 0;
-        let newIndex = 0;
-        for (const change of changes ?? []) {
-          if (change.added) newIndex += change.count;
-          else if (change.removed) oldIndex += change.count;
-          else {
-            for (let offset = 0; offset < change.count; offset++) {
-              const oldLine = oldLines[oldIndex++];
-              const newLine = newLines[newIndex++];
-              // Keep both sides when a comment needs either side of this pair.
-              if (oldLine && newLine && !hasComment(oldLine) && !hasComment(newLine)) {
-                hidden.add(oldLine);
-                hidden.add(newLine);
-              }
+          ? diffArrays(
+              oldLines.map((line) => normalize(line.content)),
+              newLines.map((line) => normalize(line.content)),
+              { maxEditLength: MAX_EDIT_LENGTH, timeout: RUN_ALIGNMENT_BUDGET_MS },
+            )
+          : undefined;
+      const run: DiffLine[] = [];
+      let runMerged = false;
+      // Deleted and added lines wait for the next unchanged line, so each stretch between
+      // unchanged lines shows its deletions before its additions, as the patch does.
+      let deleted: DiffLine[] = [];
+      let addedLines: DiffLine[] = [];
+      const flush = () => {
+        run.push(...deleted, ...addedLines);
+        deleted = [];
+        addedLines = [];
+      };
+      let oldIndex = 0;
+      let newIndex = 0;
+      for (const change of changes ?? []) {
+        if (change.added) addedLines.push(...newLines.slice(newIndex, (newIndex += change.count)));
+        else if (change.removed)
+          deleted.push(...oldLines.slice(oldIndex, (oldIndex += change.count)));
+        else {
+          for (let offset = 0; offset < change.count; offset++) {
+            const oldLine = oldLines[oldIndex++];
+            const newLine = newLines[newIndex++];
+            if (!oldLine || !newLine) throw new Error('diffArrays matched past the end of a run');
+            if (hasComment(oldLine) || hasComment(newLine)) {
+              deleted.push(oldLine);
+              addedLines.push(newLine);
+              continue;
             }
+            flush();
+            run.push({
+              type: 'normal',
+              content: newLine.content,
+              oldLineNumber: oldLine.oldLineNumber,
+              newLineNumber: newLine.newLineNumber,
+            });
+            runMerged = true;
           }
         }
       }
-      // Skip the context line (or advance past a non-change-only iteration).
-      if (index < chunk.lines.length) index++;
+      flush();
+      // A loop, because spreading a run of over about 125,000 lines into push() throws.
+      for (const line of runMerged ? run : chunk.lines.slice(runStart, index)) lines.push(line);
+      merged ||= runMerged;
+      // The unchanged line that ended the run.
+      const boundary = chunk.lines[index++];
+      if (boundary) lines.push(boundary);
     }
-    return hidden.size === 0
-      ? chunk
-      : {
-          ...chunk,
-          lines: chunk.lines.filter((line) => !hidden.has(line)),
-          snapshotLines: chunk.lines,
-        };
+    return merged ? { ...chunk, lines, snapshotLines: chunk.lines } : chunk;
   });
 }

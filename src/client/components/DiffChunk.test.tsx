@@ -286,7 +286,7 @@ describe('DiffChunk range comments', () => {
     ['split', 'old'],
     ['split', 'new'],
   ] as const)(
-    'keeps exact %s %s-side snapshots across hidden whitespace rows',
+    'keeps exact %s %s-side snapshots across a whitespace-only context row',
     async (mode, side) => {
       const original: DiffChunkData = {
         header: '@@ -10,3 +10,3 @@',
@@ -326,20 +326,21 @@ describe('DiffChunk range comments', () => {
         />,
       );
       const rows = container.querySelectorAll('[data-diff-line-row="true"]');
-      expect(rows).toHaveLength(mode === 'split' ? 2 : 4);
+      // Unified: before, new before, the context row, after, new after.
+      expect(rows).toHaveLength(mode === 'split' ? 3 : 5);
       if (mode === 'split') {
         const column = side === 'old' ? 0 : 2;
         fireEvent.click(rows[0]!.children[column]!);
-        fireEvent.click(rows[1]!.children[column]!, { shiftKey: true });
+        fireEvent.click(rows[2]!.children[column]!, { shiftKey: true });
       } else {
-        const index = side === 'old' ? 0 : 2;
+        const index = side === 'old' ? 0 : 1;
         fireEvent.click(rows[index]!);
-        fireEvent.click(rows[index + 1]!, { shiftKey: true });
+        fireEvent.click(rows[index + 3]!, { shiftKey: true });
       }
       expect(onLineClick).toHaveBeenCalledWith(
         0,
         0,
-        side === 'old' ? 0 : 2,
+        side === 'old' ? 0 : 1,
         side === 'old' ? 'left' : 'right',
       );
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Exact snapshot' } });

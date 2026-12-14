@@ -274,14 +274,15 @@ it('filters stdin whitespace locally without replacing the canonical patch', asy
   mockFetch(response);
   renderApp();
   await screen.findByText('Whitespace-only changes hidden');
-  expect(document.querySelectorAll('[data-diff-line-row="true"]')).toHaveLength(0);
+  // The re-indented line stays, as one unchanged row.
+  expect(document.querySelectorAll('[data-diff-line-row="true"]')).toHaveLength(1);
   const diffRequests = () =>
     vi.mocked(fetch).mock.calls.filter(([url]) => String(url).startsWith('/api/diff'));
   const requestsBefore = diffRequests().length;
   await openDiffSettings();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore Whitespace' }));
   await waitFor(() =>
-    expect(document.querySelectorAll('[data-diff-line-row="true"]').length).toBeGreaterThan(0),
+    expect(screen.queryByText('Whitespace-only changes hidden')).not.toBeInTheDocument(),
   );
   expect(diffRequests()).toHaveLength(requestsBefore);
   expect(vi.mocked(useViewedFiles).mock.lastCall?.[4]).toEqual(response.files);

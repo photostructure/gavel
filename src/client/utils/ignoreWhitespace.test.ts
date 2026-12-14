@@ -14,6 +14,12 @@ const added = (content: string, newLineNumber: number): DiffLine => ({
   content,
   newLineNumber,
 });
+const context = (content: string, oldLineNumber: number, newLineNumber: number): DiffLine => ({
+  type: 'normal',
+  content,
+  oldLineNumber,
+  newLineNumber,
+});
 const chunk = (lines: DiffLine[]): DiffChunk => ({
   header: '@@ -20,3 +40,4 @@',
   oldStart: 20,
@@ -55,19 +61,19 @@ describe('captured whitespace presentation', () => {
           lineIndex: side === 'left' ? 1 : 3,
           side,
         }),
-      ).toEqual({ fileIndex: 0, chunkIndex: 0, lineIndex: side === 'left' ? 0 : 1, side });
+      ).toEqual({ fileIndex: 0, chunkIndex: 0, lineIndex: side === 'left' ? 1 : 2, side });
       expect(
         remapWhitespaceCursor([projected], [original], {
           fileIndex: 0,
           chunkIndex: 0,
-          lineIndex: side === 'left' ? 0 : 1,
+          lineIndex: side === 'left' ? 1 : 2,
           side,
         }),
       ).toEqual({ fileIndex: 0, chunkIndex: 0, lineIndex: side === 'left' ? 1 : 3, side });
     },
   );
 
-  it('aligns whitespace pairs around inserted and substantive changes without changing anchors', () => {
+  it('shows each whitespace pair as one context line, aligned around substantive changes', () => {
     const original = chunk([
       old('  first();\t', 20),
       old('before();', 21),
@@ -79,7 +85,13 @@ describe('captured whitespace presentation', () => {
     ]);
     const before = structuredClone(original);
     const result = hideWhitespaceChanges([original], [])[0]!;
-    expect(result.lines).toEqual([original.lines[1], original.lines[4], original.lines[5]]);
+    expect(result.lines).toEqual([
+      context('first();', 20, 40),
+      original.lines[1],
+      original.lines[4],
+      original.lines[5],
+      context('last();\r', 22, 43),
+    ]);
     expect(result.snapshotLines).toBe(original.lines);
     expect(result).toMatchObject({
       header: original.header,
@@ -89,7 +101,7 @@ describe('captured whitespace presentation', () => {
       newLines: 4,
     });
     expect(original).toEqual(before);
-    expect(result.lines[0]).toBe(original.lines[1]);
+    expect(result.lines[1]).toBe(original.lines[1]);
   });
 
   it.each(['old', 'new'] as const)(
@@ -110,6 +122,7 @@ describe('captured whitespace presentation', () => {
         original.lines[1],
         original.lines[3],
         original.lines[4],
+        context('c', 22, 42),
       ]);
     },
   );
@@ -142,14 +155,14 @@ describe('captured whitespace presentation', () => {
     expect(hideWhitespaceChanges(chunks, [])).toEqual(chunks);
   });
 
-  it('keeps all-whitespace files as empty presentation chunks with original snapshots and metadata', () => {
+  it('keeps all-whitespace chunks as context lines with original snapshots and metadata', () => {
     const original = {
       ...chunk([old(' a', 20), added('a', 40)]),
       originalIndices: [0],
       hiddenLinesBefore: 19,
     };
     const result = hideWhitespaceChanges([original], [])[0]!;
-    expect(result.lines).toEqual([]);
+    expect(result.lines).toEqual([context('a', 20, 40)]);
     expect(result.snapshotLines).toBe(original.lines);
     expect(result.originalIndices).toBe(original.originalIndices);
     expect(result.hiddenLinesBefore).toBe(19);
@@ -170,5 +183,11 @@ describe('captured whitespace presentation', () => {
     for (const original of [oversized, tooManyLines, expensive]) {
       expect(hideWhitespaceChanges([original], [])[0]).toBe(original);
     }
+  });
+
+  it('passes through a run too long to spread into one call', () => {
+    // V8 throws a RangeError when about 125,000 values are spread into one call.
+    const original = chunk(Array.from({ length: 150_000 }, (_, index) => added(`a${index}`, index)));
+    expect(hideWhitespaceChanges([original], [])[0]).toBe(original);
   });
 });
