@@ -266,7 +266,7 @@ function SideBySideLineRow({
       <td
         id={oldLineNavId}
         onMouseDown={(e) => handleLineNumberMouseDown(e, oldSelection)}
-        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showOldLineActions ? 'relative' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
+        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible compact-line-numbers:px-1 ${showOldLineActions ? 'relative' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
       >
         <span>{sideLine.oldLineNumber || ''}</span>
         {showOldLineActions && (
@@ -319,7 +319,7 @@ function SideBySideLineRow({
       <td
         id={newLineNavId}
         onMouseDown={(e) => handleLineNumberMouseDown(e, newSelection)}
-        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showNewLineActions ? 'relative' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
+        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible compact-line-numbers:px-1 ${showNewLineActions ? 'relative' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
       >
         <span>{sideLine.newLineNumber || ''}</span>
         {showNewLineActions && (

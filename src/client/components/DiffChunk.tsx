@@ -286,6 +286,9 @@ export const DiffChunk = memo(function DiffChunk({
     );
   }
 
+  // An added file's hunk (@@ -0,0 ...) has no old lines, so its old-number column is empty.
+  const oldSideEmpty = chunk.oldStart === 0 && chunk.oldLines === 0;
+
   return (
     <div className="bg-github-bg-primary">
       <table className="w-full table-fixed border-collapse font-mono text-sm leading-5">
@@ -312,6 +315,7 @@ export const DiffChunk = memo(function DiffChunk({
               <React.Fragment key={index}>
                 <DiffLineRow
                   line={line}
+                  oldSideEmpty={oldSideEmpty}
                   lineId={lineId}
                   isCurrentLine={isCurrentLine || false}
                   selectedLineStyle={

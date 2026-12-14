@@ -385,7 +385,24 @@ export const DiffViewer = memo(function DiffViewer({
     canExpandHiddenLines,
   ]);
 
-  const lineNumberWidth = '4em';
+  // On a touch screen or a phone, the line-number columns are as wide as the file's largest
+  // line number, old or new (see compact-line-numbers in global.css). Every hunk counts, since
+  // the changes-since view can empty the last one.
+  const lineNumberDigits = useMemo(
+    () =>
+      String(
+        mergedChunks.reduce(
+          (max, chunk) =>
+            chunk.lines.reduce(
+              (chunkMax, line) =>
+                Math.max(chunkMax, line.oldLineNumber ?? 0, line.newLineNumber ?? 0),
+              max,
+            ),
+          0,
+        ),
+      ).length,
+    [mergedChunks],
+  );
   // A capture holds a binary file's bytes in its patch, or the IDs of its blobs, so the image
   // viewer can show it. A text image such as an SVG has hunks instead of bytes, as does a
   // symlink that a type change turned into an image, so it uses the text viewer. An image that
@@ -449,10 +466,12 @@ export const DiffViewer = memo(function DiffViewer({
   };
 
   return (
+    // A compact column holds the digits plus the number cell's compact-line-numbers:px-1
+    // padding and its 1px right border.
     <div
       ref={containerRef}
-      className="bg-github-bg-primary"
-      style={{ '--line-number-width': lineNumberWidth } as React.CSSProperties}
+      className="bg-github-bg-primary [--line-number-width:4em] compact-line-numbers:[--line-number-width:calc(var(--line-number-digits)*1ch_+_0.5rem_+_1px)]"
+      style={{ '--line-number-digits': lineNumberDigits } as React.CSSProperties}
     >
       <DiffViewerHeader
         file={file}

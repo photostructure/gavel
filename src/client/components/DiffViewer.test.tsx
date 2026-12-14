@@ -262,6 +262,96 @@ describe('DiffViewer header', () => {
   });
 });
 
+describe('DiffViewer line-number width', () => {
+  const digitsOf = (view: ReturnType<typeof render>) =>
+    (view.container.firstElementChild as HTMLElement).style.getPropertyValue(
+      '--line-number-digits',
+    );
+
+  it("counts the digits of the file's largest shown line number, old or new", () => {
+    expect(digitsOf(renderViewer(vi.fn(async () => {})))).toBe('2');
+  });
+
+  it('counts an old line number that is larger than every new one', () => {
+    const deletions: MergedChunk = {
+      header: '@@ -98,3 +98,1 @@',
+      oldStart: 98,
+      oldLines: 3,
+      newStart: 98,
+      newLines: 1,
+      lines: [
+        normal(98),
+        { type: 'delete', content: 'gone', oldLineNumber: 99 },
+        { type: 'delete', content: 'gone too', oldLineNumber: 100 },
+      ],
+      originalIndices: [0],
+      hiddenLinesBefore: 97,
+      hiddenLinesAfter: 0,
+    };
+    expect(
+      digitsOf(
+        renderViewer(
+          vi.fn(async () => {}),
+          [deletions],
+        ),
+      ),
+    ).toBe('3');
+  });
+
+  // On a touch screen at md width and up, the old-number column shows context lines' old
+  // numbers, so an old number of a line that is not deleted counts too.
+  it("counts a context line's old number that is larger than every new one", () => {
+    const shifted: MergedChunk = {
+      header: '@@ -99,2 +96,2 @@',
+      oldStart: 99,
+      oldLines: 2,
+      newStart: 96,
+      newLines: 2,
+      lines: [
+        { type: 'normal', content: 'kept', oldLineNumber: 99, newLineNumber: 96 },
+        { type: 'normal', content: 'kept too', oldLineNumber: 100, newLineNumber: 97 },
+      ],
+      originalIndices: [0],
+      hiddenLinesBefore: 95,
+      hiddenLinesAfter: 0,
+    };
+    expect(
+      digitsOf(
+        renderViewer(
+          vi.fn(async () => {}),
+          [shifted],
+        ),
+      ),
+    ).toBe('3');
+  });
+
+  // The changes-since view (hideUnchangedChunks) empties an unchanged hunk's lines but keeps
+  // the hunk, so the last hunk can hold no lines while an earlier one reaches line 100.
+  it('counts earlier hunks when the last hunk shows no lines', () => {
+    const shown: MergedChunk = {
+      ...hunk(98),
+      originalIndices: [0],
+      hiddenLinesBefore: 97,
+      hiddenLinesAfter: 0,
+    };
+    const emptied: MergedChunk = {
+      ...hunk(200),
+      lines: [],
+      originalIndices: [1],
+      hiddenLinesBefore: 99,
+      hiddenLinesAfter: 0,
+    };
+    expect(
+      digitsOf(
+        renderViewer(
+          vi.fn(async () => {}),
+          [shown, emptied],
+        ),
+      ),
+    ).toBe('3');
+  });
+});
+
 describe('DiffViewer in a named review', () => {
   it("shows an image from the review's capture instead of an empty text diff", () => {
     const image: DiffFile = {

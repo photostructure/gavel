@@ -10,6 +10,8 @@ import type { AppearanceSettings } from './SettingsModal';
 
 interface DiffLineRowProps {
   line: DiffLine | ExpandedLine;
+  /** The hunk has no old lines, as an added file's does, so its old-number column is empty. */
+  oldSideEmpty: boolean;
   lineId?: string;
   isCurrentLine?: boolean;
   selectedLineStyle: string;
@@ -52,6 +54,7 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
     onClick,
     filename,
     diffSegments,
+    oldSideEmpty,
   }) => {
     // Each row keeps its own hover state, so moving the pointer re-renders only the rows it
     // leaves and enters, not every row of a hunk that may hold thousands.
@@ -71,21 +74,31 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
         onMouseMove={onMouseMove}
         onClick={onClick}
       >
+        {/* A phone has room for one line-number column, so this cell keeps its place in the
+            table but shrinks to nothing there, and the next cell shows a deleted line's old
+            number. A hunk with no old lines shrinks it at every width. Only its text hides:
+            the selection bar in global.css is drawn on this cell. */}
         <td
-          className="w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top"
+          className={`text-right text-github-text-muted bg-github-bg-secondary border-github-border select-none align-top ${
+            oldSideEmpty
+              ? 'w-0 min-w-0 max-w-0 px-0'
+              : 'w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 border-r max-md:w-0 max-md:min-w-0 max-md:max-w-0 max-md:px-0 max-md:border-r-0 md:pointer-coarse:px-1'
+          }`}
           onMouseDown={onLineNumberMouseDown}
         >
-          {line.oldLineNumber || ''}
+          <span className="max-md:hidden">{line.oldLineNumber || ''}</span>
         </td>
         {/* No element of a row is positioned except this cell while it holds the line buttons,
             and the overlays in global.css, which position their own cells. WebKit updates every
             positioned element inside the diff scroller on each scroll step, so positioning each
             row, cell, or word made long diffs scroll slowly on an iPad. */}
         <td
-          className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showLineActions ? 'relative' : ''}`}
+          className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible compact-line-numbers:px-1 ${showLineActions ? 'relative' : ''}`}
           onMouseDown={onLineNumberMouseDown}
         >
-          <span>{line.newLineNumber || ''}</span>
+          <span>
+            {line.newLineNumber ?? <span className="md:hidden">{line.oldLineNumber}</span>}
+          </span>
           {showLineActions && (
             <>
               {onOpenInEditor && <OpenInEditorButton onClick={onOpenInEditor} />}

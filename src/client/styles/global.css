@@ -9,6 +9,14 @@
   }
 }
 
+/* A touch screen, or a window narrower than Tailwind's md breakpoint: line-number columns
+   shrink to the file's digits (see DiffViewer). */
+@custom-variant compact-line-numbers {
+  @media (pointer: coarse), (width < 48rem) {
+    @slot;
+  }
+}
+
 /* Headings, and any label on its own line above its content (a control, a
    value, or a list), use primary text at semibold so they read as headings.
    A label inline with its value, and a menu's status line above its options,
@@ -351,10 +359,11 @@ tr.keyboard-cursor td::before {
   z-index: 1;
 }
 
-/* Add border to the first cell only (unified mode) */
+/* Add border to the first cell only (unified mode). The left edge is a border, not an inset
+   shadow, so it still draws when the first cell is zero wide (see DiffLineRow). */
 tr.keyboard-cursor td:first-child::before {
+  border-left: 1px solid rgba(255, 253, 84, 0.4);
   box-shadow:
-    inset 1px 0 0 0 rgba(255, 253, 84, 0.4),
     inset 0 1px 0 0 rgba(255, 253, 84, 0.4),
     inset 0 -1px 0 0 rgba(255, 253, 84, 0.4);
 }
@@ -416,8 +425,12 @@ tr.comment-selected td::after {
   pointer-events: none;
 }
 
+/* On a phone, and in an added file's unified rows, the first cell is zero wide (see
+   DiffLineRow), so the bar spills over the next cell and must paint above that cell's
+   background. */
 tr.comment-selected td:first-child::after {
   border-left: 5px solid var(--color-diff-selected-border);
+  z-index: 1;
 }
 
 tr.drag-selected td {
@@ -437,6 +450,7 @@ tr.drag-selected td::after {
 
 tr.drag-selected td:first-child::after {
   border-left-width: 4px;
+  z-index: 1;
 }
 
 tr.drag-selected-first td::after {

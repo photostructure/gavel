@@ -277,6 +277,82 @@ describe('DiffChunk line-number selection', () => {
     fireEvent.mouseLeave(card);
     expect(tinted(3)).toEqual([]);
   });
+
+  // happy-dom applies no media queries, so this reads the classes that `max-md:` and `md:`
+  // turn on below and above Tailwind's md breakpoint.
+  it('shows one line-number column on a phone, with the old number on deleted lines', () => {
+    const { rows } = renderChunk('unified');
+    const numbersShownOnPhone = rows.map((row) => {
+      const [oldCell, newCell] = [...row.children];
+      expect(oldCell!.className).toContain('max-md:w-0');
+      expect(oldCell!.firstElementChild!.className).toBe('max-md:hidden');
+      const phoneOnly = newCell!.querySelector('.md\\:hidden');
+      return phoneOnly ? phoneOnly.textContent : newCell!.textContent;
+    });
+    expect(numbersShownOnPhone).toEqual(['30', '21', '31', '32']);
+  });
+
+  // On a touch screen or a phone, DiffViewer narrows --line-number-width to the file's digits,
+  // and each shown number cell narrows its padding to match.
+  it.each([
+    ['unified', [1]],
+    ['split', [0, 2]],
+  ] as const)('narrows the padding of the %s number cells on touch screens', (mode, columns) => {
+    const { rows } = renderChunk(mode);
+    for (const row of rows) {
+      for (const column of columns) {
+        expect(row.children[column]!.className).toContain('compact-line-numbers:px-1');
+      }
+    }
+  });
+
+  it("narrows a unified row's old-number padding on a touch screen wider than a phone", () => {
+    const { rows } = renderChunk('unified');
+    for (const row of rows) {
+      expect(row.children[0]!.className).toContain('md:pointer-coarse:px-1');
+    }
+  });
+
+  // An added file's hunk (@@ -0,0 ...) has no old lines, so its old-number column is always empty.
+  it("collapses a unified hunk's old-number column at every width when it has no old lines", () => {
+    const added: DiffChunkData = {
+      header: '@@ -0,0 +1,2 @@',
+      oldStart: 0,
+      oldLines: 0,
+      newStart: 1,
+      newLines: 2,
+      lines: [
+        { type: 'add', content: 'first', newLineNumber: 1 },
+        { type: 'add', content: 'second', newLineNumber: 2 },
+      ],
+    };
+    const view = renderWithProviders(
+      <DiffChunk
+        chunk={added}
+        chunkIndex={0}
+        threads={[]}
+        mode="unified"
+        onAddComment={vi.fn().mockResolvedValue(undefined)}
+        onGenerateThreadPrompt={() => ''}
+        onToggleThreadResolved={noop}
+        onReplyToThread={asyncNoop}
+        onRemoveMessage={noop}
+        onUpdateMessage={noop}
+        filename="added.ts"
+      />,
+    );
+    const rows = [...view.container.querySelectorAll('[data-diff-line-row="true"]')];
+    for (const row of rows) {
+      const oldCell = row.children[0]!;
+      expect(oldCell.className.split(' ')).toEqual(expect.arrayContaining(['w-0', 'px-0']));
+      expect(oldCell.className).not.toContain('w-[var(--line-number-width)]');
+    }
+    expect(rows.map((row) => row.children[1]!.textContent)).toEqual(['1', '2']);
+
+    // A hunk of a modified file keeps both columns.
+    const { rows: modifiedRows } = renderChunk('unified');
+    expect(modifiedRows[0]!.children[0]!.className).toContain('w-[var(--line-number-width)]');
+  });
 });
 
 describe('DiffChunk range comments', () => {
