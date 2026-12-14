@@ -25,12 +25,6 @@ interface ClaudeInboxTarget {
 
 export type InboxTarget = ClaudeInboxTarget | CodexQueueTarget;
 
-// A verdict waits this long so verdicts clicked in quick succession arrive as one message.
-export const INBOX_SETTLE_MS = 2_000;
-// Comments alone wait this long after the reviewer's last one, so a post and a quick edit, or
-// comments typed back to back, wake the agent once. Comments closer together than this keep
-// delaying the message.
-export const INBOX_QUIET_MS = 5_000;
 // Above this, the message names the snapshot command instead of carrying the events.
 const MAX_EVENTS_CHARS = 50_000;
 const SEND_TIMEOUT_MS = 5_000;
@@ -213,13 +207,6 @@ interface ReviewActivity {
   failed?: { generation: number; at: string; error: string };
 }
 
-interface Schedule {
-  timer: NodeJS.Timeout;
-  due: number;
-  // A verdict set the deadline; later comments must not push it back.
-  verdict: boolean;
-}
-
 /**
  * Sends human review activity to the agent session that owns each review, so an idle
  * agent starts a turn without a waiter. Only human-origin verdicts and comments
@@ -230,10 +217,9 @@ export class SessionInbox {
   private readonly targets = new Map<string, InboxTarget>();
   private defaultOwner: string | undefined;
   private readonly activity = new Map<string, ReviewActivity>();
-  private readonly schedules = new Map<string, Schedule>();
   private readonly registered = new Set<string>();
-  private readonly flushing = new Set<Promise<void>>();
-  private readonly codexSends = new Map<string, Promise<void>>();
+  // Each session's newest send, which runs after every earlier one.
+  private readonly sends = new Map<string, Promise<void>>();
   private disposed = false;
 
   constructor(
@@ -339,23 +325,7 @@ export class SessionInbox {
     review.queue.push({ generation: review.generation, ...comment, event });
     this.activity.set(event.reviewId, review);
     this.options.onDeliveryChange?.();
-    const now = Date.now();
-    const scheduled = this.schedules.get(owner);
-    // A verdict never waits for the comment quiet period; a comment never delays a due verdict.
-    const due = verdict
-      ? Math.min(scheduled?.due ?? Infinity, now + INBOX_SETTLE_MS)
-      : scheduled?.verdict
-        ? scheduled.due
-        : now + INBOX_QUIET_MS;
-    const verdictDue = verdict || (scheduled?.verdict ?? false);
-    if (scheduled?.due === due) {
-      scheduled.verdict = verdictDue;
-      return;
-    }
-    clearTimeout(scheduled?.timer);
-    const timer = setTimeout(() => void this.run(owner), due - now);
-    timer.unref?.();
-    this.schedules.set(owner, { timer, due, verdict: verdictDue });
+    void this.run(owner);
   }
 
   /**
@@ -374,18 +344,13 @@ export class SessionInbox {
     this.options.onDeliveryChange?.();
   }
 
-  /**
-   * Sends scheduled activity now and waits for every send, so a server about to exit does not
-   * drop a verdict still in its settle delay.
-   */
+  /** Waits for every send, so a server about to exit does not drop a verdict on its way. */
   async drain(): Promise<void> {
-    await Promise.all([...[...this.schedules.keys()].map((id) => this.run(id)), ...this.flushing]);
+    await Promise.all(this.sends.values());
   }
 
   dispose(): void {
     this.disposed = true;
-    for (const schedule of this.schedules.values()) clearTimeout(schedule.timer);
-    this.schedules.clear();
     for (const sessionId of this.registered) rmSync(this.registryFile(sessionId), { force: true });
     this.registered.clear();
   }
@@ -424,23 +389,18 @@ export class SessionInbox {
   }
 
   private run(sessionId: string): Promise<void> {
-    // Keep one queue command at a time per thread. Activity accumulating during a slow
-    // write coalesces into the next notification instead of spawning concurrent CLI processes.
-    const previous = this.codexSends.get(sessionId);
+    // Send one message at a time per session, so messages arrive in order and activity that
+    // arrives during a send goes out together in the next one.
+    const previous = this.sends.get(sessionId);
     const work = previous ? previous.then(() => this.flush(sessionId)) : this.flush(sessionId);
-    const flushed = work.finally(() => {
-      this.flushing.delete(flushed);
-      if (this.codexSends.get(sessionId) === flushed) this.codexSends.delete(sessionId);
+    const sent = work.finally(() => {
+      if (this.sends.get(sessionId) === sent) this.sends.delete(sessionId);
     });
-    if (this.targets.get(sessionId)?.kind === 'codex') this.codexSends.set(sessionId, flushed);
-    this.flushing.add(flushed);
-    return flushed;
+    this.sends.set(sessionId, sent);
+    return sent;
   }
 
   private async flush(sessionId: string): Promise<void> {
-    // A resend after a reattach also carries activity a timer was waiting on.
-    clearTimeout(this.schedules.get(sessionId)?.timer);
-    this.schedules.delete(sessionId);
     const target = this.targets.get(sessionId);
     if (!target || this.disposed) return;
     // Every review with activity no message carried and no send is carrying, failed ones included.
@@ -456,7 +416,8 @@ export class SessionInbox {
       sending.map(({ id, review }) => [id, review] as const),
       target.kind === 'codex',
     );
-    // Taken before the send: a later send that finishes first clears these from the queue.
+    // Taken before the send: a send of the same review to a new owner, after `gavel review update`,
+    // may finish first and clear these from the queue.
     const carried = carriesEvents
       ? sending.flatMap(({ id, review, generation }) => carriedComments(id, review, generation))
       : [];

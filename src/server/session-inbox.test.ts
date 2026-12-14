@@ -13,8 +13,6 @@ import type {
 } from '../types/conversation';
 
 import {
-  INBOX_QUIET_MS,
-  INBOX_SETTLE_MS,
   SessionInbox,
   inboxRuntimeDir,
   inboxTargetFromEnv,
@@ -69,6 +67,9 @@ function commentEvent(reviewId: string, origin: 'user' | 'agent' = 'user'): Conv
   };
 }
 
+// Lets every send that can run finish, and the sends queued behind it start.
+const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
+
 describe('SessionInbox', () => {
   let runtimeDir: string;
   let snapshot: ConversationSnapshot;
@@ -78,7 +79,6 @@ describe('SessionInbox', () => {
   let inbox: SessionInbox;
 
   beforeEach(() => {
-    vi.useFakeTimers();
     runtimeDir = mkdtempSync(join(tmpdir(), 'gavel-inbox-'));
     snapshot = { cursor: 's:1', reviews: [review('r1', 'one', true), review('r2', 'two')] };
     send = vi.fn(async () => {});
@@ -92,9 +92,18 @@ describe('SessionInbox', () => {
 
   afterEach(() => {
     inbox.dispose();
-    vi.useRealTimers();
     rmSync(runtimeDir, { recursive: true, force: true });
   });
+
+  // Starts a send for review r3 that waits for the returned finish, so later activity for the
+  // owner stays queued until then.
+  function sendInFlight(): () => void {
+    let finish!: () => void;
+    send.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    inbox.setOwner('r3', owner);
+    inbox.handle(approvalEvent('r3'));
+    return finish;
+  }
 
   const codex: InboxTarget = {
     kind: 'codex',
@@ -159,7 +168,7 @@ describe('SessionInbox', () => {
     expect(Buffer.byteLength(content)).toBeGreaterThan(32_000);
   });
 
-  it('coalesces later reviews while one Codex queue command is still running', async () => {
+  it('sends activity that arrives during a send in one message after it', async () => {
     let finish!: () => void;
     send.mockImplementationOnce(
       () =>
@@ -167,24 +176,23 @@ describe('SessionInbox', () => {
           finish = resolve;
         }),
     );
-    send.mockResolvedValue({ status: 'queued' });
-    inbox.setOwner('r1', codex);
-    inbox.setOwner('r2', codex);
+    inbox.setOwner('r1', owner);
+    inbox.setOwner('r2', owner);
     snapshot.reviews.push(review('r3', 'three'));
-    inbox.setOwner('r3', codex);
+    inbox.setOwner('r3', owner);
     inbox.handle(commentEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
-    inbox.handle(approvalEvent('r2'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
     expect(send).toHaveBeenCalledTimes(1);
+    inbox.handle(approvalEvent('r2'));
     inbox.handle(approvalEvent('r3'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await settled();
     expect(send).toHaveBeenCalledTimes(1);
     finish();
     await inbox.drain();
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls[1]?.[1]).toContain('Review IDs: ["r2","r3"]');
-    expect(inbox.delivery('r2')).toMatchObject({ status: 'queued', transport: 'queue' });
+    expect(send.mock.calls[1]?.[1]).toContain('- two: no verdict');
+    expect(send.mock.calls[1]?.[1]).toContain('- three: no verdict');
+    expect(send.mock.calls[1]?.[1]).not.toContain('"reviewId":"r1"');
+    expect(inbox.delivery('r2')).toMatchObject({ status: 'sent' });
   });
 
   it('routes only human activity to its Codex owner', async () => {
@@ -203,14 +211,12 @@ describe('SessionInbox', () => {
     expect(inbox.delivery('r2')).toEqual({ status: 'ready' });
   });
 
-  it('sends a verdict to the review owner after the settle delay', async () => {
+  it('sends a verdict to the review owner at once', async () => {
     inbox.setOwner('r1', owner);
     inbox.handle(approvalEvent('r1'));
-    expect(inbox.delivery('r1')).toEqual({ status: 'pending' });
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS - 1);
-    expect(send).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
     expect(send).toHaveBeenCalledTimes(1);
+    expect(inbox.delivery('r1')).toEqual({ status: 'pending' });
+    await inbox.drain();
     const [target, content] = send.mock.calls[0]!;
     expect(target).toEqual(owner);
     // The agent may not have the gavel skill loaded, so the line says what Approve asks for.
@@ -233,7 +239,7 @@ describe('SessionInbox', () => {
     });
     v6.setOwner('r1', owner);
     v6.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await v6.drain();
     expect(send.mock.calls[0]![1]).toContain('http://[::1]:4966');
     v6.dispose();
   });
@@ -251,7 +257,7 @@ describe('SessionInbox', () => {
     inbox.setOwner('r1', owner);
     inbox.handle({ ...commentEvent('r1'), body: 'x'.repeat(60_000) });
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await inbox.drain();
     const content = send.mock.calls[0]![1];
     expect(content).toContain('- abc1234..staged: Approve');
     expect(content).toContain('too large to include');
@@ -290,9 +296,11 @@ describe('SessionInbox', () => {
     inbox.handle({ ...approvalEvent('r2'), selection: named('two'), approval: {} });
     // An unnamed review is labelled by its range, as in the status lines.
     inbox.handle({ ...commentEvent('r2'), threadId: 't9', messageId: 'm9', body: 'range' });
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
-    const content = send.mock.calls[0]![1];
-    expect(JSON.parse(content.slice(content.lastIndexOf('\n') + 1))).toEqual([
+    await inbox.drain();
+    const events = send.mock.calls.flatMap(([, content]) =>
+      JSON.parse(content.slice(content.lastIndexOf('\n') + 1)),
+    );
+    expect(events).toEqual([
       {
         type: 'comment.created',
         review: 'one',
@@ -325,9 +333,9 @@ describe('SessionInbox', () => {
   it('sends only the events since the last message', async () => {
     inbox.setOwner('r1', owner);
     inbox.handle({ ...commentEvent('r1'), messageId: 'm1', body: 'first comment' });
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
+    await inbox.drain();
     inbox.handle({ ...commentEvent('r1'), messageId: 'm2', body: 'second comment' });
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
+    await inbox.drain();
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.calls[0]![1]).toContain('first comment');
     expect(send.mock.calls[1]![1]).toContain('second comment');
@@ -336,6 +344,7 @@ describe('SessionInbox', () => {
 
   it('drops a comment the reviewer deletes, or whose thread they delete, before it is sent', async () => {
     inbox.setOwner('r1', owner);
+    const finish = sendInFlight();
     inbox.handle({ ...commentEvent('r1'), messageId: 'm1', body: 'rename foo to bar' });
     inbox.handle({ ...commentEvent('r1'), type: 'comment.deleted', messageId: 'm1' } as never);
     inbox.handle({
@@ -354,12 +363,14 @@ describe('SessionInbox', () => {
       timestamp: 't',
     });
     expect(inbox.delivery('r1')).toEqual({ status: 'ready' });
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS * 2);
-    expect(send).not.toHaveBeenCalled();
+    finish();
+    await inbox.drain();
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a reply on thread a:b when the reviewer deletes thread a', async () => {
     inbox.setOwner('r1', owner);
+    const finish = sendInFlight();
     inbox.handle({ ...commentEvent('r1'), threadId: 'a:b', messageId: 'm1', body: 'keep me' });
     inbox.handle({
       type: 'thread.deleted',
@@ -370,14 +381,15 @@ describe('SessionInbox', () => {
       threadId: 'a',
       timestamp: 't',
     });
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
-    expect(send.mock.calls[0]![1]).toContain('keep me');
+    finish();
+    await inbox.drain();
+    expect(send.mock.calls[1]![1]).toContain('keep me');
   });
 
   it('stays sent when the reviewer deletes a comment the agent already received', async () => {
     inbox.setOwner('r1', owner);
     inbox.handle({ ...commentEvent('r1'), messageId: 'm1', body: 'old comment' });
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
+    await inbox.drain();
     inbox.handle({ ...commentEvent('r1'), type: 'comment.deleted', messageId: 'm1' } as never);
     expect(inbox.delivery('r1')).toMatchObject({ status: 'sent' });
   });
@@ -403,13 +415,12 @@ describe('SessionInbox', () => {
     it('after a Claude Code inbox accepts them, not after a failed send', async () => {
       reporting.setOwner('r1', owner);
       send.mockRejectedValueOnce(new Error('inbox closed'));
-      reporting.handle(approvalEvent('r1'));
       reporting.handle({ ...commentEvent('r1'), messageId: 'm1', cursor: 's:2' });
-      await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+      await reporting.drain();
       expect(delivered).not.toHaveBeenCalled();
 
       reporting.handle({ ...commentEvent('r1'), messageId: 'm2', cursor: 's:3' });
-      await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
+      await reporting.drain();
       expect(delivered.mock.calls).toEqual([
         ['r1', 't1', 'm1', 's:2'],
         ['r1', 't1', 'm2', 's:3'],
@@ -420,24 +431,8 @@ describe('SessionInbox', () => {
       reporting.setOwner('r1', owner);
       send.mockRejectedValueOnce(new Error('inbox closed'));
       reporting.handle({ ...commentEvent('r1'), messageId: 'm1', cursor: 's:2' });
-      await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
-      expect(reporting.attach({ ...owner, socket: '/run/a2.sock' })).toContain('why?');
-      expect(delivered.mock.calls).toEqual([['r1', 't1', 'm1', 's:2']]);
-    });
-
-    // A slow send can finish after a later one that already cleared the queue.
-    it('for a slow send that finishes after a later one', async () => {
-      reporting.setOwner('r1', owner);
-      let finishFirst!: () => void;
-      send.mockImplementationOnce(() => new Promise<void>((resolve) => (finishFirst = resolve)));
-      reporting.handle({ ...commentEvent('r1'), messageId: 'm1', cursor: 's:2' });
-      await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
-      reporting.handle({ ...commentEvent('r1'), messageId: 'm2', body: 'x'.repeat(60_000) });
-      reporting.handle(approvalEvent('r1'));
-      await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
-      expect(send).toHaveBeenCalledTimes(2);
-      finishFirst();
       await reporting.drain();
+      expect(reporting.attach({ ...owner, socket: '/run/a2.sock' })).toContain('why?');
       expect(delivered.mock.calls).toEqual([['r1', 't1', 'm1', 's:2']]);
     });
 
@@ -445,13 +440,13 @@ describe('SessionInbox', () => {
     it('not when the message was too large to carry them', async () => {
       reporting.setOwner('r1', owner);
       reporting.handle({ ...commentEvent('r1'), body: 'x'.repeat(60_000) });
-      await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
+      await reporting.drain();
       expect(send.mock.calls[0]![1]).toContain('too large to include');
       expect(delivered).not.toHaveBeenCalled();
 
       send.mockRejectedValueOnce(new Error('inbox closed'));
       reporting.handle({ ...commentEvent('r1'), messageId: 'm2', body: 'y'.repeat(60_000) });
-      await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
+      await reporting.drain();
       expect(reporting.attach({ ...owner, socket: '/run/a2.sock' })).toContain(
         'too large to include',
       );
@@ -470,18 +465,20 @@ describe('SessionInbox', () => {
 
   it('sends only the newest version of a comment edited before the message went out', async () => {
     inbox.setOwner('r1', owner);
+    const finish = sendInFlight();
     inbox.handle({ ...commentEvent('r1'), body: 'first wording' });
     inbox.handle({ ...commentEvent('r1'), type: 'comment.updated', body: 'second wording' });
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
-    expect(send.mock.calls[0]![1]).toContain('second wording');
-    expect(send.mock.calls[0]![1]).not.toContain('first wording');
+    finish();
+    await inbox.drain();
+    expect(send.mock.calls[1]![1]).toContain('second wording');
+    expect(send.mock.calls[1]![1]).not.toContain('first wording');
   });
 
   it('warns in the message when review changes are not being saved', async () => {
     snapshot = { ...snapshot, store: { directory: '/repo/.git/gavel', error: 'lock held' } };
     inbox.setOwner('r1', owner);
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await inbox.drain();
     expect(send.mock.calls[0]![1]).toContain('Review changes are not being saved: lock held');
   });
 
@@ -491,15 +488,17 @@ describe('SessionInbox', () => {
     inbox.setOwner('r2', owner);
     send.mockRejectedValueOnce(new Error('connect ENOENT'));
     inbox.handle(approvalEvent('r2'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await inbox.drain();
     expect(inbox.delivery('r2').status).toBe('failed');
-    inbox.handle(commentEvent('r1'));
-    const deleted = { ...approvalEvent('r1', 'agent'), type: 'review.deleted' } as never;
-    inbox.handle(deleted);
     inbox.handle({ ...approvalEvent('r2', 'agent'), type: 'review.deleted' } as never);
     expect(inbox.attach(owner)).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS * 2);
-    expect(send).toHaveBeenCalledTimes(1);
+    const finish = sendInFlight();
+    inbox.handle(commentEvent('r1'));
+    inbox.handle({ ...approvalEvent('r1', 'agent'), type: 'review.deleted' } as never);
+    finish();
+    await inbox.drain();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![1]).not.toContain('"reviewId":"r2"');
   });
 
   it('never sends for agent-origin events', async () => {
@@ -507,41 +506,15 @@ describe('SessionInbox', () => {
     inbox.handle(approvalEvent('r1', 'agent'));
     inbox.handle(commentEvent('r1', 'agent'));
     inbox.handle({ ...commentEvent('r1'), type: 'comment.progress', origin: 'agent' } as never);
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS * 2);
+    await inbox.drain();
     expect(send).not.toHaveBeenCalled();
   });
 
   it('sends nothing for a proposal edit; the read-only proposal change removes browser edits', async () => {
     inbox.setOwner('r1', owner);
     inbox.handle({ ...approvalEvent('r1'), type: 'review.summary' } as never);
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS * 2);
+    await inbox.drain();
     expect(send).not.toHaveBeenCalled();
-  });
-
-  it('waits for comments to go quiet and batches them into one message', async () => {
-    inbox.setOwner('r1', owner);
-    inbox.setOwner('r2', owner);
-    inbox.handle(commentEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS - 1000);
-    inbox.handle(commentEvent('r2'));
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS - 1);
-    expect(send).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]![1]).toContain('"reviewId":"r1"');
-    expect(send.mock.calls[0]![1]).toContain('"reviewId":"r2"');
-  });
-
-  it('lets a verdict send pending comments early', async () => {
-    inbox.setOwner('r1', owner);
-    inbox.setOwner('r2', owner);
-    inbox.handle(commentEvent('r2'));
-    inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]![1]).toContain('"reviewId":"r2"');
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
-    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('sends to each owner separately and falls back to the default owner', async () => {
@@ -549,7 +522,7 @@ describe('SessionInbox', () => {
     inbox.setOwner('r2', other);
     inbox.handle(approvalEvent('r1'));
     inbox.handle(approvalEvent('r2'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await inbox.drain();
     expect(send.mock.calls.map(([target]) => target.sessionId).sort()).toEqual([
       'session-a',
       'session-b',
@@ -560,7 +533,7 @@ describe('SessionInbox', () => {
     inbox.setDefaultOwner(owner);
     inbox.setOwner('r2', null);
     inbox.handle(approvalEvent('r2'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await inbox.drain();
     expect(send).not.toHaveBeenCalled();
     expect(inbox.delivery('r2')).toEqual({ status: 'unavailable' });
   });
@@ -569,7 +542,7 @@ describe('SessionInbox', () => {
     send.mockRejectedValueOnce(new Error('connect ENOENT /run/a.sock'));
     inbox.setOwner('r1', owner);
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await inbox.drain();
     expect(inbox.delivery('r1')).toMatchObject({
       status: 'failed',
       error: 'connect ENOENT /run/a.sock',
@@ -581,7 +554,7 @@ describe('SessionInbox', () => {
     expect(inbox.delivery('r1')).toMatchObject({ status: 'sent', via: 'prompt' });
     expect(inbox.attach(moved)).toBeUndefined();
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await inbox.drain();
     expect(send.mock.calls.at(-1)![0]).toEqual(moved);
   });
 
@@ -699,7 +672,6 @@ describe('SessionInbox delivery notifications', () => {
   let inbox: SessionInbox;
   afterEach(() => {
     inbox.dispose();
-    vi.useRealTimers();
     rmSync(runtimeDir, { recursive: true, force: true });
   });
 
@@ -718,7 +690,6 @@ describe('SessionInbox delivery notifications', () => {
   });
 
   it('reports each delivery change so browsers can refresh', async () => {
-    vi.useFakeTimers();
     runtimeDir = mkdtempSync(join(tmpdir(), 'gavel-inbox-'));
     const onDeliveryChange = vi.fn();
     inbox = new SessionInbox({
@@ -732,12 +703,12 @@ describe('SessionInbox delivery notifications', () => {
     onDeliveryChange.mockClear();
     inbox.handle(approvalEvent('r1'));
     expect(onDeliveryChange).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    await inbox.drain();
     expect(onDeliveryChange).toHaveBeenCalledTimes(2);
   });
 });
 
-describe('SessionInbox with sends that overlap or fail', () => {
+describe('SessionInbox with sends that wait or fail', () => {
   let runtimeDir: string;
   let snapshot: ConversationSnapshot;
   let inbox: SessionInbox;
@@ -750,7 +721,6 @@ describe('SessionInbox with sends that overlap or fail', () => {
   }[];
 
   beforeEach(() => {
-    vi.useFakeTimers();
     runtimeDir = mkdtempSync(join(tmpdir(), 'gavel-inbox-'));
     snapshot = { cursor: 's:1', reviews: [review('r1', 'one', true), review('r2', 'two', true)] };
     sends = [];
@@ -766,113 +736,77 @@ describe('SessionInbox with sends that overlap or fail', () => {
 
   afterEach(() => {
     inbox.dispose();
-    vi.useRealTimers();
     rmSync(runtimeDir, { recursive: true, force: true });
-  });
-
-  it('never lets a comment delay a verdict that is already due', async () => {
-    inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(1000);
-    inbox.handle(commentEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS - 1000);
-    expect(sends).toHaveLength(1);
-  });
-
-  it('keeps a verdict due when it lands on the deadline comments already set', async () => {
-    inbox.handle(commentEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS - 1000);
-    inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(500);
-    inbox.handle(commentEvent('r1'));
-    await vi.advanceTimersByTimeAsync(500);
-    expect(sends).toHaveLength(1);
   });
 
   it('keeps activity that arrives during a send pending after that send succeeds', async () => {
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
     inbox.handle(commentEvent('r1'));
     sends[0]!.resolve();
-    await vi.advanceTimersByTimeAsync(0);
+    await settled();
     expect(inbox.delivery('r1')).toEqual({ status: 'pending' });
-  });
-
-  it("keeps one send's failure when an overlapping send succeeds", async () => {
-    inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
-    inbox.handle(approvalEvent('r2'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
-    expect(sends).toHaveLength(2);
-    sends[1]!.reject(new Error('connect ECONNREFUSED'));
-    await vi.advanceTimersByTimeAsync(0);
-    sends[0]!.resolve();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(inbox.delivery('r1')).toMatchObject({ status: 'sent' });
-    expect(inbox.delivery('r2')).toMatchObject({ status: 'failed' });
-    expect(inbox.attach(owner)).toContain('- two: Approve');
   });
 
   it('keeps newer activity pending when a retried review was in the finished send', async () => {
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
     sends[0]!.reject(new Error('connect ENOENT'));
-    await vi.advanceTimersByTimeAsync(0);
+    await settled();
     inbox.handle(approvalEvent('r2'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
     expect(sends[1]!.content).toContain('- one: Approve');
     inbox.handle(commentEvent('r1'));
     sends[1]!.resolve();
-    await vi.advanceTimersByTimeAsync(0);
+    await settled();
     expect(inbox.delivery('r1')).toEqual({ status: 'pending' });
     expect(inbox.delivery('r2')).toMatchObject({ status: 'sent' });
   });
 
   it('resends to the new inbox when the session reattaches during a send that then fails', async () => {
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
     const moved = { sessionId: 'session-a', socket: '/run/a2.sock' };
     expect(inbox.attach(moved)).toBeUndefined();
     sends[0]!.reject(new Error('connect ENOENT /run/a.sock'));
-    await vi.advanceTimersByTimeAsync(0);
+    await settled();
     expect(sends).toHaveLength(2);
     expect(sends[1]!.target).toEqual(moved);
     sends[1]!.resolve();
-    await vi.advanceTimersByTimeAsync(0);
+    await settled();
     expect(inbox.delivery('r1')).toMatchObject({ status: 'sent', via: 'inbox' });
   });
 
-  it('drains scheduled activity at once and waits for sends in flight', async () => {
+  it('drains the send in flight and the sends queued behind it', async () => {
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
     inbox.handle(commentEvent('r2'));
     let drained = false;
     const drain = inbox.drain().then(() => (drained = true));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(sends).toHaveLength(2);
-    sends[1]!.resolve();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(drained).toBe(false);
+    await settled();
+    expect(sends).toHaveLength(1);
     sends[0]!.resolve();
+    await settled();
+    expect(sends).toHaveLength(2);
+    expect(drained).toBe(false);
+    sends[1]!.resolve();
     await drain;
     expect(inbox.delivery('r2')).toMatchObject({ status: 'sent' });
   });
 
   it('sends no empty message when a comment added and deleted during a send leaves nothing', async () => {
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
     inbox.handle({ ...commentEvent('r1'), messageId: 'm9', body: 'never mind' });
     inbox.handle({ ...commentEvent('r1'), type: 'comment.deleted', messageId: 'm9' } as never);
     sends[0]!.resolve();
-    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
+    await settled();
     expect(sends).toHaveLength(1);
     expect(inbox.delivery('r1')).toMatchObject({ status: 'sent' });
   });
 
-  it('does not send a review twice while a send of it is in flight', async () => {
+  // `gavel review update` from another session gives an existing review a new owner.
+  it('does not send a review to its new owner while a send of it to the old owner is in flight', async () => {
+    inbox.setOwner('r1', owner);
     inbox.handle(approvalEvent('r1'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    inbox.setOwner('r1', other);
+    inbox.setOwner('r2', other);
     inbox.handle(approvalEvent('r2'));
-    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    expect(sends[1]!.target).toEqual(other);
     expect(sends[1]!.content).not.toContain('"reviewId":"r1"');
   });
 });

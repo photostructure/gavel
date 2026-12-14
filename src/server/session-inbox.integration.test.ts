@@ -168,13 +168,12 @@ describe('pushing review activity to the owning session', () => {
   });
 
   // The reviewer's progress icon moves to Delivered once the comment reaches the agent's chat,
-  // without waiting for the agent's receipt. A verdict brings the send forward to its settle delay.
+  // without waiting for the agent's receipt.
   it('marks a comment the inbox accepted as delivered', async () => {
     const socket = join(runtimeDir, 'inbox.sock');
     await listen(socket);
     const diff = await start(socket);
     const query = new URLSearchParams({ base: diff.baseCommitish!, target: diff.targetCommitish! });
-    await approve(diff);
     await call(`/api/comments?${query}`, {
       comments: [{ id: 'question', file: 'a.txt', line: 1, body: 'Why?' }],
     });

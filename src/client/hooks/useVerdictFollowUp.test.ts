@@ -213,7 +213,7 @@ describe('verdict follow-up', () => {
     });
   });
 
-  // The send settles 2 seconds after the verdict, so a failure can arrive while the offer shows.
+  // The send settles after the verdict, so a failure can arrive while the offer shows.
   it('turns the offer to close into the Codex handoff when the verdict did not reach the agent', () => {
     const queue = [review('a')];
     const props = { reviews: queue, current: queue[0]!.selection };

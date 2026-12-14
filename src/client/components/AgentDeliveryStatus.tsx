@@ -26,7 +26,8 @@ function describe(delivery: InboxDelivery): { label: string; detail: string } {
     case 'pending':
       return {
         label: 'Sending to the agent session',
-        detail: 'Verdicts are sent within 2 seconds; comments 5 seconds after your last one.',
+        detail:
+          'Gavel sends each verdict and comment as you give it. Anything you add while a send is in progress goes out in the next message.',
       };
     case 'queued':
       return {
