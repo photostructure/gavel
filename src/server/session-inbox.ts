@@ -388,6 +388,9 @@ export class SessionInbox {
     );
   }
 
+  // Sends go out at once. Over 33 days of agent transcripts (1,754 gavel-started turns), a 2 s
+  // verdict window and a 5 s comment window merged about 85 wakes, worth roughly $10–30 at API
+  // prices, while delaying every other message.
   private run(sessionId: string): Promise<void> {
     // Send one message at a time per session, so messages arrive in order and activity that
     // arrives during a send goes out together in the next one.
