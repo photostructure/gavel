@@ -40,9 +40,9 @@ the receiving session, and an idle session starts a turn with the message.
 2. **Send.** Only human-origin `review.approval`, `comment.created` and
    `comment.updated` events schedule a send to the review's owner. Proposal
    edits do not: the read-only proposal change removed the browser's edit
-   route. Agent-origin events never do. A verdict sends
-   after a 2-second settle; comments alone send after 5 seconds without further human
-   activity on that owner's reviews. One message covers every review of that
+   route. Agent-origin events never do. Each send starts at once, one at a time
+   per owner; activity that arrives during a send goes out in the next one.
+   One message covers every review of that
    owner with undelivered activity: a state line per review, then only the
    human events no message has carried yet (74-12 A: a review's full state was
    7,409 characters where the one new event was 936).
