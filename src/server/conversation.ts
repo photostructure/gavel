@@ -165,6 +165,11 @@ export class Conversation {
     this.getReview(selection);
   }
 
+  /** Whether this server has added the review for `selection`. */
+  has(selection: DiffSelection): boolean {
+    return this.reviews.has(getDiffSelectionKey(selection));
+  }
+
   getThreads(selection: DiffSelection): DiffCommentThread[] {
     return structuredClone(this.readReview(selection).threads);
   }

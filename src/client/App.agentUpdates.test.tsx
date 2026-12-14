@@ -119,7 +119,7 @@ describe('navigating unseen agent replies', () => {
             files: [],
           }),
         );
-      if (url.pathname === '/api/comments-json' && url.searchParams.get('review') === 'other')
+      if (url.pathname === '/api/comments' && url.searchParams.get('review') === 'other')
         return Promise.resolve(
           Response.json({ version: 1, cursor: 'test:1', threads: otherThreads }),
         );
@@ -170,10 +170,8 @@ describe('navigating unseen agent replies', () => {
             ],
           }),
         );
-      if (url.pathname === '/api/comments-json')
-        return Promise.resolve(Response.json({ version: 1, cursor: 'test:1', threads }));
       if (url.pathname === '/api/comments')
-        return Promise.resolve(Response.json({ success: true, version: 1, threads }));
+        return Promise.resolve(Response.json({ version: 1, cursor: 'test:1', threads }));
       if (url.pathname === '/api/conversation/snapshot')
         return Promise.resolve(
           Response.json({

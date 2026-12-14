@@ -130,7 +130,7 @@ names must survive); `pnpm build`, `pnpm check` and `pnpm knip` pass.
    `awaitingAnswer` in session-inbox.ts), intents (`isIntent` in reviewOps.ts), verdicts, shutdown
    reasons. `schema.ts` passes them to `enumeration(...)`; validators use them. Also
    export the limits schema.ts restates: summary 16000/4000 (`parseReviewSummaryInput` in review-summary.ts;
-   the `initialSummary` error in server.ts's `startServer` and the `POST /api/conversation/summary` error; `summaryFields`
+   the `initialSummary` error in server.ts's `startServer` and the `PUT /api/review-summary` error; `summaryFields`
    in schema.ts), the 16 MiB named-review limit (the `/api/reviews` JSON body limit in server.ts;
    `serializeReviewRequest` in cli/review.ts), the review-name regex (`validateReviewName` in utils/review-name.ts, the
    `ReviewName` definition in schema.ts),

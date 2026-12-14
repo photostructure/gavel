@@ -42,7 +42,7 @@ user_comment() { # <file> <line> <body>
   now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
   id=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')
   # Callers use $(...), where bash suspends `set -e`, so each step returns its failure.
-  api "/api/comments-json?review=$REVIEW" > "$WORK/threads.json" || return 1
+  api "/api/comments?review=$REVIEW" > "$WORK/threads.json" || return 1
   api "/api/diff?review=$REVIEW" | jq -c .capture > "$WORK/capture.json" || return 1
   jq -c --arg file "$file" --argjson line "$line" --arg body "$body" \
     --arg id "$id" --arg now "$now" \

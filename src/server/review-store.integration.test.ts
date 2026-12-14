@@ -128,14 +128,10 @@ describe('saved review state across server restarts', () => {
       (review) => review.selection.reviewName === name,
     );
 
-  const proposeSummary = async (
+  const proposeSummary = (
     name: string,
     body: { commitMessage: string; rationale: string; baseVersion: number },
-  ) =>
-    request<ReviewSummary>('/api/conversation/summary', {
-      ...body,
-      reviewId: (await reviewOf(name))!.id,
-    });
+  ) => request<ReviewSummary>(`/api/review-summary?review=${name}`, body, 200, 'PUT');
 
   async function approveNamed(name: string, summaryVersion: number) {
     const review = await request<{ version: number; patchDigest: string }>(`/api/reviews/${name}`);
@@ -190,9 +186,7 @@ describe('saved review state across server restarts', () => {
     expect(await request<ReviewApproval>('/api/approval?review=task')).toMatchObject({
       verdict: 'approve',
     });
-    const comments = await request<{ threads: DiffCommentThread[] }>(
-      '/api/comments-json?review=task',
-    );
+    const comments = await request<{ threads: DiffCommentThread[] }>('/api/comments?review=task');
     expect(comments.threads.map((entry) => entry.id)).toEqual(['question']);
   });
 
@@ -257,7 +251,7 @@ describe('saved review state across server restarts', () => {
   it('restores a renamed review under its new name only', async () => {
     await startNamed('task');
     await request('/api/comments?review=task', { threads: [thread()] });
-    await request('/api/reviews/task/rename', { name: 'renamed' });
+    await request('/api/reviews/task', { name: 'renamed' }, 200, 'PATCH');
 
     await restart(() => startNamed('renamed'));
     expect((await reviewOf('renamed'))?.threads.map((entry) => entry.id)).toEqual(['question']);
@@ -269,7 +263,7 @@ describe('saved review state across server restarts', () => {
     await startNamed('other');
     await request('/api/comments?review=other', { threads: [thread()] });
     await restart(() => startNamed('task'));
-    await request('/api/reviews/task/rename', { name: 'other' }, 409);
+    await request('/api/reviews/task', { name: 'other' }, 409, 'PATCH');
 
     await restart(() => startNamed('other'));
     expect((await reviewOf('other'))?.threads.map((entry) => entry.id)).toEqual(['question']);
@@ -461,7 +455,7 @@ describe('saved review state across server restarts', () => {
     await request('/api/comments?review=task', { threads: [thread()] });
     writeFileSync(join(root, 'first.txt'), 'recaptured first\n');
     const next = await captureWorkingTree({ cwd: root, pathspecs: ['first.txt'] });
-    await request('/api/reviews/task/capture', { expectedVersion: 1, capture: next });
+    await request('/api/reviews/task/capture', { expectedVersion: 1, capture: next }, 200, 'PUT');
     await approveNamed('task', 0);
     const original = capture;
     capture = next;
@@ -498,7 +492,7 @@ describe('saved review state across server restarts', () => {
       });
       chmodSync(reviews, 0o700);
       const comments = await request<{ threads: DiffCommentThread[]; version: number }>(
-        '/api/comments-json?review=task',
+        '/api/comments?review=task',
       );
       await request('/api/comments?review=task', {
         baseVersion: comments.version,
@@ -527,7 +521,7 @@ describe('saved review state across server restarts', () => {
     try {
       await request('/api/comments?review=task', { threads: [thread('second-server')] });
       running = first;
-      await request('/api/reviews/task/capture', { expectedVersion: 1, capture });
+      await request('/api/reviews/task/capture', { expectedVersion: 1, capture }, 200, 'PUT');
       const saved = new ReviewStore(join(root, '.git', 'gavel')).list();
       expect(
         saved.map((review) => [review.captures?.at(-1)?.patchDigest, review.threads[0]?.id]),
@@ -610,7 +604,7 @@ describe('saved review state across server restarts', () => {
       expect(await status()).toMatch(/kept in memory only/);
       writeFileSync(join(root, 'first.txt'), 'recaptured in the second server\n');
       const next = await captureWorkingTree({ cwd: root, pathspecs: ['first.txt'] });
-      await request('/api/reviews/task/capture', { expectedVersion: 1, capture: next });
+      await request('/api/reviews/task/capture', { expectedVersion: 1, capture: next }, 200, 'PUT');
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(await status()).toBeUndefined();
     } finally {

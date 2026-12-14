@@ -254,15 +254,14 @@ describe('POST /api/review-ops', () => {
       expect(second.threads[0]?.resolution).toEqual({ resolved: true, updatedAt: later });
       expect(second.threads[0]?.updatedAt).toBe(later);
       expect(second.threads).toEqual(
-        (await request<{ threads: DiffCommentThread[] }>(`/api/comments-json?review=${NAME}`))
-          .threads,
+        (await request<{ threads: DiffCommentThread[] }>(`/api/comments?review=${NAME}`)).threads,
       );
     });
 
     it('orders its answers and comment reads by a cursor that progress also advances', async () => {
       await startNamed();
       type Snapshot = { version: number; cursor: string; threads: DiffCommentThread[] };
-      const read = () => request<Snapshot>(`/api/comments-json?review=${NAME}`);
+      const read = () => request<Snapshot>(`/api/comments?review=${NAME}`);
       const sequence = ({ cursor }: Snapshot) => Number(cursor.split(':')[1]);
       const answer = (await send([addThread('t1')])) as ReviewOpsResponse & Snapshot;
       const queued = await read();
@@ -991,8 +990,7 @@ describe('POST /api/review-ops', () => {
       );
 
       expect(
-        (await request<{ threads: DiffCommentThread[] }>(`/api/comments-json?review=${NAME}`))
-          .threads,
+        (await request<{ threads: DiffCommentThread[] }>(`/api/comments?review=${NAME}`)).threads,
       ).toEqual([]);
       expect(await eventTypes(before)).toEqual([]);
     });
@@ -1018,8 +1016,7 @@ describe('POST /api/review-ops', () => {
         });
 
       expect(
-        (await request<{ threads: DiffCommentThread[] }>(`/api/comments-json?review=${NAME}`))
-          .threads,
+        (await request<{ threads: DiffCommentThread[] }>(`/api/comments?review=${NAME}`)).threads,
       ).toEqual([]);
       expect(await eventTypes(before)).toEqual([]);
       const { results } = await request<{ results: ReviewOpResult[] }>(

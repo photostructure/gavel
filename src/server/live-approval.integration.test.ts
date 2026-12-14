@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConversationSnapshot, ReviewApproval } from '../types/conversation.js';
 import type { DiffResponse } from '../types/diff.js';
+import { reviewQuery } from '../utils/diffSelection.js';
 import { DiffMode } from '../types/watch.js';
 
 import { GitDiffParser } from './git-diff.js';
@@ -216,7 +217,7 @@ describe('approval of a staged review', () => {
 
   it('refuses an approval when the summary changes while the digest is computed', async () => {
     const diff = await startDiff();
-    const reviewId = (await reviewOf(diff))!.id;
+    const summaryPath = `/api/review-summary?${reviewQuery((await reviewOf(diff))!.selection)}`;
     const original = GitDiffParser.prototype.parseDiff;
     let editSummary = true;
     vi.spyOn(GitDiffParser.prototype, 'parseDiff').mockImplementation(async function (
@@ -225,12 +226,16 @@ describe('approval of a staged review', () => {
     ) {
       if (editSummary) {
         editSummary = false;
-        await call('/api/conversation/summary', {
-          reviewId,
-          commitMessage: 'feat: a message the reviewer has not seen',
-          rationale: '',
-          baseVersion: 0,
-        });
+        await call(
+          summaryPath,
+          {
+            commitMessage: 'feat: a message the reviewer has not seen',
+            rationale: '',
+            baseVersion: 0,
+          },
+          200,
+          'PUT',
+        );
       }
       return original.apply(this, args);
     });

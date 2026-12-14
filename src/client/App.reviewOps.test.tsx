@@ -158,7 +158,7 @@ function server(initialThreads: DiffCommentThread[] = []) {
         shipIt: state.shipIt,
         reviewContext: state.reviewContext,
       } satisfies DiffResponse);
-    if (url.pathname === '/api/comments-json') {
+    if (url.pathname === '/api/comments') {
       if (state.deferNextRead) {
         state.deferNextRead = false;
         // The server reads its threads and version together once the read is released.

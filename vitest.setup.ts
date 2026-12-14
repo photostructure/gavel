@@ -70,7 +70,7 @@ export const mockFetch = (response: any, revisionsResponse?: any) => {
         }),
       });
     }
-    if (url.startsWith('/api/comments-json')) {
+    if (url.startsWith('/api/comments?')) {
       return Promise.resolve({
         ok: true,
         json: async () => ({ version: 1, cursor: 'test:1', threads: [] }),

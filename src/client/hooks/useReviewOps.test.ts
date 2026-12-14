@@ -48,7 +48,7 @@ interface Answer {
 /** Answers each request with the next answer queued for its path, or waits for one. */
 function server() {
   const answers: Record<string, Array<Answer | Promise<Answer>>> = {
-    '/api/comments-json': [],
+    '/api/comments': [],
     '/api/review-ops': [],
   };
   const sent: QueuedOp[][] = [];
@@ -172,7 +172,7 @@ describe('useReviewOps', () => {
     const { result } = mount();
     await waitFor(() => expect(result.current.loaded).toBe(true));
     await act(async () => void result.current.enqueue(add('mine')));
-    answers['/api/comments-json']!.push({
+    answers['/api/comments']!.push({
       status: 200,
       version: 3,
       threads: [thread('mine'), thread('agent')],
@@ -191,7 +191,7 @@ describe('useReviewOps', () => {
     const lateRead = deferred<Answer>();
     const { result } = mount();
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    answers['/api/comments-json']!.push(lateRead.promise);
+    answers['/api/comments']!.push(lateRead.promise);
     answers['/api/review-ops']!.push({
       status: 200,
       version: 3,
@@ -216,7 +216,7 @@ describe('useReviewOps', () => {
     const lateRead = deferred<Answer>();
     const { result } = mount();
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    answers['/api/comments-json']!.push(lateRead.promise);
+    answers['/api/comments']!.push(lateRead.promise);
     answers['/api/review-ops']!.push({ status: 200, version: 2, threads: [thread('mine')] });
     let retrying: Promise<void> | undefined;
     act(() => {
@@ -241,7 +241,7 @@ describe('useReviewOps', () => {
     const { result } = mount();
     await waitFor(() => expect(result.current.loaded).toBe(true));
     act(() => void result.current.enqueue(add('mine')));
-    answers['/api/comments-json']!.push({
+    answers['/api/comments']!.push({
       status: 200,
       version: 2,
       sequence: 4,
@@ -270,7 +270,7 @@ describe('useReviewOps', () => {
       position: { side: 'new', line },
     });
     const lateRead = deferred<Answer>();
-    answers['/api/comments-json']!.push({
+    answers['/api/comments']!.push({
       status: 200,
       version: 1,
       sequence: 5,
@@ -278,7 +278,7 @@ describe('useReviewOps', () => {
     });
     const { result } = mount();
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    answers['/api/comments-json']!.push(lateRead.promise, {
+    answers['/api/comments']!.push(lateRead.promise, {
       status: 200,
       version: 2,
       sequence: 5,
@@ -302,7 +302,7 @@ describe('useReviewOps', () => {
 
   it('takes a read from a restarted server even when its comment version is lower', async () => {
     const { answers } = server();
-    answers['/api/comments-json']!.push({ status: 200, version: 9, threads: [thread('before')] });
+    answers['/api/comments']!.push({ status: 200, version: 9, threads: [thread('before')] });
     const { result } = mount();
     await waitFor(() => expect(bodies(result.current.threads)).toEqual(['before']));
     vi.mocked(fetch).mockImplementationOnce(async () =>
@@ -417,7 +417,7 @@ describe('useReviewOps', () => {
     await act(async () => void (await result.current.enqueue(add('waiting')).sent));
     const reads = vi
       .mocked(fetch)
-      .mock.calls.filter(([input]) => String(input).startsWith('/api/comments-json')).length;
+      .mock.calls.filter(([input]) => String(input).startsWith('/api/comments?')).length;
 
     await act(async () => result.current.sendNow());
 
@@ -425,15 +425,13 @@ describe('useReviewOps', () => {
     expect(sent[1]!.map((op) => op.id)).toEqual(sent[0]!.map((op) => op.id));
     expect(result.current.unsaved).toBeNull();
     expect(
-      vi
-        .mocked(fetch)
-        .mock.calls.filter(([input]) => String(input).startsWith('/api/comments-json')),
+      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith('/api/comments?')),
     ).toHaveLength(reads);
   });
 
   it('shows a failed first comments read in the alert', async () => {
     const { answers } = server();
-    answers['/api/comments-json']!.push({ status: 500, version: 0, threads: [] });
+    answers['/api/comments']!.push({ status: 500, version: 0, threads: [] });
 
     const { result } = mount();
 

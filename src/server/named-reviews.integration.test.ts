@@ -99,18 +99,16 @@ describe('named review HTTP integration', () => {
     request<T>(path, 'POST', body, status);
   const put = <T>(path: string, body: unknown, status = 200) =>
     request<T>(path, 'PUT', body, status);
+  const patch = <T>(path: string, body: unknown, status = 200) =>
+    request<T>(path, 'PATCH', body, status);
   const review = () => get<ReviewResponse>(`/api/reviews/${name}`);
   const approval = () => get<ReviewApproval>(`/api/approval${query}`);
   const snapshot = () => get<ConversationSnapshot>('/api/conversation/snapshot');
-  const proposeSummary = async (body: {
+  const proposeSummary = (body: {
     commitMessage: string;
     rationale: string;
     baseVersion: number;
-  }) =>
-    post<ReviewSummary>('/api/conversation/summary', {
-      ...body,
-      reviewId: (await review()).reviewId,
-    });
+  }) => put<ReviewSummary>(`/api/review-summary${query}`, body);
   const binding = (capture: ReviewCapture, version: number, summaryVersion = 0) => ({
     verdict: 'approve',
     captureVersion: version,
@@ -196,7 +194,7 @@ describe('named review HTTP integration', () => {
     // The reviewer's verdict on version 1 makes it the version they last reviewed.
     await put<ReviewApproval>(`/api/approval${query}`, binding(initialCapture, 1));
     const next = await changedCapture();
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
     const diff = (since?: string, status = 200) =>
       request<DiffResponse>(
         `/api/diff${query}${since === undefined ? '' : `&since=${since}`}`,
@@ -251,7 +249,7 @@ describe('named review HTTP integration', () => {
     writeFileSync(join(root, 'still.webp'), after);
     writeFileSync(join(root, 'clip.webm'), after);
     const capture = await captureWorkingTree({ cwd: root, pathspecs: ['still.webp', 'clip.webm'] });
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture });
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture });
     writeFileSync(join(root, 'still.webp'), Buffer.from([9, 9]));
 
     const blob = async (path: string) => {
@@ -297,7 +295,7 @@ describe('named review HTTP integration', () => {
       '--- a/first.txt\n+++ b/first.txt\n@@ -1 +1 @@\n-before first\n+plain\n',
       initialCapture,
     );
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: plain });
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: plain });
     const plainFile = (await get<DiffResponse>(`/api/diff${query}`)).files[0];
     expect(plainFile).toMatchObject({ path: 'b/first.txt', contextUnavailable: true });
   });
@@ -349,9 +347,9 @@ describe('named review HTTP integration', () => {
     const anchor = { version: 1, patchDigest: initialCapture.patchDigest };
     // Version 2 adds second.txt and leaves first.txt's hunk as it was.
     const next = await captureWorkingTree({ cwd: root, pathspecs: ['first.txt', 'second.txt'] });
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
 
-    const comments = await get<CommentsResponse>(`/api/comments-json${query}`);
+    const comments = await get<CommentsResponse>(`/api/comments${query}`);
     const carried = comments.threads.find((thread) => thread.id === 'question');
     expect(carried).toMatchObject({
       capture: { version: 2, patchDigest: next.patchDigest },
@@ -369,8 +367,8 @@ describe('named review HTTP integration', () => {
     // Version 3 edits first.txt, so the thread stays on version 2 and shows as outdated.
     writeFileSync(join(root, 'first.txt'), 'edited first\n');
     const edited = await captureWorkingTree({ cwd: root, pathspecs: ['first.txt', 'second.txt'] });
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 2, capture: edited });
-    const after = await get<CommentsResponse>(`/api/comments-json${query}`);
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 2, capture: edited });
+    const after = await get<CommentsResponse>(`/api/comments${query}`);
     expect(after.threads.find((thread) => thread.id === 'question')?.capture).toEqual({
       version: 2,
       patchDigest: next.patchDigest,
@@ -392,7 +390,7 @@ describe('named review HTTP integration', () => {
     await put<ReviewApproval>(`/api/approval${query}`, binding(initialCapture, 1, summary.version));
     const next = await changedCapture();
     const eventStart = events.length;
-    const updated = await post<ReviewResponse>(`/api/reviews/${name}/capture`, {
+    const updated = await put<ReviewResponse>(`/api/reviews/${name}/capture`, {
       expectedVersion: 1,
       capture: next,
     });
@@ -412,7 +410,7 @@ describe('named review HTTP integration', () => {
       approvedVersion: 1,
     };
     expect(await approval()).toMatchObject(followed);
-    const comments = await get<CommentsResponse>(`/api/comments-json${query}`);
+    const comments = await get<CommentsResponse>(`/api/comments${query}`);
     expect(comments.threads).toHaveLength(1);
     expect(comments.threads[0]).toMatchObject({
       id: 'question',
@@ -486,7 +484,7 @@ describe('named review HTTP integration', () => {
     const before = await review();
     const approved = await put<ReviewApproval>(`/api/approval${query}`, binding(initialCapture, 1));
     const eventStart = events.length;
-    const updated = await post<ReviewResponse>(`/api/reviews/${name}/capture`, {
+    const updated = await put<ReviewResponse>(`/api/reviews/${name}/capture`, {
       expectedVersion: 1,
       capture: initialCapture,
     });
@@ -514,7 +512,7 @@ describe('named review HTTP integration', () => {
       baseCommit: 'b'.repeat(40),
       targetCommit: 'c'.repeat(40),
     });
-    const updated = await post<ReviewResponse>(`/api/reviews/${name}/capture`, {
+    const updated = await put<ReviewResponse>(`/api/reviews/${name}/capture`, {
       expectedVersion: 1,
       capture: rebased,
     });
@@ -539,19 +537,15 @@ describe('named review HTTP integration', () => {
 
   it('rejects stale captures, repeated stale digests and approval of an older capture or proposal', async () => {
     const next = await changedCapture();
-    await post<ReviewResponse>(`/api/reviews/${name}/capture`, {
+    await put<ReviewResponse>(`/api/reviews/${name}/capture`, {
       expectedVersion: 1,
       capture: next,
     });
     const current = await review();
     const eventStart = events.length;
     // The working tree no longer holds the initial capture's changes, which gavel refuses first.
-    await post(
-      `/api/reviews/${name}/capture`,
-      { expectedVersion: 1, capture: initialCapture },
-      422,
-    );
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next }, 409);
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: initialCapture }, 422);
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next }, 409);
     await put(`/api/approval${query}`, binding(initialCapture, 1), 409);
     await put(
       `/api/approval${query}`,
@@ -587,7 +581,7 @@ describe('named review HTTP integration', () => {
 
     // A rejected change is done with, so only the reviewer ends the verdict.
     const next = await changedCapture();
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
     expect(await approval()).toMatchObject({ verdict: 'reject', captureVersion: 1 });
   });
 
@@ -602,7 +596,7 @@ describe('named review HTTP integration', () => {
     });
 
     const bodies = async (reviewQuery: string) =>
-      (await get<CommentsResponse>(`/api/comments-json${reviewQuery}`)).threads.flatMap((thread) =>
+      (await get<CommentsResponse>(`/api/comments${reviewQuery}`)).threads.flatMap((thread) =>
         thread.messages.map((message) => message.body),
       );
     expect(await bodies(`?review=${otherName}`)).toEqual(['Guide for the other task.']);
@@ -629,7 +623,7 @@ describe('named review HTTP integration', () => {
         expected,
       );
     }
-    expect((await get<CommentsResponse>(`/api/comments-json${query}`)).threads).toEqual([]);
+    expect((await get<CommentsResponse>(`/api/comments${query}`)).threads).toEqual([]);
   });
 
   it('keeps two named tasks independent even when their patch digests match', async () => {
@@ -656,15 +650,13 @@ describe('named review HTTP integration', () => {
     await put(`/api/approval${query}`, binding(initialCapture, 1, summary.version));
     await put(`/api/approval${otherQuery}`, binding(initialCapture, 1));
     const next = await changedCapture();
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
 
     expect(
-      (await get<CommentsResponse>(`/api/comments-json${query}`)).threads.map(
-        (thread) => thread.id,
-      ),
+      (await get<CommentsResponse>(`/api/comments${query}`)).threads.map((thread) => thread.id),
     ).toEqual(['first-question']);
     expect(
-      (await get<CommentsResponse>(`/api/comments-json${otherQuery}`)).threads.map(
+      (await get<CommentsResponse>(`/api/comments${otherQuery}`)).threads.map(
         (thread) => thread.id,
       ),
     ).toEqual(['other-question']);
@@ -699,12 +691,12 @@ describe('named review HTTP integration', () => {
     });
     await put(`/api/approval${query}`, binding(initialCapture, 1, summary.version));
     await post('/api/reviews', { name: 'taken', capture: initialCapture });
-    await post(`/api/reviews/${name}/rename`, { name: 'taken' }, 409);
-    await post('/api/reviews/missing/rename', { name: 'fresh' }, 404);
-    await post(`/api/reviews/${name}/rename`, { name: 'not a name' }, 400);
+    await patch(`/api/reviews/${name}`, { name: 'taken' }, 409);
+    await patch('/api/reviews/missing', { name: 'fresh' }, 404);
+    await patch(`/api/reviews/${name}`, { name: 'not a name' }, 400);
     const eventStart = events.length;
 
-    const renamed = await post<ReviewResponse>(`/api/reviews/${name}/rename`, {
+    const renamed = await patch<ReviewResponse>(`/api/reviews/${name}`, {
       name: 'renamed-task',
     });
 
@@ -712,7 +704,7 @@ describe('named review HTTP integration', () => {
     await request(`/api/reviews/${name}`, 'GET', undefined, 404);
     const renamedQuery = '?review=renamed-task';
     expect(
-      (await get<CommentsResponse>(`/api/comments-json${renamedQuery}`)).threads.map(
+      (await get<CommentsResponse>(`/api/comments${renamedQuery}`)).threads.map(
         (thread) => thread.id,
       ),
     ).toEqual(['question']);
@@ -751,7 +743,7 @@ describe('named review HTTP integration', () => {
     });
 
     await request(`/api/reviews/${name}`, 'GET', undefined, 404);
-    await request(`/api/comments-json${query}`, 'GET', undefined, 404);
+    await request(`/api/comments${query}`, 'GET', undefined, 404);
     // The default diff no longer names the deleted review, and reading it recreates nothing.
     expect((await get<DiffResponse>('/api/diff')).capture).toBeUndefined();
     const after = await snapshot();
@@ -778,7 +770,7 @@ describe('named review HTTP integration', () => {
       capture: initialCapture,
     });
     expect(recreated.reviewId).not.toBe(before.reviewId);
-    expect((await get<CommentsResponse>(`/api/comments-json${query}`)).threads).toEqual([]);
+    expect((await get<CommentsResponse>(`/api/comments${query}`)).threads).toEqual([]);
   });
 
   it('withdraws a review with a reason, keeps its comments and verdict, and refuses new verdicts', async () => {
@@ -828,7 +820,7 @@ describe('named review HTTP integration', () => {
     ).toEqual({ error: refusal });
     expect((await snapshot()).reviews.map(({ capture }) => capture?.name)).toEqual([name]);
     expect(
-      await post<{ error: string }>(
+      await put<{ error: string }>(
         `/api/reviews/${name}/capture`,
         { expectedVersion: 1, capture: initialCapture },
         422,
@@ -853,7 +845,7 @@ describe('named review HTTP integration', () => {
     // A capture of what the working tree holds now goes through.
     const next = await changedCapture();
     expect(
-      await post<ReviewResponse>(`/api/reviews/${name}/capture`, {
+      await put<ReviewResponse>(`/api/reviews/${name}/capture`, {
         expectedVersion: 1,
         capture: next,
       }),
@@ -865,7 +857,7 @@ describe('named review HTTP integration', () => {
     await post('/api/comments', { threads: [lineThread()] });
     await get<DiffResponse>('/api/diff');
     expect(
-      (await get<CommentsResponse>('/api/comments-json')).threads.map((thread) => thread.id),
+      (await get<CommentsResponse>('/api/comments')).threads.map((thread) => thread.id),
     ).toEqual(['question']);
   });
 
@@ -905,11 +897,11 @@ describe('named review HTTP integration', () => {
     const eventStart = events.length;
     for (const invalid of [foreign, tampered]) {
       await post('/api/reviews', { name: 'invalid-task', capture: invalid }, 400);
-      await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: invalid }, 400);
+      await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: invalid }, 400);
     }
     await request('/api/reviews/invalid-task', 'GET', undefined, 404);
     await post('/api/reviews', { name, capture: initialCapture }, 409);
-    await post(
+    await put(
       '/api/reviews/unknown-task/capture',
       { expectedVersion: 1, capture: initialCapture },
       404,
@@ -969,7 +961,7 @@ describe('named review HTTP integration', () => {
   ])(
     'rejects unretained per-thread anchors before applying any comments, with %s',
     async (_label, baseVersion) => {
-      const before = await get<CommentsResponse>(`/api/comments-json${query}`);
+      const before = await get<CommentsResponse>(`/api/comments${query}`);
       for (const capture of [
         { version: 99, patchDigest: 'bogus' },
         { version: 1, patchDigest: '0'.repeat(64) },
@@ -985,7 +977,7 @@ describe('named review HTTP integration', () => {
           },
           400,
         );
-        expect(await get<CommentsResponse>(`/api/comments-json${query}`)).toEqual(before);
+        expect(await get<CommentsResponse>(`/api/comments${query}`)).toEqual(before);
       }
       expect(events.some((event) => event.type === 'comment.created')).toBe(false);
     },
@@ -993,7 +985,7 @@ describe('named review HTTP integration', () => {
 
   it('does not look up a capture for each saved thread when comments are posted', async () => {
     const threads = Array.from({ length: 20 }, (_, index) => lineThread(`saved-${index}`));
-    const before = await get<CommentsResponse>(`/api/comments-json${query}`);
+    const before = await get<CommentsResponse>(`/api/comments${query}`);
     const saved = await post<CommentsResponse>(`/api/comments${query}`, {
       baseVersion: before.version,
       threads,
@@ -1007,7 +999,7 @@ describe('named review HTTP integration', () => {
 
   it('retains a valid per-thread older capture and ignores attempts to replace a saved anchor', async () => {
     const next = await changedCapture();
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
     const anchor = { version: 1, patchDigest: initialCapture.patchDigest };
     const thread = { ...lineThread(), capture: { ...anchor, ignoredPayloadField: true } };
     const saved = await post<CommentsResponse>(`/api/comments${query}`, {
@@ -1025,8 +1017,8 @@ describe('named review HTTP integration', () => {
   it('keeps import validation atomic and preserves retained anchors while stamping new imports', async () => {
     await post(`/api/comments${query}`, { threads: [lineThread()] });
     const next = await changedCapture();
-    await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
-    const before = await get<CommentsResponse>(`/api/comments-json${query}`);
+    await put(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: next });
+    const before = await get<CommentsResponse>(`/api/comments${query}`);
     const imported = {
       id: 'imported',
       type: 'thread',
@@ -1040,9 +1032,9 @@ describe('named review HTTP integration', () => {
       [imported, { ...imported, id: 'invalid', position: { side: 'new', line: 0 } }],
       400,
     );
-    expect(await get<CommentsResponse>(`/api/comments-json${query}`)).toEqual(before);
+    expect(await get<CommentsResponse>(`/api/comments${query}`)).toEqual(before);
     await post(`/api/comment-imports${query}`, [imported]);
-    const saved = await get<CommentsResponse>(`/api/comments-json${query}`);
+    const saved = await get<CommentsResponse>(`/api/comments${query}`);
     expect(saved.threads.find((thread) => thread.id === 'question')?.capture).toEqual({
       version: 1,
       patchDigest: initialCapture.patchDigest,
@@ -1106,7 +1098,7 @@ describe('named review HTTP integration', () => {
       patchDigest: capture.patchDigest,
     });
     expect(
-      await post<ReviewResponse>(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture }),
+      await put<ReviewResponse>(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture }),
     ).toMatchObject({
       name,
       version: 2,
@@ -1123,11 +1115,11 @@ describe('named review HTTP integration', () => {
     expect(Buffer.byteLength(patch)).toBeLessThan(8 * 1024 * 1024);
     expect(Buffer.byteLength(JSON.stringify({ capture }))).toBeGreaterThan(16 * 1024 * 1024);
     const before = await review();
-    for (const [path, body] of [
-      ['/api/reviews', { name: 'large-task', capture }],
-      [`/api/reviews/${name}/capture`, { expectedVersion: 1, capture }],
+    for (const [method, path, body] of [
+      ['POST', '/api/reviews', { name: 'large-task', capture }],
+      ['PUT', `/api/reviews/${name}/capture`, { expectedVersion: 1, capture }],
     ] as const) {
-      const result = await post<{ error: string }>(path, body, 413);
+      const result = await request<{ error: string }>(path, method, body, 413);
       expect(result.error).toContain('16 MiB serialized JSON limit');
     }
     expect(await review()).toEqual(before);

@@ -18,13 +18,12 @@ browser send a GET with no `Origin` (an `<img>`, a link), which `requestRefusal`
 refuse; it cannot send a POST, PUT, or DELETE without an `Origin`. A GET that changes
 state is therefore one any web page can trigger.
 
-The token removal (worktree `gavel-remove-token`, branch `feat/remove-token`) lands after
-the GET fixes below. No compatibility paths: gavel's callers are agents started the same
-day, and the page ships with the server.
+The commit "remove the access token" landed after the GET fixes below. No compatibility
+paths: gavel's callers are agents started the same day, and the page ships with the server.
 
 ## Routes that break the rule
 
-These GETs change state today (traced through the code on `fe5c7ee8`):
+These GETs changed state (traced through the code on `fe5c7ee8`):
 
 - `GET /api/review-summary`: `getReviewSummary` calls `Conversation.getSummary`, whose
   private `getReview` creates a review when none exists. Codex reproduced the effect (R167-D):
@@ -65,20 +64,25 @@ that lasts only while a request is open, plus that second.
 
 ## Routes whose method or name would surprise a first-time caller
 
-Breaking changes are fine. 00-10 A chose the five renames below, in one commit after the
-token removal; `POST /api/diff` and the fallback selection stay as they are:
+Breaking changes are fine. Per 00-10 A, the commit "give five routes the method and path HTTP
+implies", after the token removal, made these renames with no compatibility paths:
 
-- `POST /api/conversation/summary` writes what `GET /api/review-summary` reads. Proposed:
-  `PUT /api/review-summary`.
-- `GET /api/comments-json` reads what `POST /api/comments` writes. Proposed:
-  `GET /api/comments`, keeping `GET /api/comments-output` for the plain-text report.
-- `POST /api/reviews/:name/capture` replaces a capture at an expected version. Proposed:
-  `PUT /api/reviews/:name/capture`.
-- `POST /api/reviews/:name/rename`. Proposed: `PATCH /api/reviews/:name` with `{ name }`.
-- `POST /api/comments/:threadId/resolution` sets a state. Proposed:
-  `PUT /api/comments/:threadId/resolution`.
+- `PUT /api/review-summary` writes what `GET /api/review-summary` reads; it was
+  `POST /api/conversation/summary`, which took the review's ID in the body. Both now name the
+  review in the query (`?review=<name>`, or `?base=<base>&target=<target>`). The PUT refuses a
+  request that names none instead of falling back to the browser's review, and
+  `gavel comment summary --review <review>` builds the query from a name, label, or ID.
+- `GET /api/comments` reads what `POST /api/comments` writes; it was `GET /api/comments-json`.
+  `GET /api/comments-output` stays for the plain-text report.
+- `PUT /api/reviews/:name/capture` replaces a capture at an expected version; it was a POST.
+- `PATCH /api/reviews/:name` with `{ name }` renames a review; it was
+  `POST /api/reviews/:name/rename`.
+- `PUT /api/comments/:threadId/resolution` sets a thread's state; it was a POST.
+
+These stay as they are:
+
 - `POST /api/diff` returns a diff and makes it current, which no other route does. Its
-  alternative is `PUT /api/selection`, followed by `GET /api/diff`, at one more request
+  alternative was `PUT /api/selection`, followed by `GET /api/diff`, at one more request
   per page load.
 - Requests without a selection fall back to the diff the browser last selected
   (`currentSelection`), so the same GET answers differently after someone clicks in a
@@ -115,3 +119,7 @@ every session that works on gavel.
   commit after the token removal; `POST /api/diff` stays.
 - 00-13 A, accepted as recommended (2026-12-05): add the rule to AGENTS.md as the plan
   quoted it, plus the presence exception from 00-9, in its own commit after the token removal.
+- 00-15 A (Matthew, 2026-12-05): the summary's PUT names its review in the query the way its GET
+  does, and `gavel comment summary` takes `--review <review>` (a name, label, or ID, as
+  `comment snapshot --review` does) instead of a `reviewId` in its JSON. Matthew asked which
+  form agents find more intuitive; the query matches every other route's `?review=`.

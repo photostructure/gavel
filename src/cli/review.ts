@@ -381,7 +381,7 @@ export function createReviewCommand(): Command {
             options.port,
             `/api/reviews/${encodeURIComponent(namedReview.name)}/capture`,
             {
-              method: 'POST',
+              method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: serializeReviewRequest({
                 expectedVersion: options.expectedVersion,
@@ -493,9 +493,9 @@ fallback, rejected, stash, stat}.
       const response = await serverFetch(
         options.host,
         options.port,
-        `/api/reviews/${encodeURIComponent(validateReviewName(name))}/rename`,
+        `/api/reviews/${encodeURIComponent(validateReviewName(name))}`,
         {
-          method: 'POST',
+          method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: validateReviewName(newName) }),
           signal: AbortSignal.timeout(30000),

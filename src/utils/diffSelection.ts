@@ -45,6 +45,22 @@ export function reviewLabel({ reviewName, baseCommitish, targetCommitish }: Diff
   return reviewName ?? `${baseCommitish}..${targetCommitish}`;
 }
 
+/** The query that names `selection` on the server's review routes: `review=`, or `base=&target=`. */
+export function reviewQuery({
+  reviewName,
+  baseCommitish,
+  targetCommitish,
+  baseMode,
+}: DiffSelection): string {
+  return new URLSearchParams(
+    reviewName !== undefined
+      ? { review: reviewName }
+      : baseMode === 'merge-base'
+        ? { base: baseCommitish, target: targetCommitish, baseMode }
+        : { base: baseCommitish, target: targetCommitish },
+  ).toString();
+}
+
 export function getDiffSelectionKey(selection: DiffSelection): string {
   if (selection.reviewName) return JSON.stringify(['named-review', selection.reviewName]);
   return `${selection.baseCommitish}:${selection.targetCommitish}:${normalizeBaseMode(selection.baseMode)}`;

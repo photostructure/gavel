@@ -321,9 +321,9 @@ describe('named review CLI', () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify(result)));
     await run('rename', 'task', 'better', '--host', '10.1.1.24', '--port', '4983');
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
-      'http://10.1.1.24:4983/api/reviews/task/rename',
+      'http://10.1.1.24:4983/api/reviews/task',
       expect.objectContaining({
-        method: 'POST',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'better' }),
       }),
@@ -412,7 +412,7 @@ describe('named review CLI', () => {
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       'http://127.0.0.1:4983/api/reviews/task/capture',
       expect.objectContaining({
-        method: 'POST',
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ expectedVersion: 3, capture }),
       }),

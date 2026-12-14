@@ -23,6 +23,7 @@ import { LIVE_OTHER_SERVER, LIVE_RESTARTED, type LiveServerMessage } from '../ty
 import { WebSocket } from 'ws';
 import { FileWatcherService } from './file-watcher.js';
 import { firstPort, nextPort } from './server-port.js';
+import { reviewQuery } from '../utils/diffSelection.js';
 import type { CommentImport, DiffCommentThread, DiffResponse } from '../types/diff.js';
 import type {
   ConversationStreamEvent,
@@ -54,7 +55,7 @@ function selectDiff(url: string) {
 }
 
 /** Writes the proposal as an agent does; the browser only reads it. */
-async function postAgentSummary(
+async function putAgentSummary(
   origin: string,
   body: { commitMessage: string; rationale: string; baseVersion: number },
   matches: (review: ConversationSnapshot['reviews'][number]) => boolean = () => true,
@@ -64,10 +65,10 @@ async function postAgentSummary(
   ).json()) as ConversationSnapshot;
   const review = snapshot.reviews.find(matches);
   if (!review) throw new Error('No matching review');
-  return fetch(`${origin}/api/conversation/summary`, {
-    method: 'POST',
+  return fetch(`${origin}/api/review-summary?${reviewQuery(review.selection)}`, {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, reviewId: review.id }),
+    body: JSON.stringify(body),
   });
 }
 
@@ -338,7 +339,7 @@ describe('Server Integration Tests', () => {
       });
 
     const getSession = async (port: number) => {
-      const res = await fetch(`http://localhost:${port}/api/comments-json`);
+      const res = await fetch(`http://localhost:${port}/api/comments`);
       return (await res.json()) as {
         version: number;
         threads: Array<{ id: string; filePath: string }>;
@@ -957,7 +958,7 @@ describe('Server Integration Tests', () => {
         expect(observed.slice(1)).toMatchObject([
           { type: 'comment.created', reviewId: launchReview.id },
         ]);
-        const saved = (await (await fetch(`${result.url}/api/comments-json`)).json()) as {
+        const saved = (await (await fetch(`${result.url}/api/comments`)).json()) as {
           threads: DiffCommentThread[];
         };
         expect(saved.threads).toEqual([]);
@@ -1112,7 +1113,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('answers API requests that carry no credentials', async () => {
-      for (const path of ['/api/diff', '/api/comments-json']) {
+      for (const path of ['/api/diff', '/api/comments']) {
         expect((await fetch(`http://localhost:${port}${path}`)).status).toBe(200);
       }
     });
@@ -1524,7 +1525,7 @@ describe('Server Integration Tests', () => {
           false,
           undefined,
         );
-        const current = (await (await fetch(`${origin}/api/comments-json`)).json()) as {
+        const current = (await (await fetch(`${origin}/api/comments`)).json()) as {
           threads: DiffCommentThread[];
         };
         expect(current.threads[0]?.id).toBe('retained-thread');
@@ -1536,7 +1537,7 @@ describe('Server Integration Tests', () => {
       await selectDiff(`${origin}/api/diff${selected}&retainedReview=1`);
       const deleted = await fetch(`${origin}/api/comments/retained-thread`, { method: 'DELETE' });
       expect(deleted.status).toBe(200);
-      const current = (await (await fetch(`${origin}/api/comments-json`)).json()) as {
+      const current = (await (await fetch(`${origin}/api/comments`)).json()) as {
         threads: DiffCommentThread[];
       };
       expect(current.threads).toEqual([]);
@@ -1887,8 +1888,8 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('error');
     });
 
-    it('GET /api/comments-json returns empty threads by default', async () => {
-      const response = await fetch(`http://localhost:${port}/api/comments-json`);
+    it('GET /api/comments returns empty threads by default', async () => {
+      const response = await fetch(`http://localhost:${port}/api/comments`);
 
       expect(response.ok).toBe(true);
       const data = (await response.json()) as any;
@@ -1896,7 +1897,7 @@ describe('Server Integration Tests', () => {
       expect(data.threads).toEqual([]);
     });
 
-    it('GET /api/comments-json returns threads after posting comments', async () => {
+    it('GET /api/comments returns threads after posting comments', async () => {
       const comments = [{ file: 'test.js', line: 10, body: 'JSON test comment' }];
 
       await fetch(`http://localhost:${port}/api/comments`, {
@@ -1905,7 +1906,7 @@ describe('Server Integration Tests', () => {
         body: JSON.stringify({ comments }),
       });
 
-      const response = await fetch(`http://localhost:${port}/api/comments-json`);
+      const response = await fetch(`http://localhost:${port}/api/comments`);
 
       expect(response.ok).toBe(true);
       const data = (await response.json()) as any;
@@ -1967,7 +1968,7 @@ describe('Server Integration Tests', () => {
         ]),
       });
 
-      const jsonResponse = await fetch(`http://localhost:${port}/api/comments-json`);
+      const jsonResponse = await fetch(`http://localhost:${port}/api/comments`);
       const data = (await jsonResponse.json()) as any;
 
       const thread = data.threads.find((t: any) => t.filePath === 'src/reply-test.ts');
@@ -1999,7 +2000,7 @@ describe('Server Integration Tests', () => {
         body: JSON.stringify(imports),
       });
 
-      const jsonResponse = await fetch(`http://localhost:${port}/api/comments-json`);
+      const jsonResponse = await fetch(`http://localhost:${port}/api/comments`);
       const data = (await jsonResponse.json()) as any;
 
       const threads = data.threads.filter((t: any) => t.filePath === 'src/dedup.ts');
@@ -2021,7 +2022,7 @@ describe('Server Integration Tests', () => {
         ]),
       });
 
-      const beforeResponse = await fetch(`http://localhost:${port}/api/comments-json`);
+      const beforeResponse = await fetch(`http://localhost:${port}/api/comments`);
       const before = (await beforeResponse.json()) as any;
       expect(before.threads.some((t: any) => t.id === 'delete-me')).toBe(true);
 
@@ -2037,7 +2038,7 @@ describe('Server Integration Tests', () => {
       });
       expect(deleteData.version).toBe(before.version + 1);
 
-      const afterResponse = await fetch(`http://localhost:${port}/api/comments-json`);
+      const afterResponse = await fetch(`http://localhost:${port}/api/comments`);
       const after = (await afterResponse.json()) as any;
       expect(after.threads.some((t: any) => t.id === 'delete-me')).toBe(false);
     });
@@ -2559,7 +2560,7 @@ describe('Server Integration Tests', () => {
       [String(/^\/api\/line-count\/(.*)$/)]: '/api/line-count/a.ts?oldRef=HEAD~1&newRef=HEAD',
       [String(/^\/api\/blob\/(.*)$/)]: '/api/blob/a.ts?ref=HEAD',
       '/api/review-summary': `/api/review-summary?${selection}`,
-      '/api/comments-json': `/api/comments-json?${selection}`,
+      '/api/comments': `/api/comments?${selection}`,
       '/api/comments-output': `/api/comments-output?${selection}`,
       '/api/approval': `/api/approval?${selection}`,
       '/api/local-control': '/api/local-control',
@@ -2828,7 +2829,7 @@ describe('Server Integration Tests', () => {
           verdict: 'approve',
           summaryVersion: summary.version,
         });
-        const edited = await postAgentSummary(result.url, {
+        const edited = await putAgentSummary(result.url, {
           commitMessage: 'fix: a better message',
           rationale: '',
           baseVersion: summary.version,
@@ -3105,7 +3106,7 @@ describe('Server Integration Tests', () => {
             }),
           })
         ).json()) as { version: number; cursor: string };
-        const read = (await (await fetch(`${result.url}/api/comments-json`)).json()) as {
+        const read = (await (await fetch(`${result.url}/api/comments`)).json()) as {
           version: number;
           cursor: string;
         };
@@ -3426,7 +3427,7 @@ describe('Server Integration Tests', () => {
         },
       ];
       for (const fixture of cases) {
-        const current = (await (await fetch(`${result.url}/api/comments-json`)).json()) as {
+        const current = (await (await fetch(`${result.url}/api/comments`)).json()) as {
           version: number;
         };
         const response = await fetch(`${result.url}/api/comments`, {
@@ -3435,7 +3436,7 @@ describe('Server Integration Tests', () => {
           body: JSON.stringify({ threads: [fixture.thread], baseVersion: current.version }),
         });
         expect(response.status).toBe(200);
-        const saved = (await (await fetch(`${result.url}/api/comments-json`)).json()) as {
+        const saved = (await (await fetch(`${result.url}/api/comments`)).json()) as {
           threads: { position?: unknown; codeSnapshot?: unknown }[];
         };
         expect(saved.threads).toHaveLength(1);
@@ -3570,7 +3571,7 @@ describe('Server Integration Tests', () => {
         },
         'ReplyResponse',
       );
-      const saved = (await (await fetch(`${result.url}/api/comments-json`)).json()) as {
+      const saved = (await (await fetch(`${result.url}/api/comments`)).json()) as {
         version: number;
         threads: DiffCommentThread[];
       };
@@ -3587,14 +3588,14 @@ describe('Server Integration Tests', () => {
         'CommentsEditResponse',
       );
       await post(
-        '/api/conversation/summary',
+        `/api/review-summary?${reviewQuery(edited.selection)}`,
         {
-          reviewId: edited.reviewId,
           commitMessage: 'fix: document contract',
           rationale: 'Review event fields',
           baseVersion: 0,
         },
         'SummaryResponse',
+        'PUT',
       );
       await post(
         '/api/approval',
@@ -3603,24 +3604,26 @@ describe('Server Integration Tests', () => {
         'PUT',
       );
       await post(
-        '/api/conversation/summary',
+        `/api/review-summary?${reviewQuery(edited.selection)}`,
         {
-          reviewId: edited.reviewId,
           commitMessage: 'fix: retain event origin',
           rationale: 'An agent edit moves approval with agent origin.',
           baseVersion: 1,
         },
         'SummaryResponse',
+        'PUT',
       );
       await post(
         `/api/comments/${edited.threadId}/resolution`,
         { resolved: true },
         'ResolutionResponse',
+        'PUT',
       );
       await post(
         `/api/comments/${edited.threadId}/resolution`,
         { resolved: false },
         'ResolutionResponse',
+        'PUT',
       );
       // Exercise CLI serializers against the real server, not mocked response bodies.
       const imported = {
@@ -3761,9 +3764,9 @@ describe('Server Integration Tests', () => {
     it('labels agent resolution and deletion endpoints separately from browser submissions', async () => {
       const result = await startObservedServer({ conversation: true });
       servers.push(result.server);
-      const post = (path: string, body: unknown) =>
+      const post = (path: string, body: unknown, method = 'POST') =>
         fetch(`${result.url}${path}`, {
-          method: 'POST',
+          method,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
@@ -3774,8 +3777,8 @@ describe('Server Integration Tests', () => {
         type: 'comment.created',
         origin: 'user',
       });
-      await post('/api/comments/q/resolution', { resolved: true });
-      await post('/api/comments/q/resolution', { resolved: false });
+      await post('/api/comments/q/resolution', { resolved: true }, 'PUT');
+      await post('/api/comments/q/resolution', { resolved: false }, 'PUT');
       await fetch(`${result.url}/api/comments/q`, { method: 'DELETE' });
       expect(capturedEvents(result.port).events.slice(1)).toMatchObject([
         { type: 'thread.resolved', origin: 'agent' },
@@ -3788,9 +3791,9 @@ describe('Server Integration Tests', () => {
       const { port, server } = await startObservedServer({ conversation: true, keepAlive: true });
       servers.push(server);
       const origin = `http://localhost:${port}`;
-      const post = (path: string, body: unknown) =>
+      const post = (path: string, body: unknown, method = 'POST') =>
         fetch(`${origin}${path}`, {
-          method: 'POST',
+          method,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
@@ -3836,16 +3839,21 @@ describe('Server Integration Tests', () => {
       await post('/api/comments', { threads: [thread] });
       for (const resolved of [true, false]) {
         expect(
-          (await post('/api/comments/general/resolution', { reviewId: event.reviewId, resolved }))
-            .status,
+          (
+            await post(
+              '/api/comments/general/resolution',
+              { reviewId: event.reviewId, resolved },
+              'PUT',
+            )
+          ).status,
         ).toBe(200);
-        const saved = (await (await fetch(`${origin}/api/comments-json${selection}`)).json()) as {
+        const saved = (await (await fetch(`${origin}/api/comments${selection}`)).json()) as {
           threads: import('../types/diff.js').DiffCommentThread[];
         };
         expect(saved.threads[0]!.resolution?.resolved).toBe(resolved);
         expect(saved.threads[0]!.messages).toHaveLength(2);
         expect(saved.threads[0]!.messages[0]!.progress?.status).toBe('replied');
-        const other = (await (await fetch(`${origin}/api/comments-json`)).json()) as {
+        const other = (await (await fetch(`${origin}/api/comments`)).json()) as {
           threads: import('../types/diff.js').DiffCommentThread[];
         };
         expect(other.threads[0]!.resolution).toBeUndefined();
@@ -3890,7 +3898,7 @@ describe('Server Integration Tests', () => {
           body: JSON.stringify(body),
         });
       const getThreads = async () =>
-        (await (await fetch(`${origin}/api/comments-json`)).json()) as {
+        (await (await fetch(`${origin}/api/comments`)).json()) as {
           version: number;
           threads: import('../types/diff.js').DiffCommentThread[];
         };
@@ -3977,7 +3985,7 @@ describe('Server Integration Tests', () => {
           body: JSON.stringify(body),
         });
       const getThreads = async () =>
-        (await (await fetch(`${origin}/api/comments-json`)).json()) as {
+        (await (await fetch(`${origin}/api/comments`)).json()) as {
           version: number;
           threads: import('../types/diff.js').DiffCommentThread[];
         };
@@ -4071,14 +4079,14 @@ describe('Server Integration Tests', () => {
       };
       expect((await post('/api/conversation/reply', reply)).status).toBe(200);
       expect((await post('/api/conversation/reply', reply)).status).toBe(200);
-      const saved = (await (await fetch(`${origin}/api/comments-json${selection}`)).json()) as {
+      const saved = (await (await fetch(`${origin}/api/comments${selection}`)).json()) as {
         threads: { messages: { body: string }[] }[];
       };
       expect(saved.threads[0]!.messages.map((message) => message.body)).toEqual([
         'Why?',
         'Because…',
       ]);
-      const other = (await (await fetch(`${origin}/api/comments-json`)).json()) as {
+      const other = (await (await fetch(`${origin}/api/comments`)).json()) as {
         threads: unknown[];
       };
       expect(other.threads).toEqual([]);
@@ -4120,7 +4128,7 @@ describe('Server Integration Tests', () => {
         author: 'Codex',
       });
       const saved: unknown = await (
-        await fetch(`http://localhost:${first.port}/api/comments-json`)
+        await fetch(`http://localhost:${first.port}/api/comments`)
       ).json();
       await post(second.port, '/api/comments', saved);
       const restored = capturedEvents(second.port);
@@ -4164,7 +4172,7 @@ describe('Server Integration Tests', () => {
           },
         ]),
       });
-      const saved: unknown = await (await fetch(`${origin}/api/comments-json`)).json();
+      const saved: unknown = await (await fetch(`${origin}/api/comments`)).json();
       await fetch(`http://localhost:${second.port}/api/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -4218,7 +4226,7 @@ describe('Server Integration Tests', () => {
         body: 'Because.',
       };
       expect((await post('/api/conversation/reply', reply)).status).toBe(200);
-      const { threads } = (await (await fetch(`${origin}/api/comments-json`)).json()) as {
+      const { threads } = (await (await fetch(`${origin}/api/comments`)).json()) as {
         threads: DiffCommentThread[];
       };
       expect(
@@ -4340,7 +4348,7 @@ describe('Server Integration Tests', () => {
         // The route sets the origin; a body can't claim to be the user.
         origin: 'user',
       };
-      const saved = await postAgentSummary(origin, input, targetA);
+      const saved = await putAgentSummary(origin, input, targetA);
       expect(saved.status).toBe(200);
       expect(await saved.json()).toMatchObject({
         commitMessage: input.commitMessage,
@@ -4352,7 +4360,7 @@ describe('Server Integration Tests', () => {
         verdict: 'approve',
         summaryVersion: 1,
       });
-      const stale = await postAgentSummary(origin, { ...input, rationale: 'Stale text' }, targetA);
+      const stale = await putAgentSummary(origin, { ...input, rationale: 'Stale text' }, targetA);
       expect(stale.status).toBe(409);
       expect(await stale.json()).toMatchObject({
         summary: { rationale: input.rationale, version: 1 },
@@ -4370,7 +4378,7 @@ describe('Server Integration Tests', () => {
       await putVerdict(approvalUrl, { verdict: 'approve', summaryVersion: 1 });
       expect(
         (
-          await postAgentSummary(
+          await putAgentSummary(
             origin,
             { ...input, baseVersion: 1, rationale: 'Agent revision' },
             targetA,
@@ -4383,7 +4391,7 @@ describe('Server Integration Tests', () => {
       });
       await putVerdict(approvalUrl, { verdict: 'approve', summaryVersion: 2 });
       // Resending the same text is not a revision, so the approval stays at version 2.
-      await postAgentSummary(
+      await putAgentSummary(
         origin,
         { ...input, baseVersion: 2, rationale: 'Agent revision' },
         targetA,
@@ -4419,10 +4427,10 @@ describe('Server Integration Tests', () => {
       ]);
       expect(
         (
-          await fetch(`${origin}/api/conversation/summary`, {
-            method: 'POST',
+          await fetch(`${origin}/api/review-summary?base=never-seen&target=never-seen`, {
+            method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...input, reviewId: 'missing' }),
+            body: JSON.stringify(input),
           })
         ).status,
       ).toBe(404);
@@ -4458,8 +4466,8 @@ describe('Server Integration Tests', () => {
         if (!conversation)
           expect(
             (
-              await fetch(`${origin}/api/conversation/summary`, {
-                method: 'POST',
+              await fetch(`${origin}/api/review-summary`, {
+                method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: '{}',
               })
@@ -4480,13 +4488,13 @@ describe('Server Integration Tests', () => {
       const verdict = async () =>
         ((await (await fetch(`${origin}/api/approval`)).json()) as { verdict?: string }).verdict;
       expect((await approve()).status).toBe(200);
-      await postAgentSummary(origin, {
+      await putAgentSummary(origin, {
         commitMessage: 'fix: initial proposal',
         rationale: '',
         baseVersion: 0,
       });
       expect((await approve(1)).status).toBe(200);
-      await postAgentSummary(origin, {
+      await putAgentSummary(origin, {
         commitMessage: 'fix: revised proposal',
         rationale: 'Changed while approving',
         baseVersion: 1,
@@ -4516,9 +4524,8 @@ describe('Server Integration Tests', () => {
       const snapshot = (await (
         await fetch(`${origin}/api/conversation/snapshot`)
       ).json()) as ConversationSnapshot;
-      const reviewId = snapshot.reviews[0]!.id;
-      const url = `${origin}/api/conversation/summary`;
-      const valid = { reviewId, commitMessage: '', rationale: '', baseVersion: 0 };
+      const url = `${origin}/api/review-summary?${reviewQuery(snapshot.reviews[0]!.selection)}`;
+      const valid = { commitMessage: '', rationale: '', baseVersion: 0 };
       for (const body of [
         null,
         {},
@@ -4527,12 +4534,11 @@ describe('Server Integration Tests', () => {
         { ...valid, commitMessage: 1 },
         { ...valid, commitMessage: 'x'.repeat(16001) },
         { ...valid, rationale: 'x'.repeat(4001) },
-        { ...valid, reviewId: '' },
       ]) {
         expect(
           (
             await fetch(url, {
-              method: 'POST',
+              method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(body),
             })
@@ -4542,12 +4548,47 @@ describe('Server Integration Tests', () => {
       expect(
         (
           await fetch(url, {
-            method: 'POST',
+            method: 'PUT',
             headers: { 'Content-Type': 'text/plain' },
             body: JSON.stringify(valid),
           })
         ).status,
       ).toBe(415);
+    });
+
+    it('writes the review that a GET of the same URL reads, and only a review the URL names', async () => {
+      const { port, server } = await startObservedServer({ conversation: true, shipIt: true });
+      servers.push(server);
+      const origin = `http://localhost:${port}`;
+      const first = `${origin}/api/review-summary?base=base-a&target=target-a`;
+      const second = `${origin}/api/review-summary?base=base-b&target=target-b`;
+      // Open both reviews; the browser's current review stays the first.
+      await putVerdict(`${origin}/api/approval?base=base-a&target=target-a`, {
+        verdict: 'approve',
+      });
+      await putVerdict(`${origin}/api/approval?base=base-b&target=target-b`, {
+        verdict: 'approve',
+      });
+      const write = (url: string) =>
+        fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ commitMessage: 'fix: second', rationale: '', baseVersion: 0 }),
+        });
+
+      expect((await write(second)).status).toBe(200);
+
+      expect(await (await fetch(second)).json()).toMatchObject({
+        commitMessage: 'fix: second',
+        version: 1,
+      });
+      expect(await (await fetch(first)).json()).toMatchObject({ commitMessage: '', version: 0 });
+      const unnamed = await write(`${origin}/api/review-summary`);
+      expect(unnamed.status).toBe(400);
+      expect(await unnamed.json()).toEqual({
+        error: 'Name the review in the query: ?review=<name>, or ?base=<base>&target=<target>',
+      });
+      expect(await (await fetch(first)).json()).toMatchObject({ commitMessage: '', version: 0 });
     });
   });
 

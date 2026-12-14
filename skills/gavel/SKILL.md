@@ -217,8 +217,8 @@ notice. Link only to captured hunks. End `--why` with the tour's first link, suc
 
 Supply a Conventional Commit via `--commit-message`, and via `--why` the summary
 that [the `--why` summary](references/summary.md) describes. Identify inferred
-intent for others' work. For added reviews, send `comment summary` JSON on stdin:
-`{reviewId,commitMessage,rationale,baseVersion}`. Read `summary.version` from a
+intent for others' work. For added reviews, send `comment summary --review <name>` JSON on
+stdin: `{commitMessage,rationale,baseVersion}`. Read `summary.version` from a
 snapshot; saved proposals mean `baseVersion` may not be 0. Commit with the saved
 message; write requested message changes with `comment summary` first.
 

@@ -874,7 +874,7 @@ export async function startServer(options: ServerOptions): Promise<{
     }
   });
 
-  app.post('/api/reviews/:name/capture', async (req, res) => {
+  app.put('/api/reviews/:name/capture', async (req, res) => {
     try {
       const input = req.body as { expectedVersion?: unknown; capture?: unknown } | null;
       if (!input || typeof input.expectedVersion !== 'number')
@@ -961,7 +961,7 @@ export async function startServer(options: ServerOptions): Promise<{
     if (to && session) commentSessions.set(createCommentSessionKey(to), session);
   }
 
-  app.post('/api/reviews/:name/rename', (req, res) => {
+  app.patch('/api/reviews/:name', (req, res) => {
     try {
       const input = req.body as { name?: unknown } | null;
       if (!input || typeof input.name !== 'string')
@@ -1809,7 +1809,7 @@ export async function startServer(options: ServerOptions): Promise<{
 
   // Only agents write the proposal; the browser shows it read-only and asks for changes in a comment.
   if (conversation) {
-    app.post('/api/conversation/summary', (req, res) => {
+    app.put('/api/review-summary', (req, res) => {
       if (!req.is('application/json')) {
         res.status(415).json({ error: 'Review summary requires application/json' });
         return;
@@ -1822,17 +1822,22 @@ export async function startServer(options: ServerOptions): Promise<{
         });
         return;
       }
-      const reviewId = (req.body as Record<string, unknown>).reviewId;
-      if (typeof reviewId !== 'string' || !reviewId) {
-        res.status(400).json({ error: 'Expected reviewId from a conversation snapshot or event' });
+      // The query names the review as GET's does, but never falls back to the browser's review.
+      const query = req.query as Record<string, unknown>;
+      if (
+        typeof query.review !== 'string' &&
+        (typeof query.base !== 'string' || typeof query.target !== 'string')
+      ) {
+        res.status(400).json({
+          error: 'Name the review in the query: ?review=<name>, or ?base=<base>&target=<target>',
+        });
         return;
       }
-      const review = conversation.findReview(reviewId);
-      if (!review) {
+      const selection = getCommentSelectionFromQuery(query);
+      if (!conversation.has(selection)) {
         res.status(404).json({ error: 'Review no longer exists' });
         return;
       }
-      const selection = review.selection;
       const previous = getReviewSummary(selection);
       if (previous.version !== input.baseVersion) {
         res
@@ -2071,7 +2076,7 @@ export async function startServer(options: ServerOptions): Promise<{
     }
   });
 
-  app.post('/api/comments/:threadId/resolution', (req, res) => {
+  app.put('/api/comments/:threadId/resolution', (req, res) => {
     if (!req.is('application/json')) {
       res.status(415).json({ error: 'Resolution updates require application/json' });
       return;
@@ -2131,7 +2136,7 @@ export async function startServer(options: ServerOptions): Promise<{
     });
   });
 
-  app.get('/api/comments-json', (req, res) => {
+  app.get('/api/comments', (req, res) => {
     const selection = getCommentSelectionFromQuery(req.query as Record<string, unknown>);
     const session = readCommentSession(selection);
     res.json({

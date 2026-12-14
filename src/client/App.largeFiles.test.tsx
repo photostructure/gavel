@@ -96,7 +96,7 @@ describe('large files', () => {
             files,
           }),
         );
-      if (url.pathname === '/api/comments-json')
+      if (url.pathname === '/api/comments')
         return Promise.resolve(Response.json({ version: 1, cursor: 'test:1', threads: [] }));
       if (url.pathname === '/api/conversation/snapshot')
         return Promise.resolve(Response.json({ cursor: 'stream:0', reviews: [] }));

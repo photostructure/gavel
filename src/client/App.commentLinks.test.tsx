@@ -131,7 +131,7 @@ function fixture({ contextUnavailable = false, blobMissing = false } = {}) {
       } satisfies DiffResponse;
     } else if (url.pathname === '/api/revisions') {
       payload = { specialOptions: [], branches: [], commits: [] };
-    } else if (url.pathname === '/api/comments-json') {
+    } else if (url.pathname === '/api/comments') {
       payload = {
         version: 1,
         cursor: 'test:1',

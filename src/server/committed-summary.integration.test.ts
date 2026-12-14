@@ -56,13 +56,13 @@ describe('committed review summary HTTP integration', () => {
     });
   }
 
-  async function request<T>(path: string, body?: unknown): Promise<T> {
+  async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
     if (!running) throw new Error('Fixture server has not started');
     const response = await fetch(new URL(path, running.url), {
       ...(body === undefined
         ? {}
         : {
-            method: 'POST',
+            method,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
           }),
@@ -81,13 +81,7 @@ describe('committed review summary HTTP integration', () => {
     diff: DiffResponse,
     body: { commitMessage: string; rationale: string; baseVersion: number },
   ): Promise<ReviewSummary> {
-    const snapshot = await request<ConversationSnapshot>('/api/conversation/snapshot');
-    const review = snapshot.reviews.find(
-      (entry) =>
-        entry.selection.baseCommitish === diff.baseCommitish &&
-        entry.selection.targetCommitish === diff.targetCommitish,
-    );
-    return request<ReviewSummary>('/api/conversation/summary', { ...body, reviewId: review!.id });
+    return request<ReviewSummary>(summaryPath(diff), body, 'PUT');
   }
 
   beforeEach(() => {

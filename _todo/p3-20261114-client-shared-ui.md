@@ -140,7 +140,7 @@ Acceptance for each: the listed tests pass unchanged, `pnpm build` and `pnpm che
    ImageDiffViewer's local `blobUrl` falls back to `HEAD~1` / `HEAD`; it resolves the
    fallback itself, so `blobUrl` takes no option.
    Declare response types in `src/types`: `LineCountResponse` (the `/api/line-count` route
-   in server.ts, `fetchLineCount` in useExpandedLines.ts), the comments-json snapshot
+   in server.ts, `fetchLineCount` in useExpandedLines.ts), the `GET /api/comments` snapshot
    (`Snapshot` in useReviewOps.ts equals
    `Omit<ReviewOpsResponse,'results'>`), and use `GeneratedStatusResponse`
    (types/diff.ts) in useLazyDiffRendering. `recordInfo` in ImageDiffViewer.tsx never checks

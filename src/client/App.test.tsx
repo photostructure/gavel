@@ -928,7 +928,7 @@ describe('App Component - Clear Comments Functionality', () => {
       vi.mocked(global.fetch).mockImplementation((input) => {
         const url = String(input);
 
-        if (url.startsWith('/api/comments-json')) {
+        if (url.startsWith('/api/comments?')) {
           return Promise.resolve({
             ok: true,
             json: async () => ({ version: 1, cursor: 'test:1', threads: serverThreads }),
@@ -963,7 +963,7 @@ describe('App Component - Clear Comments Functionality', () => {
       });
 
       expect(vi.mocked(global.fetch)).toHaveBeenCalledWith(
-        `/api/comments-json?base=${mockDiffResponse.baseCommitish}&target=HEAD`,
+        `/api/comments?base=${mockDiffResponse.baseCommitish}&target=HEAD`,
       );
     });
   });
@@ -1384,7 +1384,7 @@ describe('App Component - Ship it', () => {
         .mocked(global.fetch)
         .mock.calls.some(
           ([input, init]) =>
-            String(input).startsWith('/api/review-summary') && init?.method === 'POST',
+            String(input).startsWith('/api/review-summary') && (init?.method ?? 'GET') !== 'GET',
         ),
     ).toBe(false);
   });
@@ -1438,7 +1438,7 @@ describe('App Component - Approval celebration', () => {
           });
         });
       }
-      if (url.startsWith('/api/comments-json'))
+      if (url.startsWith('/api/comments?'))
         return Promise.resolve(Response.json({ version: 1, cursor: 'test:1', threads: [] }));
       if (url.startsWith('/api/approval')) {
         const verdict = verdicts.get(query);
@@ -1564,7 +1564,7 @@ describe('App Component - Ship it delivery', () => {
     mockFetch({ ...mockDiffResponse, shipIt: true });
     const fallback = vi.mocked(global.fetch).getMockImplementation()!;
     vi.mocked(global.fetch).mockImplementation((input, init) => {
-      if (String(input).startsWith('/api/comments-json')) {
+      if (String(input).startsWith('/api/comments?')) {
         return new Promise<Response>(() => {});
       }
       return fallback(input, init);
@@ -2631,7 +2631,7 @@ describe('App Component - Review navigation', () => {
         };
       } else if (url.pathname === '/api/revisions') {
         payload = { specialOptions: [], branches: [], commits: [] };
-      } else if (url.pathname === '/api/comments-json') {
+      } else if (url.pathname === '/api/comments') {
         payload = { version: 1, cursor: 'test:1', threads: [] };
       }
       return Promise.resolve({ ok: true, json: async () => payload } as Response);
@@ -2662,7 +2662,7 @@ describe('App Component - Review navigation', () => {
         };
       } else if (url.pathname === '/api/revisions') {
         payload = { specialOptions: [], branches: [], commits: [] };
-      } else if (url.pathname === '/api/comments-json') {
+      } else if (url.pathname === '/api/comments') {
         payload = { version: 1, cursor: 'test:1', threads: [] };
       }
       return Promise.resolve({ ok: true, json: async () => payload } as Response);
@@ -2699,7 +2699,7 @@ describe('App Component - Review navigation', () => {
           : reviewA;
       } else if (url.pathname === '/api/revisions') {
         payload = { specialOptions: [], branches: [], commits: [] };
-      } else if (url.pathname === '/api/comments-json') {
+      } else if (url.pathname === '/api/comments') {
         payload = { version: 0, cursor: 'test:0', threads: [] };
       }
       return Promise.resolve({ ok: true, json: async () => payload } as Response);
@@ -2764,7 +2764,7 @@ describe('App Component - Retained conversation contexts', () => {
             },
           ],
         };
-      } else if (url.pathname === '/api/comments-json') {
+      } else if (url.pathname === '/api/comments') {
         payload = {
           version: 1,
           cursor: 'test:1',
@@ -2878,7 +2878,7 @@ describe('App Component - Retained conversation contexts', () => {
           };
         } else if (url.pathname === '/api/revisions') {
           payload = { specialOptions: [], branches: [], commits: [] };
-        } else if (url.pathname === '/api/comments-json') {
+        } else if (url.pathname === '/api/comments') {
           if (delayRefresh && url.searchParams.get('target') === '.') {
             delayRefresh = false;
             return new Promise<Response>((resolve) => {
@@ -2944,7 +2944,7 @@ describe('App Component - Retained conversation contexts', () => {
         };
       } else if (url.pathname === '/api/revisions') {
         payload = { specialOptions: [], branches: [], commits: [] };
-      } else if (url.pathname === '/api/comments-json') {
+      } else if (url.pathname === '/api/comments') {
         payload = { version: 7, cursor: 'test:7', threads: [] };
       } else if (url.pathname === '/api/review-ops') {
         sentIds = (JSON.parse(String(init?.body)) as { ops: Array<{ id: string }> }).ops.map(

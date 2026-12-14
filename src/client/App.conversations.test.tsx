@@ -61,7 +61,7 @@ describe('review conversation navigation with browser storage', () => {
         } satisfies DiffResponse;
       } else if (url.pathname === '/api/revisions') {
         payload = { specialOptions: [], branches: [], commits: [] };
-      } else if (url.pathname === '/api/comments-json') {
+      } else if (url.pathname === '/api/comments') {
         if (target === 'other-tip') {
           loadingOtherReview = true;
           return new Promise<Response>(() => {});

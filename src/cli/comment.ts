@@ -108,7 +108,7 @@ export function createCommentCommand(): Command {
     )
     .action(async (opts: { host: string; port: number; format: string }) => {
       try {
-        const endpoint = opts.format === 'json' ? '/api/comments-json' : '/api/comments-output';
+        const endpoint = opts.format === 'json' ? '/api/comments' : '/api/comments-output';
         const response = await serverFetch(opts.host, opts.port, endpoint);
 
         if (!response.ok) {
@@ -175,7 +175,7 @@ export function createCommentCommand(): Command {
                     action === 'delete'
                       ? { method: 'DELETE' }
                       : {
-                          method: 'POST',
+                          method: 'PUT',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({
                             resolved: action === 'resolve',

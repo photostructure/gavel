@@ -106,7 +106,7 @@ servers; never assume localhost or a development UI port. Reuse an existing
 review's server. Add reviews with `review create <name> --host <host> --port <port>`,
 which returns `reviewId`. Launch `--comment`, `--commit-message`, and `--why`
 affect only the first review: give each added review comments through `comment add --review <name>` and a proposal through
-`comment summary`. Set `baseVersion` to its snapshot's summary `version`, including
+`comment summary --review <name>`. Set `baseVersion` to its snapshot's summary `version`, including
 restored proposals; do not assume 0.
 
 Reviews with a capture or proposal appear as tabs in creation order, replacing

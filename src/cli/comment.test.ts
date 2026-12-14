@@ -287,7 +287,7 @@ describe('comment subcommand integration', () => {
       const command = createCommentCommand();
       await command.parseAsync(['node', 'gavel', 'get', '--port', '4966', '--format', 'json']);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4966/api/comments-json', {});
+      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4966/api/comments', {});
       expect(consoleOutput[0]).toContain('"threads"');
     });
 
@@ -321,7 +321,7 @@ describe('comment subcommand integration', () => {
       expect(mockFetch).toHaveBeenCalledWith(
         'http://127.0.0.1:4966/api/comments/abc123/resolution',
         {
-          method: 'POST',
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ resolved: true }),
         },
@@ -329,7 +329,7 @@ describe('comment subcommand integration', () => {
       expect(mockFetch).toHaveBeenCalledWith(
         'http://127.0.0.1:4966/api/comments/def456/resolution',
         {
-          method: 'POST',
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ resolved: true }),
         },
@@ -360,7 +360,7 @@ describe('comment subcommand integration', () => {
       expect(mockFetch).toHaveBeenCalledWith(
         'http://127.0.0.1:4966/api/comments/thread-1/resolution',
         {
-          method: 'POST',
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ resolved: false, reviewId: 'review-2' }),
         },
@@ -439,7 +439,7 @@ describe('comment subcommand integration', () => {
       expect(mockFetch).toHaveBeenCalledWith(
         'http://127.0.0.1:4966/api/comments/a%2Fb%20c/resolution',
         {
-          method: 'POST',
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ resolved: true }),
         },

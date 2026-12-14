@@ -9,6 +9,9 @@ vi.mock('./utils.js', async (importOriginal) => ({
   detectStdinSource: vi.fn(),
 }));
 
+/** `comment summary` requires the review it writes. */
+const reviewOption = (action: string) => (action === 'summary' ? ['--review', 'task'] : []);
+
 describe('conversation commands', () => {
   const fetchMock = vi.fn<typeof fetch>();
   const log = vi.fn();
@@ -25,26 +28,24 @@ describe('conversation commands', () => {
     vi.resetAllMocks();
   });
 
-  it.each(['snapshot', 'reply', 'status', 'summary'])(
-    'uses an explicitly selected server host for %s',
-    async (action) => {
-      fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true })));
-      await createCommentCommand().parseAsync([
-        'node',
-        'gavel',
-        action,
-        '--host',
-        '10.1.1.24',
-        '--port',
-        '4966',
-        ...(action === 'snapshot' ? [] : ['{}']),
-      ]);
-      expect(fetchMock).toHaveBeenCalledWith(
-        `http://10.1.1.24:4966/api/conversation/${action}`,
-        expect.anything(),
-      );
-    },
-  );
+  it.each([
+    ['snapshot', '/api/conversation/snapshot'],
+    ['reply', '/api/conversation/reply'],
+    ['status', '/api/conversation/status'],
+  ])('uses an explicitly selected server host for %s', async (action, path) => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true })));
+    await createCommentCommand().parseAsync([
+      'node',
+      'gavel',
+      action,
+      '--host',
+      '10.1.1.24',
+      '--port',
+      '4966',
+      ...(action === 'snapshot' ? [] : ['{}']),
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith(`http://10.1.1.24:4966${path}`, expect.anything());
+  });
 
   it('identifies the attempted interface when a connection fails', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
@@ -92,9 +93,9 @@ describe('conversation commands', () => {
           .find((subcommand) => subcommand.name() === action)!
           .exitOverride()
           .configureOutput({ writeErr: vi.fn() });
-        await expect(command.parseAsync(['node', 'gavel', action, '--port', port])).rejects.toThrow(
-          'Expected an integer from 1 to 65535',
-        );
+        await expect(
+          command.parseAsync(['node', 'gavel', action, '--port', port, ...reviewOption(action)]),
+        ).rejects.toThrow('Expected an integer from 1 to 65535');
       }
       expect(fetchMock).not.toHaveBeenCalled();
     },
@@ -104,7 +105,14 @@ describe('conversation commands', () => {
     'requires JSON on an interactive terminal for %s',
     async (action) => {
       vi.mocked(detectStdinSource).mockReturnValue('tty');
-      await createCommentCommand().parseAsync(['node', 'gavel', action, '--port', '4966']);
+      await createCommentCommand().parseAsync([
+        'node',
+        'gavel',
+        action,
+        '--port',
+        '4966',
+        ...reviewOption(action),
+      ]);
       expect(error).toHaveBeenCalledWith(
         `Error: Provide ${action === 'summary' ? 'review summary' : action} JSON as an argument or via stdin`,
       );
@@ -123,6 +131,7 @@ describe('conversation commands', () => {
         action,
         '--port',
         '4966',
+        ...reviewOption(action),
         'invalid-json',
       ]);
       expect(fetchMock).not.toHaveBeenCalled();
@@ -176,22 +185,86 @@ describe('conversation commands', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('sends a review summary from stdin using the exact review and version', async () => {
+  describe('summary', () => {
     const input = {
-      reviewId: 'review-a',
       commitMessage: 'fix: preserve intent',
       rationale: 'Review why.',
       baseVersion: 3,
     };
-    vi.mocked(detectStdinSource).mockReturnValue('pipe');
-    vi.mocked(readStdin).mockResolvedValue(JSON.stringify(input));
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ...input, version: 4 })));
-    await createCommentCommand().parseAsync(['node', 'gavel', 'summary', '--port', '4966']);
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:4966/api/conversation/summary',
-      expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
-    );
-    expect(error).not.toHaveBeenCalled();
+    const snapshot = {
+      cursor: 'stream:2',
+      reviews: [
+        {
+          id: 'named-id',
+          selection: { baseCommitish: 'a', targetCommitish: 'b', reviewName: 'task' },
+        },
+        { id: 'unnamed-id', selection: { baseCommitish: 'HEAD', targetCommitish: '.' } },
+        {
+          id: 'merge-id',
+          selection: { baseCommitish: 'main', targetCommitish: 'HEAD', baseMode: 'merge-base' },
+        },
+        { id: 'direct-id', selection: { baseCommitish: 'main', targetCommitish: 'HEAD' } },
+      ],
+    };
+    const summarize = async (review: string) => {
+      vi.mocked(detectStdinSource).mockReturnValue('pipe');
+      vi.mocked(readStdin).mockResolvedValue(JSON.stringify(input));
+      fetchMock
+        .mockResolvedValueOnce(Response.json(snapshot))
+        .mockResolvedValueOnce(Response.json({ ...input, version: 4 }));
+      await createCommentCommand().parseAsync([
+        'node',
+        'gavel',
+        'summary',
+        '--host',
+        '10.1.1.24',
+        '--port',
+        '4966',
+        '--review',
+        review,
+      ]);
+    };
+
+    it.each([
+      ['its name', 'task', '?review=task'],
+      ['the ID of a named review', 'named-id', '?review=task'],
+      ['the ID of an unnamed review', 'unnamed-id', '?base=HEAD&target=.'],
+      ['its inbox label', 'HEAD...', '?base=HEAD&target=.'],
+      ['a merge-base review ID', 'merge-id', '?base=main&target=HEAD&baseMode=merge-base'],
+    ])('writes the review named by %s to the URL its GET reads', async (_, review, query) => {
+      await summarize(review);
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        1,
+        'http://10.1.1.24:4966/api/conversation/snapshot',
+        expect.anything(),
+      );
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        2,
+        `http://10.1.1.24:4966/api/review-summary${query}`,
+        expect.objectContaining({ method: 'PUT', body: JSON.stringify(input) }),
+      );
+      expect(log).toHaveBeenCalledWith(JSON.stringify({ ...input, version: 4 }));
+    });
+
+    it('writes nothing when a label matches more than one review', async () => {
+      await summarize('main..HEAD');
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledWith(
+        'Error: 2 reviews match "main..HEAD"; name one by its ID from comment snapshot',
+      );
+      error.mockClear();
+      expect(process.exitCode).toBe(1);
+    });
+
+    it('writes nothing for a review the server does not have', async () => {
+      await summarize('missing');
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledWith(
+        'Error: No review with the name, label, or ID "missing" on the gavel server at http://10.1.1.24:4966/',
+      );
+      error.mockClear();
+      expect(process.exitCode).toBe(1);
+    });
   });
 
   it('prints a reconciliation snapshot with its state checkpoint cursor', async () => {
@@ -360,6 +433,7 @@ describe('conversation commands', () => {
         command,
         '--port',
         '4966',
+        ...reviewOption(command),
         ...(command === 'snapshot' ? [] : ['{}']),
       ]);
       expect(error).toHaveBeenCalledWith(

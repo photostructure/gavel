@@ -170,7 +170,7 @@ function fixture(initialThreads: DiffCommentThread[] = []) {
       payload = state.hideFiles ? { ...diff, files: [] } : diff;
     } else if (url.pathname === '/api/revisions') {
       payload = { specialOptions: [], branches: [], commits: [] };
-    } else if (url.pathname === '/api/comments-json') {
+    } else if (url.pathname === '/api/comments') {
       payload = {
         version: state.commentVersion,
         cursor: `test:${state.commentVersion}`,
@@ -763,7 +763,7 @@ describe('named captures in the browser', () => {
     });
     let delayNext = true;
     vi.mocked(fetch).mockImplementation(async (input, init) => {
-      if (String(input).startsWith('/api/comments-json?') && delayNext) {
+      if (String(input).startsWith('/api/comments?') && delayNext) {
         delayNext = false;
         return oldResponse;
       }
@@ -822,7 +822,7 @@ describe('named captures in the browser', () => {
     });
     let delayNext = true;
     vi.mocked(fetch).mockImplementation(async (input, init) => {
-      if (String(input).startsWith('/api/comments-json?') && delayNext) {
+      if (String(input).startsWith('/api/comments?') && delayNext) {
         delayNext = false;
         return oldResponse;
       }
@@ -906,7 +906,7 @@ describe('named captures in the browser', () => {
       if (
         [
           '/api/diff',
-          '/api/comments-json',
+          '/api/comments',
           '/api/review-ops',
           '/api/approval',
           '/api/review-summary',

@@ -67,7 +67,7 @@ function settle(waiters: Waiters, id: string, answer: ReviewOpAnswer): void {
  * A review's comments as the server holds them, with this browser's unconfirmed changes applied
  * on top, and its latest unconfirmed verdict change. Each change waits in localStorage, in order,
  * until the server answers it; nothing else removes it. `scope` names the review as the server
- * finds it; `query` selects it on the server, as for /api/comments-json. Each batch names
+ * finds it; `query` selects it on the server, as for GET /api/comments. Each batch names
  * `repositoryId` and `agentSessionId`, the review's owner, so a server for another repository or
  * session at this address refuses it.
  */
@@ -192,7 +192,7 @@ export function useReviewOps(
   const refresh = useCallback(async () => {
     if (!scope || query === null) return;
     try {
-      const response = await fetch(`/api/comments-json?${query}`);
+      const response = await fetch(`/api/comments?${query}`);
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
       showSnapshot(scope, (await response.json()) as Snapshot);
       if (activeScope.current === scope) setLoadError(null);

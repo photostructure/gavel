@@ -582,7 +582,7 @@ Agent protocol:
   gavel <command> --help        Options and payloads for each command
   Remote browsers: docs/remote-review.md
 
-Summary JSON: {"reviewId":"...","commitMessage":"fix: ...","rationale":"Short TLDR","baseVersion":0}
+Summary JSON (comment summary --review <review>): {"commitMessage":"fix: ...","rationale":"Short TLDR","baseVersion":0}
 Comment JSON events include type, reviewId, threadId, messageId, cursor, and body.
 `,
 );

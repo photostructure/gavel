@@ -155,7 +155,7 @@ Concern modules (state and routes together):
 
 | Module                                      | Takes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | About |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| `review-summary.ts` (exists)                | `summaries`, `resolvedWorkingTreeSelections` and `workingTreeTracking`, `getReviewSummary` through `getCurrentDiffDigest`, `normalizeCommitMessage`, `EMPTY_DIFF_DIGEST`, launch seeding (the `restoredSummary` block), summary routes (`GET /api/review-summary`, `POST /api/conversation/summary`)                                                                                                                                                                                                               | 200   |
+| `review-summary.ts` (exists)                | `summaries`, `resolvedWorkingTreeSelections` and `workingTreeTracking`, `getReviewSummary` through `getCurrentDiffDigest`, `normalizeCommitMessage`, `EMPTY_DIFF_DIGEST`, launch seeding (the `restoredSummary` block), summary routes (`GET /api/review-summary`, `PUT /api/review-summary`)                                                                                                                                                                                                                      | 200   |
 | new `verdicts.ts`                           | `approvals`, `VERDICT_LOG_NAMES`, `VerdictRefusal`, `reportVerdict`, `checkVerdict`, `clearVerdict`, one `getApproval(selection)` replacing the three copies (in `checkVerdict`, `clearVerdict` and `GET /api/approval`), approval routes (`/api/approval`) (ship-it goes in the compat plan)                                                                                                                                                                                                                      | 140   |
 | new `comments.ts`                           | `CommentSessionState`, `commentSessions` and the initial comment threads (`restoredCommentThreads`, `initialCommentThreads`), `getOrCreateCommentSession`, `resolveThreadCapture` through `updateCommentSession` except `outputFinalComments`, payload parsing `normalizeLineValue` through `parseCommentsPayload` (its one caller is `POST /api/comments`), comment routes `POST /api/comments` and `POST /api/comment-imports` through `GET /api/comments-output`, the session re-key from `retargetNamedReview` | 380   |
 | new `files.ts`                              | generated-status, line-count, blob; `parseRepositoryRelativePath` with `repositoryPath` as a parameter, exported for `editor.ts`; takes `generatedStatusCache` from server.ts (the diff route and `invalidateCache` clear it) and `currentTarget`                                                                                                                                                                                                                                                                  | 190   |
@@ -219,12 +219,12 @@ A move then carries less code and reads as a move.
 
 - `getCommentSelectionFromQuery(req.query as Record<string, unknown>)` 12 times (in
   `GET /api/review-summary`, `POST /api/comments`, `applyReviewOps`,
-  `POST /api/comment-imports`, `POST /api/comments/:threadId/resolution`,
-  `DELETE /api/comments/:threadId`, `GET /api/comments-json`, `GET /api/comments-output`,
+  `POST /api/comment-imports`, `PUT /api/comments/:threadId/resolution`,
+  `DELETE /api/comments/:threadId`, `GET /api/comments`, `GET /api/comments-output`,
   `GET`, `PUT` and `DELETE /api/approval`, and `POST /api/ship-it`).
 - `req.is('application/json')` + 415, 6 times with different messages (in
-  `POST /api/conversation/summary`, `POST /api/comments`, `applyReviewOps`,
-  `POST /api/comments/:threadId/resolution`, `PUT /api/approval` and `POST /api/ship-it`):
+  `PUT /api/review-summary`, `POST /api/comments`, `applyReviewOps`,
+  `PUT /api/comments/:threadId/resolution`, `PUT /api/approval` and `POST /api/ship-it`):
   one `requireJson` middleware.
 - `res.status(400).json({ error: filepathResult.error })` in the generated-status,
   line-count, blob and open-in-editor routes, and a variant for `oldPath` in line-count.
@@ -237,14 +237,14 @@ A move then carries less code and reads as a move.
 - `{...snapshot(), presence, store}` in conversation.ts's `/api/conversation/snapshot`
   route and in the `snapshot` callback server.ts passes to `new SessionInbox`.
 - `conversation?.withProgress(selection, session.threads) ?? session.threads` in
-  `POST /api/comments`, `applyReviewOps` and `GET /api/comments-json`.
+  `POST /api/comments`, `applyReviewOps` and `GET /api/comments`.
 - `fileWatcher.broadcast({type, timestamp: new Date().toISOString()})` 10 times (in
-  `POST /api/reviews`, twice in `POST /api/reviews/:name/capture`, the rename route,
+  `POST /api/reviews`, twice in `PUT /api/reviews/:name/capture`, the rename route,
   `DELETE /api/reviews/:name`, `broadcastCommentsChanged`, twice in
-  `POST /api/conversation/summary`, `reportVerdict`, and `SessionInbox`'s
+  `PUT /api/review-summary`, `reportVerdict`, and `SessionInbox`'s
   `onDeliveryChange`): a method on `FileWatcherService`.
 - New-summary-with-incremented-version in the launch seeding (the `restoredSummary`
-  block), `seedSummary` and `POST /api/conversation/summary`. In conversation mode
+  block), `seedSummary` and `PUT /api/review-summary`. In conversation mode
   `summaries.set` writes a map that `getReviewSummary` never reads.
 - The `Comment capture is unavailable` check (`resolveThreadCapture`,
   `POST /api/comments`); the thread-id hash fallback (`normalizeComment`,
@@ -272,6 +272,6 @@ A move then carries less code and reads as a move.
   `initialIgnoreWhitespace` and the blob route's `contentType` lookup `??` gives the same
   result for the types involved, so those can change in any commit.
 - Request bodies are checked by hand with `typeof` per route (`POST /api/reviews`,
-  `POST /api/reviews/:name/capture`, the rename route,
-  `POST /api/comments/:threadId/resolution`, `POST /api/open-in-editor`). See the arc's
+  `PUT /api/reviews/:name/capture`, the rename route,
+  `PUT /api/comments/:threadId/resolution`, `POST /api/open-in-editor`). See the arc's
   "Rejected for now" on a validator library.
