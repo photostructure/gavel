@@ -185,6 +185,9 @@ function fixture(initialThreads: DiffCommentThread[] = []) {
         if (op.type === 'verdict.set' && state.refuseVerdict) refused.add(op.id);
         else if (op.type === 'verdict.set') {
           state[key] = op.verdict === 'clear' ? undefined : op.verdict;
+          // As the server does, an approval records the capture it approves.
+          if (op.verdict === 'approve' && key === 'verdict')
+            state.approvedVersion = state.capture.version;
           // The session inbox marks a verdict pending before the server answers.
           if (state.inbox && state.inbox.status !== 'unavailable' && key === 'verdict')
             state.inbox = {
@@ -711,7 +714,8 @@ describe('named captures in the browser', () => {
     const toggle = screen.getByRole('checkbox', { name: 'Ignore Whitespace' });
     expect(toggle).toBeChecked();
     await screen.findByText('Whitespace-only changes hidden');
-    expect(document.querySelectorAll('[data-diff-line-row="true"]')).toHaveLength(0);
+    // The re-indented line stays, as one unchanged row.
+    expect(document.querySelectorAll('[data-diff-line-row="true"]')).toHaveLength(1);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Viewed' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Viewed' }));
     await waitFor(() =>
@@ -726,8 +730,9 @@ describe('named captures in the browser', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand file (Alt+Click to expand all)' }));
     fireEvent.click(toggle);
     await waitFor(() =>
-      expect(document.querySelectorAll('[data-diff-line-row="true"]')).toHaveLength(1),
+      expect(screen.queryByText('Whitespace-only changes hidden')).not.toBeInTheDocument(),
     );
+    expect(document.querySelectorAll('[data-diff-line-row="true"]')).toHaveLength(1);
     expect(document.querySelector('[data-diff-line-row="true"]')?.textContent).toContain(
       'const stable = false;',
     );
@@ -741,7 +746,7 @@ describe('named captures in the browser', () => {
     expect(diffRequests()).toHaveLength(requestCount);
     fireEvent.click(toggle);
     await screen.findByText('Whitespace-only changes hidden');
-    expect(document.querySelectorAll('[data-diff-line-row="true"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-diff-line-row="true"]')).toHaveLength(1);
   });
 
   it('orders same-capture comment refreshes before updating threads', async () => {
@@ -956,12 +961,72 @@ describe('named captures in the browser', () => {
     );
     expect(changesShown).toHaveTextContent('Every change the commit includes');
 
-    const approve = screen.getByRole('button', { name: /^Approve v2$/ });
+    const approve = within(screen.getByRole('group', { name: 'Verdict' })).getByRole('button', {
+      name: /^Approve v2$/,
+    });
     await waitFor(() => expect(approve).toBeEnabled());
     await userEvent.keyboard('{Shift>}A{/Shift}');
     await waitFor(() => expect(opPosts('task-a')).toHaveLength(1));
     expect(JSON.parse(String(opPosts('task-a')[0]?.[1]?.body))).toMatchObject({
       ops: [{ type: 'verdict.set', verdict: 'approve', captureVersion: 2 }],
+    });
+  });
+
+  describe('an approval of an earlier capture', () => {
+    const recaptured = () => {
+      const state = fixture();
+      state.capture = { ...initialCapture, version: 2, patchDigest: 'b'.repeat(64) };
+      state.verdict = 'approve';
+      state.approvedVersion = 1;
+      state.reviewedVersion = 1;
+      renderApp();
+      return screen.findByRole('status', { name: 'Approval needed' });
+    };
+
+    it('says the new capture needs approval, and approves it from the toast', async () => {
+      const notice = await recaptured();
+      await waitFor(() =>
+        expect(notice).toHaveTextContent('You approved v1. v2 needs your approval.'),
+      );
+      const approve = within(notice).getByRole('button', { name: 'Approve v2' });
+      await waitFor(() => expect(approve).toBeEnabled());
+      fireEvent.click(approve);
+      await waitFor(() => expect(opPosts('task-a')).toHaveLength(1));
+      expect(JSON.parse(String(opPosts('task-a')[0]?.[1]?.body))).toMatchObject({
+        ops: [{ type: 'verdict.set', verdict: 'approve', captureVersion: 2 }],
+      });
+      await waitFor(() => expect(notice).toBeEmptyDOMElement());
+    });
+
+    it('stays closed after its Approve while the approval is read again', async () => {
+      const notice = await recaptured();
+      const approve = within(notice).getByRole('button', { name: 'Approve v2' });
+      await waitFor(() => expect(approve).toBeEnabled());
+      // Holds the read that follows the verdict, which would hide a toast that reopened.
+      const original = vi.mocked(fetch).getMockImplementation()!;
+      let release = () => {};
+      let rereadStarted = false;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = new URL(String(input), window.location.origin);
+        if (opPosts('task-a').length > 0 && url.pathname === '/api/approval' && !init?.method) {
+          rereadStarted = true;
+          await new Promise<void>((resolve) => (release = resolve));
+        }
+        return original(input, init);
+      });
+      fireEvent.click(approve);
+      await waitFor(() => expect(rereadStarted).toBe(true));
+      await act(async () => {});
+      expect(notice).toBeEmptyDOMElement();
+      release();
+    });
+
+    it('closes the toast on Dismiss without changing the verdict', async () => {
+      const notice = await recaptured();
+      await waitFor(() => expect(notice).not.toBeEmptyDOMElement());
+      fireEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }));
+      expect(notice).toBeEmptyDOMElement();
+      expect(opPosts('task-a')).toHaveLength(0);
     });
   });
 
@@ -2224,7 +2289,7 @@ describe('after a verdict', () => {
     vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
     const close = vi.spyOn(window, 'close').mockImplementation(() => {});
     renderApp();
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Approve v2$/ })).toBeEnabled());
+    await waitFor(() => expect(verdictButton('Approve v2')).toBeEnabled());
     await user.keyboard('{Shift>}A{/Shift}');
     await waitFor(() =>
       expect(within(nextStep()).getByRole('button', { name: 'Close page' })).toHaveFocus(),

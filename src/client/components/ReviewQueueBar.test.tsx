@@ -246,6 +246,27 @@ describe('review queue bar', () => {
     );
   });
 
+  it('shows an approval of an earlier capture as needing a verdict, naming both versions', () => {
+    const listed = [
+      request('parser'),
+      request('tests', { verdict: 'approve', approvedVersion: 1, captureVersion: 2 }),
+    ];
+    render(
+      <ReviewQueueBar
+        reviews={listed}
+        current={listed[0]!.selection}
+        approvals
+        pulse={1}
+        onSelect={vi.fn()}
+      />,
+    );
+    const tab = screen.getByRole('button', { name: 'tests, Approved v1, needs v2' });
+    expect(tab).toHaveClass('verdict-pulse-1');
+    expect(tab.className).not.toMatch(/github-accent/);
+    expect(tab.querySelector('.verdict-mark')).toHaveClass('text-github-text-muted');
+    expect(allReviews('All reviews 2 need a verdict')).toBeVisible();
+  });
+
   it('draws a bar segment for each verdict some review has, sized by its count', () => {
     const queue = [
       request('parser', approved),

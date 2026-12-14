@@ -7,9 +7,19 @@ interface VerdictState {
   withdrawal?: ReviewWithdrawal;
 }
 
-/** The review still asks for a verdict: the reviewer has given none and its agent has not withdrawn it. */
+/** The reviewer approved an earlier capture of the review than the one it now holds. */
+export const approvalOutdated = ({ verdict, approvedVersion, captureVersion }: ReviewApproval) =>
+  verdict === 'approve' &&
+  approvedVersion !== undefined &&
+  captureVersion !== undefined &&
+  approvedVersion < captureVersion;
+
+/**
+ * The review still asks for a verdict: the reviewer has given none, or approved an earlier
+ * capture, and its agent has not withdrawn it.
+ */
 export const needsVerdict = ({ approval, withdrawal }: VerdictState) =>
-  approval.verdict === undefined && !withdrawal;
+  (approval.verdict === undefined || approvalOutdated(approval)) && !withdrawal;
 
 /**
  * The first review after the open one, in creation order and wrapping around, that needs a

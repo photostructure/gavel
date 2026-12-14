@@ -20,6 +20,13 @@ describe('needsVerdict', () => {
     expect(needsVerdict({ approval: { verdict: 'reject' } })).toBe(false);
     expect(needsVerdict({ approval: {}, withdrawal })).toBe(false);
   });
+
+  it('needs one again when the approval is of an earlier capture than the current one', () => {
+    const recaptured = { verdict: 'approve', approvedVersion: 1, captureVersion: 2 } as const;
+    expect(needsVerdict({ approval: recaptured })).toBe(true);
+    expect(needsVerdict({ approval: { ...recaptured, approvedVersion: 2 } })).toBe(false);
+    expect(needsVerdict({ approval: recaptured, withdrawal })).toBe(false);
+  });
 });
 
 describe('nextReviewNeedingVerdict', () => {

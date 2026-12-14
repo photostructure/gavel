@@ -64,6 +64,7 @@ import { UnsavedChangesToast } from './components/UnsavedChangesToast';
 import { VerdictFollowUpNotice } from './components/VerdictFollowUpNotice';
 import { CommentLinkNotice } from './components/CommentLinkNotice';
 import { CopyFailedNotice } from './components/CopyFailedNotice';
+import { OlderApprovalNotice } from './components/OlderApprovalNotice';
 import { ReviewProviders } from './contexts/ReviewProviders';
 import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import { filesWithDrafts, useDraftCount, type LineDraftAnchor } from './hooks/useCommentDrafts';
@@ -2415,6 +2416,19 @@ function App() {
                   onDismiss={verdictFollowUp.cancel}
                   onProceed={verdictFollowUp.proceed}
                   onUndo={() => void handleVerdict('clear')}
+                />
+                {/* A withdrawn review takes no new verdict, so it asks for none. */}
+                <OlderApprovalNotice
+                  key={commentsContextKey}
+                  olderApproval={shownRequest?.withdrawal ? undefined : olderApproval}
+                  disabled={
+                    isShipping ||
+                    captureReloading ||
+                    !approval.ready ||
+                    !hasLoadedComments ||
+                    !summary.ready
+                  }
+                  onApprove={() => void handleVerdict('approve')}
                 />
                 <UnsavedChangesToast unsaved={reviewOps.unsaved} onSendNow={reviewOps.sendNow} />
                 <CommentLinkNotice

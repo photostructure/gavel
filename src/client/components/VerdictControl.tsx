@@ -58,9 +58,10 @@ export function VerdictControl({
   olderApproval?: { approvedVersion: number; captureVersion: number };
 }) {
   const [open, setOpen] = useState(false);
-  const current = describeVerdict(verdict);
-  const approved = verdict === 'approve';
-  const approvedHere = approved && !olderApproval;
+  const current = olderApproval
+    ? `Approved v${olderApproval.approvedVersion}, needs v${olderApproval.captureVersion}`
+    : describeVerdict(verdict);
+  const approvedHere = verdict === 'approve' && !olderApproval;
   const rejected = verdict === 'reject';
   const approveLabel = olderApproval ? `Approve v${olderApproval.captureVersion}` : 'Approve';
   // Clearing ignores a double-click's second click (detail 2), which lands on the button its
@@ -122,13 +123,13 @@ export function VerdictControl({
           onOpenChange={setOpen}
           title={current ?? 'Choose a verdict'}
           className={`inline-flex items-center justify-center gap-1 rounded-md border px-2 disabled:opacity-60 ${
-            rejected ? rejectClasses : approved ? approvedClasses : idleClasses
+            rejected ? rejectClasses : approvedHere ? approvedClasses : idleClasses
           }`}
           label={
             <>
               {rejected ? (
                 <X size={14} aria-hidden="true" />
-              ) : approved ? (
+              ) : approvedHere ? (
                 <Check size={14} aria-hidden="true" />
               ) : (
                 <Circle size={12} aria-hidden="true" />

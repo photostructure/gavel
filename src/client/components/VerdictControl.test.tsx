@@ -218,4 +218,17 @@ describe('verdict control', () => {
     fireEvent.click(buttons().getByRole('button', { name: 'Clear' }));
     expect(onClear).toHaveBeenCalled();
   });
+
+  it('leaves the narrow-screen menu button idle when the approval is on an older capture', () => {
+    render(
+      <VerdictControl
+        {...props}
+        verdict="approve"
+        olderApproval={{ approvedVersion: 2, captureVersion: 3 }}
+      />,
+    );
+    const menu = screen.getByRole('button', { name: 'Verdict options' });
+    expect(menu).toHaveAttribute('title', 'Approved v2, needs v3');
+    expect(menu).not.toHaveClass('bg-github-accent');
+  });
 });

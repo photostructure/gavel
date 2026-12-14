@@ -62,6 +62,8 @@ export function useReviewApproval(url: string | null) {
     const approval = { ...served.current.approval };
     if (verdict === 'clear') delete approval.verdict;
     else approval.verdict = verdict;
+    // As the server does, an approval records the capture it approves.
+    if (verdict === 'approve') approval.approvedVersion = approval.captureVersion;
     keptId.current = requestId.current;
     served.current = { url: served.current.url, approval };
     setState(served.current);

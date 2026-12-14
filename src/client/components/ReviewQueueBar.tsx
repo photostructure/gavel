@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { ReviewApproval, ReviewWithdrawal } from '../../types/conversation';
 import type { DiffSelection } from '../../types/diff';
 import { diffSelectionsEqual, getDiffSelectionKey } from '../../utils/diffSelection';
-import { needsVerdict } from '../utils/verdict';
+import { approvalOutdated, needsVerdict } from '../utils/verdict';
 
 import { HeaderMenu, headerButtonClasses } from './HeaderMenu';
 import { describeVerdict } from './VerdictControl';
@@ -18,8 +18,14 @@ export interface ApprovalRequest {
   withdrawal?: ReviewWithdrawal;
 }
 
-const approvalLabel = ({ verdict }: ReviewApproval) =>
-  describeVerdict(verdict) ?? 'Needs a verdict';
+// An approval of an earlier capture counts as no verdict: the current capture needs one.
+const currentVerdict = (approval: ReviewApproval) =>
+  approvalOutdated(approval) ? undefined : approval.verdict;
+
+const approvalLabel = (approval: ReviewApproval) =>
+  approvalOutdated(approval)
+    ? `Approved v${approval.approvedVersion}, needs v${approval.captureVersion}`
+    : (describeVerdict(approval.verdict) ?? 'Needs a verdict');
 
 // A withdrawal shows even on a --no-lgtm server, where verdicts do not.
 const stateLabel = (review: ApprovalRequest, approvals: boolean) =>
@@ -31,14 +37,14 @@ const tabClasses =
 // Each verdict's color, the same hue as its chosen button in VerdictControl. A review with a
 // verdict also gets a light tint in that color, so the untinted tabs and menu items are the
 // ones left to review.
-const verdictColor = ({ verdict }: ReviewApproval) =>
-  verdict === 'reject'
+const verdictColor = (approval: ReviewApproval) =>
+  currentVerdict(approval) === 'reject'
     ? {
         text: 'text-verdict-reject',
         topBorder: 'border-t-verdict-reject',
         tint: 'bg-verdict-reject/15 hover:bg-verdict-reject/25',
       }
-    : verdict === 'approve'
+    : currentVerdict(approval) === 'approve'
       ? {
           text: 'text-github-accent',
           topBorder: 'border-t-github-accent',
@@ -66,8 +72,14 @@ const stateColor = (review: ApprovalRequest, approvals: boolean) =>
 const openTabClasses = (review: ApprovalRequest, approvals: boolean) =>
   `border-github-border border-t-2 ${stateColor(review, approvals)?.topBorder ?? 'border-t-github-accent'} border-b-github-bg-secondary bg-github-bg-secondary font-semibold text-github-text-primary`;
 
-const verdictKind = ({ approval: { verdict }, withdrawal }: ApprovalRequest) =>
-  withdrawal ? 'withdrawn' : verdict === 'approve' ? 'approved' : (verdict ?? 'needs-verdict');
+const verdictKind = ({ approval, withdrawal }: ApprovalRequest) => {
+  const verdict = currentVerdict(approval);
+  return withdrawal
+    ? 'withdrawn'
+    : verdict === 'approve'
+      ? 'approved'
+      : (verdict ?? 'needs-verdict');
+};
 
 const VERDICT_SEGMENTS = [
   ['approved', 'bg-github-accent', (count: number) => `${count} approved`],
@@ -83,6 +95,7 @@ const VERDICT_SEGMENTS = [
 function ApprovalMark({ review }: { review: ApprovalRequest }) {
   const { approval } = review;
   const { text } = verdictColor(approval);
+  const verdict = currentVerdict(approval);
   return review.withdrawal ? (
     <X
       size={12}
@@ -90,14 +103,14 @@ function ApprovalMark({ review }: { review: ApprovalRequest }) {
       data-withdrawn
       className={`verdict-mark shrink-0 ${WITHDRAWN_COLOR.text}`}
     />
-  ) : approval.verdict === 'reject' ? (
+  ) : verdict === 'reject' ? (
     <X
       size={12}
       aria-hidden="true"
       data-verdict="reject"
       className={`verdict-mark shrink-0 ${text}`}
     />
-  ) : approval.verdict === 'approve' ? (
+  ) : verdict === 'approve' ? (
     <Check size={12} aria-hidden="true" className={`verdict-mark shrink-0 ${text}`} />
   ) : (
     <Circle size={10} aria-hidden="true" className={`verdict-mark shrink-0 ${text}`} />
