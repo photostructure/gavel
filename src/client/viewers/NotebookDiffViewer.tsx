@@ -624,7 +624,7 @@ const getMarkdownComponents = (syntaxTheme?: DiffViewerBodyProps['syntaxTheme'])
   ),
   li: ({ children }: { children?: React.ReactNode }) => <li>{children}</li>,
   blockquote: ({ children }: { children?: React.ReactNode }) => (
-    <blockquote className="border-l-4 border-github-border pl-4 text-github-text-muted italic">
+    <blockquote className="border-l-4 border-github-border pl-4 pr-2 py-1 rounded-r bg-github-text-primary/[6%]">
       {children}
     </blockquote>
   ),

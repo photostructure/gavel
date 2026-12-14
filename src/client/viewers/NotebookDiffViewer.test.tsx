@@ -148,6 +148,26 @@ describe('NotebookDiffViewer', () => {
     expect(rel).not.toHaveAttribute('target');
   });
 
+  // Muted italic text measured under 4.5:1 on the cell background, so quotes keep the body text
+  // color and stand out by a tint of it, as comment quotes do.
+  it('renders blockquotes in markdown cells in the body text color on a tint', async () => {
+    const quoteNotebook = JSON.stringify({
+      cells: [{ cell_type: 'markdown', source: ['> quoted line\n'], metadata: {} }],
+      metadata: {},
+      nbformat: 4,
+      nbformat_minor: 5,
+    });
+    (global.fetch as any).mockResolvedValue({ ok: true, text: async () => quoteNotebook });
+
+    renderViewer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Full Preview' }));
+
+    const blockquote = (await screen.findByText('quoted line')).closest('blockquote');
+    expect(blockquote).toHaveClass('bg-github-text-primary/[6%]');
+    expect(blockquote).not.toHaveClass('italic');
+    expect(blockquote?.className).not.toMatch(/\btext-github-text-/);
+  });
+
   // A native fragment navigation adds a history entry, after which the verdict toast cannot close
   // the page; rendered cells give their headings no IDs to scroll to anyway.
   it('follows no same-page fragment link, so it adds no history entry', async () => {

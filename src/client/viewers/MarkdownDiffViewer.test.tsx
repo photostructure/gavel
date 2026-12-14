@@ -601,6 +601,20 @@ describe('MarkdownFullPreview integration', () => {
     expect(screen.queryByText('Key')).not.toBeInTheDocument();
   });
 
+  // Muted italic text measured 4.12:1 on the preview background, under 4.5:1, so quotes keep the
+  // body text color and stand out by a tint of it, as comment quotes do.
+  it('renders blockquotes in the body text color on a tint', async () => {
+    (global.fetch as any).mockResolvedValue({ ok: true, text: async () => '> quoted line\n' });
+
+    renderViewer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Full Preview' }));
+
+    const blockquote = (await screen.findByText('quoted line')).closest('blockquote');
+    expect(blockquote).toHaveClass('bg-github-text-primary/[6%]');
+    expect(blockquote).not.toHaveClass('italic');
+    expect(blockquote?.className).not.toMatch(/\btext-github-text-/);
+  });
+
   it('renders a frontmatter table above the body when frontmatter is present', async () => {
     (global.fetch as any).mockResolvedValue({
       ok: true,
