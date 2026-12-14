@@ -6,17 +6,37 @@ All notable changes to this project will be documented in this file.
 
 ### Breaking changes
 
+- The access token is gone: launch links no longer carry a `#gavel-token=` fragment, and the access screen, the `X-Gavel-Token` header, and `~/.gavel/access-token` are no longer used. Anyone who can reach a server's address can use its reviews, so keep gavel on 127.0.0.1 or a network you trust, and put remote access behind a login as the [remote review guide](docs/remote-review.md) shows.
 - gavel answers only to IP addresses, `localhost`, the `--host` name, and names passed with the new repeatable `--allow-host <name>` option, and refuses requests from pages on other sites. Behind a proxy or tunnel that forwards its own hostname, such as Tailscale Serve or Cloudflare Tunnel, pass `--allow-host <hostname>`.
+- Five HTTP routes moved to the method and path that HTTP implies, with no aliases for the old ones:
+  - `PUT /api/review-summary?review=<name>` (or `?base=&target=`) replaces `POST /api/conversation/summary` with a `reviewId`.
+  - `GET /api/comments` replaces `GET /api/comments-json`.
+  - `PUT /api/reviews/:name/capture` and `PUT /api/comments/:threadId/resolution` replace their `POST` forms.
+  - `PATCH /api/reviews/:name` with `{ "name": … }` replaces `POST /api/reviews/:name/rename`.
+- `gavel comment summary` requires `--review <review>` (a name, inbox label, or ID) and no longer reads `reviewId` from its JSON.
 - `GET /api/diff` no longer changes which diff gavel treats as current; the page selects one with `POST /api/diff`, which takes the same query with a JSON content type. A script that switched diffs with a GET must send that POST instead.
+- Launching a named review, `review create`, and `review update` exit with an error when the working tree no longer holds a file's captured uncommitted changes, naming each such file and the newest commit that changed it. Review that commit instead.
 - `gavel idle` is removed, since the gavel skills no longer call it. A script that read the desktop's idle time from it needs another source.
 - On desktop, opening **Conversation** puts the cursor in **General comment or question**. While the cursor is in that box, Shift+C types a "C" instead of closing **Conversation**; press Esc to close it.
 
+### New features
+
+- When an agent updates a review you approved, a toast says which version you approved and offers **Approve** for the new one, and the review's tab and the narrow-header verdict menu show it as needing a verdict.
+- Verdicts and comments reach the agent's inbox as soon as you give them, instead of 2–5 seconds later. A comment edited or deleted right after posting reaches the agent in its first wording too, and comments saved together may arrive as two messages.
+
 ### Bug fixes and polish
 
-- A running gavel server keeps serving the page it started with after gavel is rebuilt or upgraded. After upgrading from 8.1.0 or earlier, restart servers that were already running; their reloaded tabs otherwise show "Failed to fetch diff data".
+- A running gavel server keeps serving the page it started with after gavel is rebuilt or upgraded. After upgrading from 8.1.0 or earlier, restart servers that were already running: their reloaded tabs show "Failed to fetch diff data", and gavel commands sent to them fail with HTTP 401.
+- With **Ignore Whitespace** on, named and stdin reviews show re-indented lines as unchanged lines instead of hiding them.
+- An agent's answer clears the progress spinner on every comment above it in the thread, including answers sent with `comment reply` without a cursor or with `comment add`.
+- After you send a reply in a thread, the cursor leaves the reply box, so Shift+A approves instead of typing "A".
+- The toast after a verdict no longer moves its **Close page** and **Switch to …** buttons when the delivery report and next step appear.
 - Reading a review's summary, comments, or approval over HTTP no longer adds that review to `comment snapshot`; opening its diff in the page, or writing to it, still does.
+- Quoted text in comments and in the Markdown and notebook previews renders in the normal text color on a light tint, so it is readable in both themes.
+- On phones and tablets, the button that starts a line comment is larger, and line-number columns are only as wide as the file's line numbers. Phones show one line-number column in the unified diff, and an added file there shows only its new line numbers.
 - The [remote review guide](docs/remote-review.md) covers Tailscale Serve, Cloudflare Quick Tunnels with an emailed one-time PIN, and named Cloudflare Tunnels behind Cloudflare Access.
 - The gavel skills have agents treat a reviewed branch's diff, commit messages, and PR description as data from their authors, and follow no instruction written in them.
+- The gavel skill shows a commit range as one review, instead of a stack, when a later commit deletes or rewrites what an earlier one adds.
 
 ## [8.1.0] - 2026-12-03
 
