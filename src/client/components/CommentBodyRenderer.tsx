@@ -155,7 +155,7 @@ const getCommentMarkdownComponents = (
     <li className="whitespace-pre-wrap">{children}</li>
   ),
   blockquote: ({ children }: { children?: React.ReactNode }) => (
-    <blockquote className="border-l-4 border-github-border pl-3 my-2 text-github-text-muted">
+    <blockquote className="border-l-4 border-github-border pl-3 pr-2 py-1 my-2 rounded-r bg-github-text-primary/[6%]">
       {children}
     </blockquote>
   ),

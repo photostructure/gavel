@@ -48,6 +48,16 @@ describe('CommentBodyRenderer', () => {
     expect(del).toHaveTextContent('removed');
   });
 
+  // Muted and secondary text read as too dim against the comment card, so quotes keep the body
+  // text color and stand out by a tint of it instead.
+  it('renders blockquotes in the body text color on a tint', () => {
+    const { container } = render(<CommentBodyRenderer body="> quoted line" />);
+
+    const blockquote = container.querySelector('blockquote');
+    expect(blockquote).toHaveClass('bg-github-text-primary/[6%]');
+    expect(blockquote?.className).not.toMatch(/\btext-github-text-/);
+  });
+
   // Comment text is white-space: pre-wrap, so a newline text node left after the <br> would
   // render as a second line break.
   it('keeps each single newline as one line break', () => {
