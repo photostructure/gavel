@@ -1,0 +1,19 @@
+# Snyk (https://snyk.io) policy file, patches or ignores known vulnerabilities.
+version: v1.25.1
+# ignores vulnerabilities until expiry date; change duration by modifying expiry date
+ignore:
+  SNYK-JS-DIFF-24169313:
+    - '*':
+        reason: >-
+          gavel calls only diffWords, diffWordsWithSpace, diffLines and
+          diffArrays, never applyPatches
+        expires: 2027-01-31T00:00:00.000Z
+        created: 2026-12-14T22:34:59.432Z
+  SNYK-JS-PICOMATCH-23050693:
+    - '*':
+        reason: >-
+          only lets a newline-named file under an ignored directory trigger one
+          extra diff refresh
+        expires: 2027-01-31T00:00:00.000Z
+        created: 2026-12-14T22:35:02.534Z
+patch: {}
