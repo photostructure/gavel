@@ -187,7 +187,9 @@ describe('captured whitespace presentation', () => {
 
   it('passes through a run too long to spread into one call', () => {
     // V8 throws a RangeError when about 125,000 values are spread into one call.
-    const original = chunk(Array.from({ length: 150_000 }, (_, index) => added(`a${index}`, index)));
+    const original = chunk(
+      Array.from({ length: 150_000 }, (_, index) => added(`a${index}`, index)),
+    );
     expect(hideWhitespaceChanges([original], [])[0]).toBe(original);
   });
 });
