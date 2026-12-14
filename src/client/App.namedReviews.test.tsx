@@ -2014,7 +2014,7 @@ describe('after a verdict', () => {
     expect(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' })).toHaveClass(
       /verdict-pulse-/,
     );
-    await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
+    await act(async () => await vi.advanceTimersByTimeAsync(20_000));
     expect(window.location.search).toBe('?review=task-a');
     const entries = window.history.length;
     fireEvent.click(within(nextStep()).getByRole('button', { name: 'Switch to task-b' }));
@@ -2137,7 +2137,7 @@ describe('after a verdict', () => {
     await waitFor(() => expect(window.location.search).toBe('?review=task-a'));
     await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
     expect(screen.queryByRole('dialog', { name: 'Next step' })).not.toBeInTheDocument();
-    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    await act(async () => await vi.advanceTimersByTimeAsync(10_000));
     expect(close).not.toHaveBeenCalled();
   });
 
@@ -2155,7 +2155,7 @@ describe('after a verdict', () => {
       expect.objectContaining({ method: 'POST', body: expect.stringContaining('"reject"') }),
     );
     expect(verdictButton('Reject')).toHaveAttribute('aria-pressed', 'true');
-    await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
+    await act(async () => await vi.advanceTimersByTimeAsync(20_000));
     expect(close).not.toHaveBeenCalled();
     expect(within(nextStep()).queryByRole('button', { name: 'Close tab' })).toBeNull();
   });
@@ -2177,7 +2177,7 @@ describe('after a verdict', () => {
       await waitFor(() => expect(verdictButton(verdict)).toBeEnabled());
       fireEvent.click(verdictButton(verdict));
       await waitFor(() => expect(nextStep()).toHaveTextContent('All 2 reviews have a verdict.'));
-      await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
+      await act(async () => await vi.advanceTimersByTimeAsync(20_000));
       expect(close).not.toHaveBeenCalled();
       expect(copyTextToClipboard).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Copy resume prompt' }));
@@ -2232,7 +2232,7 @@ describe('after a verdict', () => {
     );
     await user.keyboard('{Enter}');
     expect(within(nextStep()).getByRole('button', { name: 'Closing…' })).toHaveFocus();
-    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+    await act(async () => await vi.advanceTimersByTimeAsync(5_000));
     expect(close).not.toHaveBeenCalled();
     await act(async () => answer());
     await waitFor(() => expect(close).toHaveBeenCalledOnce());
@@ -2313,7 +2313,7 @@ describe('after a verdict', () => {
     );
     await user.keyboard('{Enter}');
     expect(within(nextStep()).getByRole('button', { name: 'Switching to task-b' })).toHaveFocus();
-    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+    await act(async () => await vi.advanceTimersByTimeAsync(5_000));
     expect(window.location.search).toBe('?review=task-a');
     await act(async () => answer());
     await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
@@ -2475,12 +2475,12 @@ describe('after a verdict', () => {
     await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
     fireEvent.click(verdictButton('Approve'));
     await waitFor(() => expect(nextStep()).toHaveTextContent('Sending to the agent…'));
-    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)));
+    await act(async () => await vi.advanceTimersByTimeAsync(2_000));
     state.inbox = { status: 'failed', at: '2026-11-11T17:00:00.000Z', error: 'connect ENOENT' };
     await act(async () => {
       await watch.inboxChanged?.();
     });
-    await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
+    await act(async () => await vi.advanceTimersByTimeAsync(20_000));
     fireEvent.click(screen.getByRole('button', { name: 'Copy resume prompt' }));
     await waitFor(() =>
       expect(nextStep()).toHaveTextContent(

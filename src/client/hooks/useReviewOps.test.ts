@@ -107,7 +107,7 @@ describe('useReviewOps', () => {
     );
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
-    await act(async () => void (await result.current.enqueue(add('mine')).answer));
+    await act(async () => await result.current.enqueue(add('mine')).answer);
 
     const post = vi
       .mocked(fetch)
@@ -127,7 +127,7 @@ describe('useReviewOps', () => {
       const { result } = mount();
       await waitFor(() => expect(result.current.loaded).toBe(true));
 
-      await act(async () => void (await result.current.enqueue(add('mine')).answer));
+      await act(async () => await result.current.enqueue(add('mine')).answer);
 
       expect(sent.flat().map(({ id }) => id)).toEqual([expect.any(String)]);
     } finally {
@@ -202,7 +202,7 @@ describe('useReviewOps', () => {
       reading = result.current.refresh();
     });
 
-    await act(async () => void (await result.current.enqueue(add('mine')).sent));
+    await act(async () => await result.current.enqueue(add('mine')).sent);
     await act(async () => {
       lateRead.resolve({ status: 200, version: 2, threads: [thread('agent')] });
       await reading;
@@ -224,7 +224,7 @@ describe('useReviewOps', () => {
     });
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(1));
 
-    await act(async () => void (await result.current.enqueue(add('mine')).sent));
+    await act(async () => await result.current.enqueue(add('mine')).sent);
     expect(stored()).toEqual([]);
     await act(async () => {
       lateRead.resolve({ status: 200, version: 1, threads: [] });
@@ -367,19 +367,19 @@ describe('useReviewOps', () => {
     });
     const { result } = mount();
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    await act(async () => void (await result.current.enqueue(add('refused')).sent));
+    await act(async () => await result.current.enqueue(add('refused')).sent);
     expect(result.current.alert).toContain('Stale capture');
 
     // Another tab's change waits in storage after a failed send, and an automatic retry sends it.
     const otherTab = mount();
     await waitFor(() => expect(otherTab.result.current.loaded).toBe(true));
     answers['/api/review-ops']!.push({ status: 503, version: 1, threads: [] });
-    await act(async () => void (await otherTab.result.current.enqueue(add('other')).sent));
+    await act(async () => await otherTab.result.current.enqueue(add('other')).sent);
     await act(() => result.current.retry());
     expect(stored()).toEqual([]);
     expect(result.current.alert).toContain('Stale capture');
 
-    await act(async () => void (await result.current.enqueue(add('next')).sent));
+    await act(async () => await result.current.enqueue(add('next')).sent);
     expect(result.current.alert).toBeNull();
   });
 
@@ -390,7 +390,7 @@ describe('useReviewOps', () => {
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(result.current.unsaved).toBeNull();
 
-    await act(async () => void (await result.current.enqueue(add('waiting')).sent));
+    await act(async () => await result.current.enqueue(add('waiting')).sent);
 
     // The mocked 503 carries no status text.
     expect(result.current.unsaved).toEqual({ count: 1, failure: '503 ' });
@@ -404,7 +404,7 @@ describe('useReviewOps', () => {
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect([...result.current.unsent]).toEqual([]);
 
-    await act(async () => void (await result.current.enqueue(add('waiting')).sent));
+    await act(async () => await result.current.enqueue(add('waiting')).sent);
 
     expect([...result.current.unsent]).toEqual(['waiting']);
   });
@@ -414,7 +414,7 @@ describe('useReviewOps', () => {
     answers['/api/review-ops']!.push({ status: 503, version: 1, threads: [] });
     const { result } = mount();
     await waitFor(() => expect(result.current.loaded).toBe(true));
-    await act(async () => void (await result.current.enqueue(add('waiting')).sent));
+    await act(async () => await result.current.enqueue(add('waiting')).sent);
     const reads = vi
       .mocked(fetch)
       .mock.calls.filter(([input]) => String(input).startsWith('/api/comments?')).length;

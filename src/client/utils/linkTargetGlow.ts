@@ -41,7 +41,7 @@ export function glowLinkTarget(element: HTMLElement, scrolling: HTMLElement | nu
   generations.set(element, generation);
   element.classList.remove(GLOW_CLASS, FADE_CLASS);
   // Reading layout between removing and adding the class restarts the animation.
-  void element.offsetWidth;
+  element.getBoundingClientRect();
   element.classList.add(GLOW_CLASS);
   if (scrolling) {
     whenScrollEnds(scrolling, () => {
