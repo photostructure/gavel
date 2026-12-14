@@ -328,6 +328,13 @@ describe('verdict follow-up notice', () => {
     expect(screen.getByTestId('verdict-toast-next')).not.toHaveClass('mt-2');
   });
 
+  // The delivery report and the next step arrive after the toast opens. Room for the title and
+  // both lines from the start keeps them from pushing the buttons down under the pointer.
+  it('holds room for three lines of message from the start', () => {
+    render(notice({ step: { kind: 'close', reviews: 1, closable: true }, saving: true }));
+    expect(screen.getByTestId('verdict-toast-detail')).toHaveClass('min-h-[calc(3lh+1rem)]');
+  });
+
   it('shows no next step line while the verdict is being sent', () => {
     render(
       notice({

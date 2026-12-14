@@ -164,12 +164,14 @@ export function VerdictFollowUpNotice({
           </span>
           {/* A live region, so a delivery report that changes after the toast opens is read out.
               The spaces between its lines keep the words apart in its text, which also describes
-              the dialog. */}
+              the dialog. It holds room for the title, the delivery report, and the next step, with
+              8px between each, from the start: the report and the next step arrive later, and
+              would otherwise push the buttons down under the reviewer's pointer. */}
           <div
             id={detailId}
             data-testid="verdict-toast-detail"
             aria-live="polite"
-            className="col-start-2 row-start-1 min-w-0"
+            className="col-start-2 row-start-1 min-h-[calc(3lh+1rem)] min-w-0"
           >
             {verdict && <div className={toastTitleClasses}>{describeVerdict(verdict)}</div>}{' '}
             {/* Dimmed: it is status, and the header's robot just above shows the same state; the
