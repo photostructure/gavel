@@ -75,6 +75,9 @@ export function CommentForm({
 
     if (!body.trim()) return;
 
+    // A sent reply box stays on the page; leaving it lets Shift+A approve instead of typing "A".
+    // Blur before the box is disabled: happy-dom ignores blur() on a disabled element.
+    if (compact) textareaRef.current?.blur();
     setIsSubmitting(true);
     try {
       await onSubmit(body.trim());

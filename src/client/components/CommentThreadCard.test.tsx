@@ -1007,6 +1007,21 @@ describe('thread disclosure and replies', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  // Shift+A right after a reply approves instead of typing "A" into the emptied box.
+  it('leaves the reply box after sending with Ctrl+Enter', async () => {
+    const user = userEvent.setup();
+    const onReplyToThread = vi.fn().mockResolvedValue(undefined);
+    renderThread({ thread: agentAnswered, onReplyToThread });
+
+    const reply = screen.getByPlaceholderText('Write a reply...');
+    await user.type(reply, 'A new reply');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+
+    expect(onReplyToThread).toHaveBeenCalledWith('thread-1', 'A new reply');
+    expect(reply).toHaveValue('');
+    expect(reply).not.toHaveFocus();
+  });
+
   // Escape leaves the empty box, so page keys and the Conversation panel's Escape work again.
   it('forgets an emptied reply draft on Escape and leaves the empty box', async () => {
     const user = userEvent.setup();
