@@ -2464,7 +2464,7 @@ describe('after a verdict', () => {
     });
   });
 
-  // The send settles 2 seconds after the verdict, so the failure arrives after the toast shows.
+  // The send settles after the verdict, so the failure arrives after the toast shows.
   it('offers the resume prompt when the last verdict did not reach the agent', async () => {
     const state = fixture();
     state.showReviewB = false;
