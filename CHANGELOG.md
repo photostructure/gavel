@@ -2,7 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased (major)]
+## [Unreleased]
+
+## [9.0.0] - 2026-12-15
 
 ### Breaking changes
 
@@ -1677,6 +1679,7 @@ All notable changes to this project will be documented in this file.
 
 - First stable release 🌱
 
+[9.0.0]: https://github.com/photostructure/gavel/releases/tag/v9.0.0
 [8.1.0]: https://github.com/photostructure/gavel/releases/tag/v8.1.0
 [8.0.0]: https://github.com/photostructure/gavel/releases/tag/v8.0.0
 [7.0.0]: https://github.com/photostructure/gavel/releases/tag/v7.0.0
