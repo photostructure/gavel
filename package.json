@@ -124,5 +124,5 @@
   "engines": {
     "node": ">=22.14.0"
   },
-  "packageManager": "pnpm@11.6.0"
+  "packageManager": "pnpm@12.25.1"
 }
