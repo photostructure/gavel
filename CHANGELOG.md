@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
 ### Bug fixes and polish
 
 - A running gavel server keeps serving the page it started with after gavel is rebuilt or upgraded. After upgrading from 8.1.0 or earlier, restart servers that were already running: their reloaded tabs show "Failed to fetch diff data", and gavel commands sent to them fail with HTTP 401.
+- The gavel server no longer stops when a named review's repository or worktree is deleted while the server is running and its page is reloaded.
 - With **Ignore Whitespace** on, named and stdin reviews show re-indented lines as unchanged lines instead of hiding them.
 - An agent's answer clears the progress spinner on every comment above it in the thread, including answers sent with `comment reply` without a cursor or with `comment add`.
 - After you send a reply in a thread, the cursor leaves the reply box, so Shift+A approves instead of typing "A".
