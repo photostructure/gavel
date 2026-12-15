@@ -111,6 +111,11 @@ async function runGit(
       encoding: 'buffer',
       maxBuffer: MAX_CAPTURE_BYTES + 1,
     });
+    // A git that exits before reading all its input, as one run outside a repository does,
+    // fails the write with EPIPE; its exit status already rejects `command`.
+    command.child.stdin?.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EPIPE') throw error;
+    });
     command.child.stdin?.end(input);
     const result = await command;
     return { output: result.stdout, code: 0 };
@@ -649,14 +654,15 @@ export async function capturedFileContent(
 /** The blobs among `blobs` that the repository does not have. */
 async function missingBlobs(repositoryRoot: string, blobs: string[]): Promise<Set<string>> {
   if (blobs.length === 0) return new Set();
-  const request = execFileAsync(
-    'git',
-    [...GIT_OPTIONS, 'cat-file', '--batch-check=%(objectname)'],
-    { cwd: repositoryRoot, env: gitEnvironment(repositoryRoot), encoding: 'utf8' },
+  const { output } = await runGit(
+    repositoryRoot,
+    ['cat-file', '--batch-check=%(objectname)'],
+    [],
+    undefined,
+    `${blobs.join('\n')}\n`,
   );
-  request.child.stdin?.end(`${blobs.join('\n')}\n`);
   // One line per request, in order: the full ID, or the request followed by "missing".
-  const answers = (await request).stdout.split('\n');
+  const answers = decodeOutput(output).split('\n');
   return new Set(blobs.filter((_blob, index) => !/^[\da-f]+$/.test(answers[index] ?? '')));
 }
 

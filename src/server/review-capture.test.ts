@@ -802,6 +802,36 @@ describe('read-only working tree captures', () => {
       }
     });
 
+    it('rejects with the git error when the capture repository is not a Git repository', async () => {
+      // CI's release run failed on an uncaught EPIPE: git exits at once outside a repository,
+      // and writing the paths to its stdin failed. Smaller input can fit in the stdin socket's
+      // buffers (208 KiB each way by default on Linux) before git exits; 15,000 files send
+      // about 600 KiB of blob IDs and more of paths, so the write fails every time.
+      const notRepository = mkdtempSync(join(tmpdir(), 'gavel-capture-not-a-repo-'));
+      try {
+        const paths = Array.from({ length: 15_000 }, (_, index) => `f${index}`);
+        const patch = paths
+          .map((path, index) =>
+            [
+              `diff --git a/${path} b/${path}`,
+              `index ${index.toString(16).padStart(40, '1')}..${'2'.repeat(40)} 100644`,
+              `--- a/${path}`,
+              `+++ b/${path}`,
+              '@@ -1 +1 @@',
+              '-one',
+              '+ONE',
+              '',
+            ].join('\n'),
+          )
+          .join('');
+        const foreign = capturePatch(patch, { repositoryRoot: notRepository, baseCommit: BASE });
+        await expect(staleCaptureFiles(foreign)).rejects.toThrow('not a git repository');
+        await expect(pathsWithoutContext(foreign)).rejects.toThrow('not a git repository');
+      } finally {
+        rmSync(notRepository, { recursive: true, force: true });
+      }
+    });
+
     it('checks patches without a/ and b/ prefixes, whatever apply.whitespace says', async () => {
       mkdirSync(join(root, 'dir'));
       writeFileSync(join(root, 'dir', 'c.txt'), numbered('c'));
