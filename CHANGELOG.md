@@ -2,7 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [Unreleased (minor)]
+
+### New features
+
+- When Claude Code desktop launched the review, **About** has an **Open session in Claude** link that switches the Claude desktop app to that agent session. It works only on the machine running the app.
 
 ## [9.0.0] - 2026-12-15
 
