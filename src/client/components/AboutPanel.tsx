@@ -1,4 +1,4 @@
-import { BookOpen, Keyboard, ScrollText, X } from 'lucide-react';
+import { BookOpen, Keyboard, MessageSquare, ScrollText, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useHotkeysContext } from 'react-hotkeys-hook';
 
@@ -165,6 +165,28 @@ export function AboutPanel({
         </div>
         {/* What you open from About comes before the reference details below it. */}
         <ul aria-label="Gavel links" className="-mx-2 mb-5 border-b border-github-border pb-4">
+          {context?.claudeDesktopSessionId && (
+            <li>
+              {/* Claude desktop's own scheme: the browser hands it to the app on this device. Loading
+                  it in the page would count as leaving, and a review without a verdict would ask
+                  first; an iframe hands it over without leaving. */}
+              <a
+                href={`claude://code/continue?session=${encodeURIComponent(context.claudeDesktopSessionId)}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  const launcher = document.createElement('iframe');
+                  launcher.hidden = true;
+                  launcher.src = event.currentTarget.href;
+                  event.currentTarget.after(launcher);
+                }}
+                className={linkRow}
+              >
+                <MessageSquare size={16} aria-hidden="true" className={linkIcon} />
+                Open session in Claude
+                <span className={linkHint}>Claude desktop</span>
+              </a>
+            </li>
+          )}
           <li>
             <button
               type="button"

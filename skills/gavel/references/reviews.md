@@ -102,6 +102,10 @@ Codex, its rollout. Override wrong or missing values with `--agent` and
 the Codex session index, read again on each page load so renames show; pass
 `--agent-session-name` only to replace it. When that file is missing or a record
 has changed shape, About shows the name as "failed to parse" with the cause.
+When Claude Code desktop launched gavel, About also links to the session in the
+Claude desktop app. An `--agent` or `--agent-session-id` that differs from the
+detected value drops that link, since the app's own session ID comes from the
+environment. The link opens only in a browser on the machine running that app.
 Reused servers retain the launching session's identity.
 
 ## Rename, withdraw, delete, or reopen a review

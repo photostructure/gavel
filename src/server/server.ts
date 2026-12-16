@@ -139,6 +139,7 @@ export interface ServerOptions {
   /** Reads the launching session's current name, which can change while the server runs. */
   readAgentSessionName?: () => Promise<string | undefined>;
   agentSessionId?: string;
+  claudeDesktopSessionId?: string;
   /** The launching Claude Code session's inbox: human review activity is sent there. */
   inbox?: InboxTarget;
 }
@@ -411,6 +412,9 @@ export async function startServer(options: ServerOptions): Promise<{
     hostname: hostname(),
     ...(options.agent ? { agent: options.agent } : {}),
     ...(options.agentSessionId ? { agentSessionId: options.agentSessionId } : {}),
+    ...(options.claudeDesktopSessionId
+      ? { claudeDesktopSessionId: options.claudeDesktopSessionId }
+      : {}),
   };
   // The name comes from files the agent hosts do not document; About shows a failed read.
   async function currentReviewContext(): Promise<ReviewContext> {

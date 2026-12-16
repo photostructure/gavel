@@ -7,6 +7,8 @@ import { createInterface } from 'node:readline';
 export interface AgentSession {
   agent?: string;
   agentSessionId?: string;
+  /** The Claude desktop app's `local_…` ID for the session, which its deep links take. */
+  claudeDesktopSessionId?: string;
 }
 
 const CLAUDE_CODE_ENTRYPOINTS: Record<string, string> = {
@@ -38,6 +40,8 @@ function toNotBlank(value: string | undefined): string | undefined {
  * Claude Code keeps an inherited CLAUDE_CODE_ENTRYPOINT, so a session started
  * from another session's shell (such as `claude -p` run by a desktop session)
  * reports the outer host and must pass --agent itself.
+ * Claude desktop also exports its own ID for the session as CLAUDE_CODE_HOST_SESSION_ID,
+ * which is kept only when the entrypoint is claude-desktop.
  * Blank variables count as unset. The agent is left unset, never guessed, when
  * the host's variables do not name it.
  */
@@ -45,11 +49,14 @@ export async function detectAgentSession(env: NodeJS.ProcessEnv): Promise<AgentS
   const claudeSession = toNotBlank(env.CLAUDE_CODE_SESSION_ID);
   const entrypoint = toNotBlank(env.CLAUDE_CODE_ENTRYPOINT);
   if (claudeSession !== undefined || entrypoint !== undefined) {
+    const desktopSession =
+      entrypoint === 'claude-desktop' ? toNotBlank(env.CLAUDE_CODE_HOST_SESSION_ID) : undefined;
     return {
       ...(entrypoint === undefined
         ? {}
         : { agent: CLAUDE_CODE_ENTRYPOINTS[entrypoint] ?? `Claude Code (${entrypoint})` }),
       ...(claudeSession === undefined ? {} : { agentSessionId: claudeSession }),
+      ...(desktopSession === undefined ? {} : { claudeDesktopSessionId: desktopSession }),
     };
   }
   const codexThread = toNotBlank(env.CODEX_THREAD_ID);

@@ -255,6 +255,7 @@ const definitions: Record<string, Schema> = {
       agentSessionName: string,
       agentSessionNameError: string,
       agentSessionId: string,
+      claudeDesktopSessionId: string,
     },
     ['source', 'workingDirectory', 'hostname'],
   ),

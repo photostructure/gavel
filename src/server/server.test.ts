@@ -1269,6 +1269,7 @@ describe('Server Integration Tests', () => {
         agent: 'Claude Code desktop',
         readAgentSessionName: () => Promise.resolve('Add agent session to About'),
         agentSessionId: '823b3140-526b-4b91-82b1-920d0b66d08f',
+        claudeDesktopSessionId: 'local_6601ccd3-5232-4e28-b352-c2912fffe331',
       });
       servers.push(result.server);
       const response = await fetch(`http://localhost:${result.port}/api/diff`);
@@ -1277,6 +1278,7 @@ describe('Server Integration Tests', () => {
         agent: 'Claude Code desktop',
         agentSessionName: 'Add agent session to About',
         agentSessionId: '823b3140-526b-4b91-82b1-920d0b66d08f',
+        claudeDesktopSessionId: 'local_6601ccd3-5232-4e28-b352-c2912fffe331',
       });
     });
 

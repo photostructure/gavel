@@ -41,6 +41,30 @@ describe('detectAgentSession', () => {
     ).toEqual({ agent, agentSessionId: 'claude-session' });
   });
 
+  it('records the Claude desktop session that hosts a desktop session', async () => {
+    expect(
+      await detectAgentSession({
+        CLAUDE_CODE_ENTRYPOINT: 'claude-desktop',
+        CLAUDE_CODE_SESSION_ID: 'claude-session',
+        CLAUDE_CODE_HOST_SESSION_ID: 'local_6601ccd3-5232-4e28-b352-c2912fffe331',
+      }),
+    ).toEqual({
+      agent: 'Claude Code desktop',
+      agentSessionId: 'claude-session',
+      claudeDesktopSessionId: 'local_6601ccd3-5232-4e28-b352-c2912fffe331',
+    });
+  });
+
+  it('ignores a host session ID outside Claude desktop', async () => {
+    expect(
+      await detectAgentSession({
+        CLAUDE_CODE_ENTRYPOINT: 'claude-vscode',
+        CLAUDE_CODE_SESSION_ID: 'claude-session',
+        CLAUDE_CODE_HOST_SESSION_ID: 'vscode-host-session',
+      }),
+    ).toEqual({ agent: 'Claude Code VS Code', agentSessionId: 'claude-session' });
+  });
+
   it.each([
     { originator: 'Codex Desktop', agent: 'Codex desktop' },
     // codex 0.164.0 lists codex_cli_rs beside codex-tui and codex-cli

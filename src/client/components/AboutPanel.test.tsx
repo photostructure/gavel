@@ -228,6 +228,66 @@ describe('AboutPanel', () => {
     expect(links.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('opens the launching session in Claude desktop', () => {
+    render(
+      <AboutPanel
+        context={{
+          source: 'git',
+          workingDirectory: '/repo',
+          hostname: 'speedy',
+          claudeDesktopSessionId: 'local_6601ccd3-5232-4e28-b352-c2912fffe331',
+        }}
+        onClose={vi.fn()}
+        onShowShortcuts={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('link', { name: /Open session in Claude/ })).toHaveAttribute(
+      'href',
+      'claude://code/continue?session=local_6601ccd3-5232-4e28-b352-c2912fffe331',
+    );
+  });
+
+  // A claude:// navigation of the page fires beforeunload, and the unanswered-verdict warning
+  // would ask to leave; headless Chromium and Firefox 162 fire none for the same URL in an iframe.
+  it('hands the session link to Claude desktop through an iframe, without leaving the page', () => {
+    render(
+      <AboutPanel
+        context={{
+          source: 'git',
+          workingDirectory: '/repo',
+          hostname: 'speedy',
+          claudeDesktopSessionId: 'local_6601ccd3-5232-4e28-b352-c2912fffe331',
+        }}
+        onClose={vi.fn()}
+        onShowShortcuts={vi.fn()}
+      />,
+    );
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    screen.getByRole('link', { name: /Open session in Claude/ }).dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(document.querySelector('iframe')).toHaveAttribute(
+      'src',
+      'claude://code/continue?session=local_6601ccd3-5232-4e28-b352-c2912fffe331',
+    );
+  });
+
+  it('offers no session link when Claude desktop did not launch the review', () => {
+    render(
+      <AboutPanel
+        context={{
+          source: 'git',
+          workingDirectory: '/repo',
+          hostname: 'speedy',
+          agent: 'Claude Code terminal',
+          agentSessionId: '823b3140-526b-4b91-82b1-920d0b66d08f',
+        }}
+        onClose={vi.fn()}
+        onShowShortcuts={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: /Open session in Claude/ })).toBeNull();
+  });
+
   it('links to the introduction on photostructure.com', () => {
     renderPanel();
     const link = screen.getByRole('link', { name: /How gavel works/ });

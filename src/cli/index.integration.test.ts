@@ -555,6 +555,11 @@ describe('actual CLI launch protocol', () => {
     CLAUDE_CODE_ENTRYPOINT: 'cli',
     CLAUDE_CODE_SESSION_ID: 'environment-session',
   };
+  const desktopEnvironment = {
+    CLAUDE_CODE_ENTRYPOINT: 'claude-desktop',
+    CLAUDE_CODE_SESSION_ID: 'environment-session',
+    CLAUDE_CODE_HOST_SESSION_ID: 'local_6601ccd3-5232-4e28-b352-c2912fffe331',
+  };
   it.each([
     {
       label: 'a commit review',
@@ -605,6 +610,37 @@ describe('actual CLI launch protocol', () => {
         agentSessionId: 'session-1234',
       },
     },
+    {
+      label: 'Claude desktop, which also names its own session',
+      args: ['HEAD'],
+      environment: desktopEnvironment,
+      expected: {
+        agent: 'Claude Code desktop',
+        agentSessionName: 'Title from the transcript',
+        agentSessionId: 'environment-session',
+        claudeDesktopSessionId: 'local_6601ccd3-5232-4e28-b352-c2912fffe331',
+      },
+    },
+    {
+      // A nested `claude -p` inherits the desktop session's variables and passes --agent.
+      label: 'Claude desktop with an --agent override',
+      args: ['HEAD', '--agent', 'Claude Code (sdk-cli)'],
+      environment: desktopEnvironment,
+      expected: {
+        agent: 'Claude Code (sdk-cli)',
+        agentSessionName: 'Title from the transcript',
+        agentSessionId: 'environment-session',
+      },
+    },
+    {
+      label: 'Claude desktop with an --agent-session-id override',
+      args: ['HEAD', '--agent-session-id', 'session-1234'],
+      environment: desktopEnvironment,
+      expected: {
+        agent: 'Claude Code desktop',
+        agentSessionId: 'session-1234',
+      },
+    },
   ])(
     'reports the launching agent session for $label',
     async ({ args, environment, expected }) => {
@@ -630,6 +666,7 @@ describe('actual CLI launch protocol', () => {
         const diff = (await response.json()) as DiffResponse;
         expect(diff.reviewContext).toMatchObject(expected);
         expect(diff.reviewContext?.agentSessionName).toBe(expected.agentSessionName);
+        expect(diff.reviewContext?.claudeDesktopSessionId).toBe(expected.claudeDesktopSessionId);
       } finally {
         if (background) process.kill(background.pid, 'SIGKILL');
         await stop(fixture.child);

@@ -336,12 +336,19 @@ Editor configuration (set before starting gavel):
       options.agentSessionId ??= detectedAgent.agentSessionId;
       const { agentSessionName } = options;
       // The environment names the detected session, not one --agent-session-id substitutes.
+      const isDetectedSession = options.agentSessionId === detectedAgent.agentSessionId;
       const readSessionName =
         agentSessionName !== undefined
           ? () => Promise.resolve(agentSessionName)
-          : options.agentSessionId === detectedAgent.agentSessionId
+          : isDetectedSession
             ? () => readAgentSessionName(process.env)
             : undefined;
+      // A nested `claude -p` inherits the desktop session's variables and passes --agent, so an
+      // --agent override also means the desktop session is another one.
+      const claudeDesktopSessionId =
+        isDetectedSession && options.agent === detectedAgent.agent
+          ? detectedAgent.claudeDesktopSessionId
+          : undefined;
       // A detached --background server inherits this environment and still reaches the session.
       const inbox = inboxTargetFromEnv(process.env);
 
@@ -398,6 +405,7 @@ Editor configuration (set before starting gavel):
           agent: options.agent,
           readAgentSessionName: readSessionName,
           agentSessionId: options.agentSessionId,
+          claudeDesktopSessionId,
           ...(inbox ? { inbox } : {}),
           repoPath: namedReview.capture.repositoryRoot,
           preferredPort: options.port,
@@ -453,6 +461,7 @@ Editor configuration (set before starting gavel):
           agent: options.agent,
           readAgentSessionName: readSessionName,
           agentSessionId: options.agentSessionId,
+          claudeDesktopSessionId,
           ...(inbox ? { inbox } : {}),
           ...(commentImports.length > 0 ? { commentImports } : {}),
         });
@@ -528,6 +537,7 @@ Editor configuration (set before starting gavel):
         agent: options.agent,
         readAgentSessionName: readSessionName,
         agentSessionId: options.agentSessionId,
+        claudeDesktopSessionId,
         ...(inbox ? { inbox } : {}),
         ...(commentImports.length > 0 ? { commentImports } : {}),
       });

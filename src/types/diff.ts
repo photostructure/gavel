@@ -68,6 +68,8 @@ export interface ReviewContext {
   /** Why the agent session's name could not be read. */
   agentSessionNameError?: string;
   agentSessionId?: string;
+  /** The Claude desktop app's `local_…` ID for the agent session, which About links to. */
+  claudeDesktopSessionId?: string;
 }
 
 /** What changed between two capture versions of a named review, hunk by hunk. */
