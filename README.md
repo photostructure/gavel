@@ -7,6 +7,8 @@
 
 # @photostructure/gavel
 
+[![Spark](https://spark.entire.vc/badges/photostructure-gavel/spark.svg?style=flat&theme=orange&metric=none)](https://spark.entire.vc/tools/photostructure-gavel?utm_source=github&utm_medium=readme&utm_campaign=badge&utm_content=flat-orange-none)
+
 **Your agent makes the case for its code. You give the verdict.**
 
 `gavel` is a local Git diff viewer for reviewing changes with the coding agent that
