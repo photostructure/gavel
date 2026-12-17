@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Bug fixes and polish
+
+- Opening a file in an updated review no longer expands hundreds of unchanged lines to place a comment left on an earlier version. When such an **Outdated** comment's lines are outside the diff, clicking it in **Conversation** or following a link to it shows it there with the lines it was written on, read from the version it was written on.
+
 ## [9.2.0] - 2026-12-17
 
 ### New features
