@@ -30,8 +30,9 @@ interface UseCommentLinksOptions {
   threads: readonly CommentThread[];
   filePaths: readonly string[];
   switchReview: (selection: DiffSelection) => void;
-  // False when the diff cannot show the line, now or by expanding context.
-  canShowLine: (anchor: LineDraftAnchor) => boolean;
+  // False when the diff cannot show the line, now or by expanding context; an outdated
+  // thread's line never opens context.
+  canShowLine: (anchor: LineDraftAnchor, outdated: boolean) => boolean;
   jumpToLine: (anchor: LineDraftAnchor) => void;
   // Moves to a thread's line and brings its comment card into view: scrolling to the line
   // alone can leave the comment below it off screen.
@@ -90,8 +91,10 @@ export function useCommentLinks(options: UseCommentLinksOptions) {
       if (!thread) return { notice: `No comment "${place.threadId}" in this review.` };
       if (thread.scope === 'review') return { run: () => focusInConversation(thread.id) };
       const anchor = threadLineAnchor(thread);
-      // An outdated thread's line may be gone from the diff; Conversation still shows it.
-      if (!canShowLine(anchor)) return { run: () => focusInConversation(thread.id) };
+      // Conversation shows a thread whose line the diff cannot show, which includes an
+      // outdated thread whose line the hunks leave out.
+      if (!canShowLine(anchor, thread.isOutdated ?? false))
+        return { run: () => focusInConversation(thread.id) };
       return { run: () => jumpToThread(anchor, thread.id) };
     }
     if (!filePaths.includes(place.filePath))
@@ -106,7 +109,7 @@ export function useCommentLinks(options: UseCommentLinksOptions) {
       // hidden gap in a large file, even when the reader only needs that destination.
       lineNumber: Array.isArray(line) ? line[1] : line,
     };
-    if (!canShowLine(anchor)) return { notice: describeLines(line, place.filePath) };
+    if (!canShowLine(anchor, false)) return { notice: describeLines(line, place.filePath) };
     return { run: () => jumpToLine(anchor) };
   }, []);
 

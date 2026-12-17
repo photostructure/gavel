@@ -1992,11 +1992,12 @@ function App() {
   // file opens if Viewed collapsed it, the cursor moves to its line without scrolling, and the
   // thread reveal scrolls its card in and rings it.
   const handleNavigateToComment = (thread: CommentThread) => {
-    if (thread.scope === 'review') return;
+    if (thread.scope === 'review') return false;
     const anchor = threadLineAnchor(thread);
-    if (!canShowLinkedLine(anchor)) return;
+    if (!canShowLinkedLine(anchor, thread.isOutdated ?? false)) return false;
     handleNavigateToDraftLine(anchor, 'none');
     setThreadToReveal(thread.id);
+    return true;
   };
 
   // A draft's or comment link's line may sit in hidden context that DiffViewer has not
@@ -2062,14 +2063,17 @@ function App() {
   };
 
   // A comment link's line can show unless the hunks leave it out and the diff cannot load the
-  // context around them (a named review's plain unified patch, piped input, an image).
-  const canShowLinkedLine = (anchor: LineDraftAnchor) => {
+  // context around them (a named review's plain unified patch, piped input, an image). An
+  // outdated thread's line numbers come from an older capture and may now name unrelated code,
+  // so its line shows only where the hunks already have it.
+  const canShowLinkedLine = (anchor: LineDraftAnchor, outdated: boolean) => {
     const file = navigableFiles.find((candidate) => candidate.path === anchor.filePath);
     if (!file || !diffData) return false;
     return (
       findDraftPosition(anchor, navigableFiles) !== null ||
       hiddenBySince(anchor) ||
-      (!hasContextLoadFailed(file) &&
+      (!outdated &&
+        !hasContextLoadFailed(file) &&
         fileCanExpandHiddenLines(file, {
           baseCommitish: diffData.baseCommitish,
           targetCommitish: diffData.targetCommitish,
@@ -2781,6 +2785,7 @@ function App() {
             resolvedSelection ? formatReviewSelection(resolvedSelection) : undefined
           }
           onOpenOtherReviewThread={openOtherReviewThread}
+          reviewName={diffData?.capture?.name}
           // Waiting for the server's threads lets it pick the first unread reply.
           focusThreadId={hasLoadedComments ? threadToFocus : null}
           onThreadFocused={clearThreadToFocus}

@@ -406,6 +406,8 @@ interface CommentThreadCardProps {
   onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
 
   onClick?: (e: React.MouseEvent) => void;
+  // Shown under the heading even when the thread is collapsed.
+  excerpt?: React.ReactNode;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   // Escape in a reply or edit form with unsaved text keeps the form and its draft; when
   // given (the Conversation panel passes its close handler), this is called too and
@@ -430,6 +432,7 @@ export function CommentThreadCard({
   onUpdateMessage,
 
   onClick,
+  excerpt,
   syntaxTheme,
   onEscapeKeepingDraft,
 }: CommentThreadCardProps) {
@@ -668,6 +671,8 @@ export function CommentThreadCard({
           </div>
         )}
       </div>
+
+      {excerpt && <div className={isCollapsed ? '' : 'mb-3'}>{excerpt}</div>}
 
       <div id={contentId} hidden={isCollapsed} className="space-y-3">
         {!isCollapsed && (

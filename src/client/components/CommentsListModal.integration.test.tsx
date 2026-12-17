@@ -54,7 +54,7 @@ function TriggerHarness({
   onNavigate,
   onAddGeneralComment,
 }: {
-  onNavigate: (thread: CommentThread) => void;
+  onNavigate: (thread: CommentThread) => boolean;
   onAddGeneralComment: (body: string) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -82,7 +82,7 @@ function generalComposer() {
 describe('Conversation keyboard navigation', () => {
   it('jumps once from a focused drawer without reactivating its opener', async () => {
     const user = userEvent.setup();
-    const onNavigate = vi.fn();
+    const onNavigate = vi.fn(() => true);
     render(<TriggerHarness onNavigate={onNavigate} onAddGeneralComment={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Open conversation' }));
     await user.click(screen.getByRole('heading', { name: 'Conversation' }));
@@ -191,7 +191,7 @@ describe('Conversation drafts', () => {
   // Draft loss reproduced with pnpm test -- src/client/components/CommentsListModal.integration.test.tsx.
   it('preserves an unsent comment when visiting inline code and closing the drawer', async () => {
     const user = userEvent.setup();
-    const onNavigate = vi.fn();
+    const onNavigate = vi.fn(() => true);
     render(<TriggerHarness onNavigate={onNavigate} onAddGeneralComment={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Open conversation' }));
     await user.type(generalComposer().getByRole('textbox'), 'Why this approach?');

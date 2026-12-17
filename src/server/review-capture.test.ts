@@ -599,6 +599,18 @@ describe('read-only working tree captures', () => {
     expect(await capturedFileContent(artifact, 'old.webm', 'old')).toEqual(before);
   });
 
+  // A comment's thread names its file by the new path, on either side.
+  it("serves a renamed file's old side under its new path too", async () => {
+    writeFileSync(join(root, 'old.txt'), 'one\ntwo\n');
+    commit();
+    git('mv', 'old.txt', 'new.txt');
+    writeFileSync(join(root, 'new.txt'), 'one\nTWO\n');
+    const artifact = await captureWorkingTree({ cwd: root });
+    expect(artifact.files[0]).toMatchObject({ path: 'new.txt', oldPath: 'old.txt' });
+    expect((await capturedFileContent(artifact, 'new.txt', 'old')).toString()).toBe('one\ntwo\n');
+    expect((await capturedFileContent(artifact, 'old.txt', 'old')).toString()).toBe('one\ntwo\n');
+  });
+
   it('serves no bytes for a binary file that is only renamed or only changes mode', async () => {
     const bytes = Buffer.from([0, 1, 2, 3]);
     writeFileSync(join(root, 'before.webp'), bytes);

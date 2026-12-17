@@ -112,7 +112,7 @@ type Gap = {
   prevChunkIndex?: number;
 };
 
-// A line thread, unsent line draft, or pending jump, whose last line must be shown.
+// A current line thread, unsent line draft, or pending jump, whose last line must be shown.
 interface CommentTarget {
   side: DiffSide;
   line: LineNumber;
@@ -253,8 +253,12 @@ export const DiffViewer = memo(function DiffViewer({
   const lineDraftAnchors = useLineDraftAnchors(file.path);
   const commentTargets = useMemo<CommentTarget[]>(
     () => [
+      // An outdated thread's line numbers come from an older capture and may now name
+      // unrelated code, so it opens no context; the Conversation panel still lists it.
       ...threads.flatMap((thread) =>
-        thread.scope === 'review' ? [] : [{ side: thread.side ?? 'new', line: thread.line }],
+        thread.scope === 'review' || thread.isOutdated
+          ? []
+          : [{ side: thread.side ?? 'new', line: thread.line }],
       ),
       ...anchorsNotShown(lineDraftAnchors, mergedChunks).map((anchor) => ({
         side: anchor.side,

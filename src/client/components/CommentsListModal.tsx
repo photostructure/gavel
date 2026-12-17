@@ -18,6 +18,7 @@ import { CommentLinkContext, type FollowCommentLink } from '../contexts/CommentL
 import { hasActiveTextSelection } from '../utils/domUtils';
 import { useDraftAnchors } from '../hooks/useCommentDrafts';
 import type { AgentUpdate } from '../hooks/useAgentUpdates';
+import { blobUrl } from '../hooks/useExpandedLines';
 import { useSlideOver } from '../hooks/useSlideOver';
 
 import { CommentForm } from './CommentForm';
@@ -44,6 +45,8 @@ interface CommentsListModalProps {
   onMarkAllReviewsRead?: () => void;
   otherReviews?: OtherReviewConversation[];
   currentReviewName?: string;
+  // The open named review's name, to read an outdated thread's lines from its own capture.
+  reviewName?: string;
   onOpenOtherReviewThread?: (review: OtherReviewConversation, threadId: string) => void;
   // Opens this thread's card once the open review's threads include it.
   focusThreadId?: string | null;
@@ -51,7 +54,8 @@ interface CommentsListModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddGeneralComment?: (body: string) => Promise<void>;
-  onNavigate: (thread: CommentThread) => void;
+  // Returns whether it moved to the thread; the panel stays open when it could not.
+  onNavigate: (thread: CommentThread) => boolean;
   // Shows the Unsent drafts section when given.
   unsentDrafts?: Pick<
     ComponentProps<typeof UnsentDrafts>,
@@ -87,6 +91,94 @@ function DeletedReviewLinks({ deleted, children }: { deleted: boolean; children:
   );
 }
 
+type LineThread = Extract<CommentThread, { file: string }>;
+type OriginalSource = { version: number; url: string } | { code: string };
+
+// An outdated thread's line numbers may now name other code, so its card shows the lines it was
+// written on: from the capture it was written on in a named review, or else from the code saved
+// with it, which an unnamed review's outdated thread always has.
+function originalSource(
+  thread: LineThread,
+  reviewName: string | undefined,
+): OriginalSource | undefined {
+  if (!thread.isOutdated) return undefined;
+  if (thread.capture && reviewName !== undefined) {
+    const { version } = thread.capture;
+    const side = thread.side ?? 'new';
+    return { version, url: blobUrl(thread.file, { capture: { name: reviewName, version }, side }) };
+  }
+  return thread.codeContent === undefined ? undefined : { code: thread.codeContent };
+}
+
+const ORIGINAL_CONTEXT_LINES = 2;
+
+function OriginalLines({ thread, source }: { thread: LineThread; source: OriginalSource }) {
+  const [start, end] = Array.isArray(thread.line) ? thread.line : [thread.line, thread.line];
+  const url = 'url' in source ? source.url : null;
+  const [file, setFile] = useState<{ lines: string[] } | { error: string } | null>(null);
+  useEffect(() => {
+    if (url === null) return;
+    let current = true;
+    fetch(url)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return (await response.text()).split('\n');
+      })
+      .then(
+        (lines) => current && setFile({ lines }),
+        (error: unknown) => current && setFile({ error: String(error) }),
+      );
+    return () => {
+      current = false;
+    };
+  }, [url]);
+
+  let first = start;
+  let rows: string[];
+  if ('code' in source) {
+    rows = source.code.split('\n');
+  } else if (file === null) {
+    return null;
+  } else if ('error' in file) {
+    return (
+      <p className="mt-3 text-xs text-github-danger">
+        Could not read version {source.version} of {thread.file}: {file.error}
+      </p>
+    );
+  } else {
+    // A file's last newline leaves an empty string after it, which is no line.
+    const count = file.lines.at(-1) === '' ? file.lines.length - 1 : file.lines.length;
+    first = Math.max(1, start - ORIGINAL_CONTEXT_LINES);
+    rows = file.lines.slice(first - 1, Math.min(count, end + ORIGINAL_CONTEXT_LINES));
+  }
+  const last = first + rows.length - 1;
+  const label = `${'version' in source ? `Version ${source.version}` : 'When commented'}, ${
+    first === last ? `line ${first}` : `lines ${first}–${last}`
+  }`;
+  return (
+    <figure aria-label={label} className="mt-3">
+      <figcaption className="mb-1 text-xs text-github-text-secondary">{label}</figcaption>
+      <pre className="overflow-x-auto rounded border border-github-border bg-github-bg-primary py-1 font-mono text-xs">
+        {rows.map((text, index) => {
+          const line = first + index;
+          const commented = start <= line && line <= end;
+          return (
+            <div
+              key={line}
+              className={`px-2 ${commented ? 'bg-yellow-400/20' : 'text-github-text-secondary'}`}
+            >
+              <span className="mr-3 inline-block w-8 select-none text-right text-github-text-muted">
+                {line}
+              </span>
+              {text}
+            </div>
+          );
+        })}
+      </pre>
+    </figure>
+  );
+}
+
 function compareThreadsByPosition(a: CommentThread, b: CommentThread): number {
   const fileCompare = (a.file ?? '').localeCompare(b.file ?? '');
   if (fileCompare !== 0) return fileCompare;
@@ -109,6 +201,7 @@ export function CommentsListModal({
   onMarkAllReviewsRead,
   otherReviews = EMPTY_REVIEWS,
   currentReviewName,
+  reviewName,
   onOpenOtherReviewThread,
   focusThreadId = null,
   onThreadFocused,
@@ -129,6 +222,11 @@ export function CommentsListModal({
   syntaxTheme,
 }: CommentsListModalProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  // Outdated threads a click or link reached, whose cards show the lines they were written on.
+  const [shownOriginals, setShownOriginals] = useState<ReadonlySet<string>>(new Set());
+  const showOriginal = useCallback((thread: CommentThread) => {
+    setShownOriginals((previous) => new Set(previous).add(thread.id));
+  }, []);
   const [selectedFilter, setFilter] = useState<
     'current' | 'open' | 'resolved' | 'unread' | 'all-reviews'
   >('current');
@@ -249,10 +347,10 @@ export function CommentsListModal({
         return;
       }
       if (thread.scope === 'review') return;
-      onNavigate(thread);
-      onClose();
+      if (onNavigate(thread)) onClose();
+      else showOriginal(thread);
     },
-    [onClose, onNavigate, onOpenOtherReviewThread, otherReviewByThread],
+    [onClose, onNavigate, onOpenOtherReviewThread, otherReviewByThread, showOriginal],
   );
 
   // A reply or edit draft opens its thread's card here, which holds the draft's form.
@@ -279,8 +377,17 @@ export function CommentsListModal({
     if (!thread) return;
     const unreadIds = new Set(unreadByThread.get(thread.id)?.map((update) => update.message.id));
     openThreadCard(thread, thread.messages.find((message) => unreadIds.has(message.id))?.id);
+    showOriginal(thread);
     onThreadFocused?.();
-  }, [isOpen, focusThreadId, comments, unreadByThread, openThreadCard, onThreadFocused]);
+  }, [
+    isOpen,
+    focusThreadId,
+    comments,
+    unreadByThread,
+    openThreadCard,
+    showOriginal,
+    onThreadFocused,
+  ]);
 
   const handleRemoveThread = (threadId: string) => {
     onRemoveThread?.(threadId);
@@ -587,6 +694,14 @@ export function CommentsListModal({
                                 }
                               >
                                 <CommentThreadCard
+                                  excerpt={(() => {
+                                    if (!shownOriginals.has(thread.id) || thread.scope === 'review')
+                                      return undefined;
+                                    const source = originalSource(thread, reviewName);
+                                    return (
+                                      source && <OriginalLines thread={thread} source={source} />
+                                    );
+                                  })()}
                                   readOnly={group.review !== null}
                                   linkReview={group.review?.selection}
                                   onEscapeKeepingDraft={onClose}

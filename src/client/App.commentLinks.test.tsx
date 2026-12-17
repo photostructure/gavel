@@ -81,8 +81,18 @@ const tourStart = thread(
   ].join(' '),
 );
 const tourNext = thread('tour-2', 'old', 'The old line. [back to start](#thread=tour-1)');
+// Left on an earlier capture: its line 40 now names unrelated code outside the hunk.
+const outdated: DiffCommentThread = {
+  id: 'outdated',
+  filePath: 'file.txt',
+  position: { side: 'new', line: 40 },
+  capture: { version: 0, patchDigest: 'b'.repeat(64) },
+  createdAt: '2026-11-10T00:00:00Z',
+  updatedAt: '2026-11-10T00:00:00Z',
+  messages: thread('outdated', 'new', 'Written against version 0.').messages,
+};
 
-function fixture({ contextUnavailable = false, blobMissing = false } = {}) {
+function fixture({ contextUnavailable = false, blobMissing = false, withOutdated = false } = {}) {
   vi.mocked(fetch).mockImplementation(async (input) => {
     const url = new URL(String(input), window.location.origin);
     const reviewName = url.searchParams.get('review') ?? 'task-a';
@@ -95,6 +105,8 @@ function fixture({ contextUnavailable = false, blobMissing = false } = {}) {
       const side = url.searchParams.get('side');
       const lines = Array.from({ length: 45 }, (_, index) => `line ${index + 1}`);
       lines[1] = `${side} ${reviewName}`;
+      // Version 0, the outdated thread's capture, had other code on line 40.
+      if (url.searchParams.get('version') === '0') lines[39] = 'line 40 as written';
       return new Response(`${lines.join('\n')}\n`);
     }
     if (url.pathname === '/api/diff') {
@@ -135,7 +147,8 @@ function fixture({ contextUnavailable = false, blobMissing = false } = {}) {
       payload = {
         version: 1,
         cursor: 'test:1',
-        threads: reviewName === 'task-a' ? [tourStart, tourNext] : [],
+        threads:
+          reviewName === 'task-a' ? [tourStart, tourNext, ...(withOutdated ? [outdated] : [])] : [],
       };
     } else if (url.pathname === '/api/review-summary') {
       payload = {
@@ -173,6 +186,9 @@ const renderApp = () =>
 const cursorText = () =>
   Array.from(document.querySelectorAll('.keyboard-cursor'), (cell) => cell.textContent).join(' ');
 const notice = () => screen.getByRole('status', { name: 'Link not followed' });
+// The diff's rows are table cells; the Conversation panel's excerpt is not.
+const diffShowsLine40 = () =>
+  Array.from(document.querySelectorAll('td')).some((cell) => cell.textContent?.includes('line 40'));
 const blobRequests = () =>
   vi
     .mocked(fetch)
@@ -341,6 +357,46 @@ describe('links in comments', () => {
     renderApp();
     fireEvent.click(await screen.findByRole('link', { name: 'tour 2' }));
     await waitFor(() => expect(cursorText()).toContain('old task-a'));
+  });
+
+  // An outdated thread's line number names whatever code has it now, so reaching the thread
+  // opens no hidden context to show it there; its card shows the lines it was written on.
+  it('focuses an outdated thread in Conversation, with the lines it was written on', async () => {
+    fixture({ withOutdated: true });
+    window.history.replaceState(null, '', '/?review=task-a#thread=outdated');
+    const restore = reportEveryFileVisible();
+    try {
+      renderApp();
+      const panel = await screen.findByRole('dialog', { name: /Conversation/ });
+      expect(within(panel).getByText('Written against version 0.')).toBeVisible();
+      expect(
+        await within(panel).findByRole('figure', { name: 'Version 0, lines 38–42' }),
+      ).toHaveTextContent('line 40 as written');
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    } finally {
+      restore();
+    }
+    expect(diffShowsLine40()).toBe(false);
+  });
+
+  it('shows the lines an outdated thread was written on when Conversation leads to it', async () => {
+    fixture({ withOutdated: true });
+    const restore = reportEveryFileVisible();
+    try {
+      renderApp();
+      fireEvent.click(await screen.findByRole('button', { name: 'Conversation' }));
+      const panel = await screen.findByRole('dialog');
+      fireEvent.click(within(panel).getByText('Written against version 0.'));
+      expect(
+        await within(screen.getByRole('dialog')).findByRole('figure', {
+          name: 'Version 0, lines 38–42',
+        }),
+      ).toHaveTextContent('line 40 as written');
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    } finally {
+      restore();
+    }
+    expect(diffShowsLine40()).toBe(false);
   });
 
   it('opens the place a pasted URL names', async () => {

@@ -621,9 +621,13 @@ export async function capturedFileContent(
   path: string,
   side: 'old' | 'new',
 ): Promise<Buffer> {
-  const index = capture.files.findIndex(
-    (file) => (side === 'old' ? (file.oldPath ?? file.path) : file.path) === path,
-  );
+  // An old side goes by its old path, and also by its new path: a comment thread on a renamed
+  // file's removed lines names the file by its new path.
+  const byOldPath = capture.files.findIndex((file) => (file.oldPath ?? file.path) === path);
+  const index =
+    side === 'old' && byOldPath !== -1
+      ? byOldPath
+      : capture.files.findIndex((file) => file.path === path);
   const raw = parsePatch(capture.patch)[index];
   if (!raw) throw new Error(`${path} is not in this review`);
   const body = raw.raw.slice(raw.header.length);

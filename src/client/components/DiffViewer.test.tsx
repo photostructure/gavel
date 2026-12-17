@@ -171,6 +171,26 @@ describe('DiffViewer context expansion for line drafts', () => {
     expect(expandAllBetweenChunks).not.toHaveBeenCalled();
   });
 
+  it('leaves context hidden for an outdated thread, whose line number no longer names its code', () => {
+    const timestamp = '2026-01-01T00:00:00Z';
+    const expandAllBetweenChunks = vi.fn<ExpandAllBetweenChunks>(async () => {});
+    renderViewer(expandAllBetweenChunks, mergedChunks, undefined, null, file, {
+      threads: [
+        {
+          id: 'outdated-thread',
+          file: 'notes.txt',
+          line: 10,
+          side: 'new',
+          isOutdated: true,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          messages: [{ id: 'message', body: 'Saved', createdAt: timestamp, updatedAt: timestamp }],
+        },
+      ],
+    });
+    expect(expandAllBetweenChunks).not.toHaveBeenCalled();
+  });
+
   it('does not expand a file whose path is not valid UTF-8, whose content cannot be fetched', () => {
     const { result, unmount } = renderHook(
       () => useCommentDraft({ kind: 'line', filePath: 'notes.txt', side: 'new', lineNumber: 10 }),

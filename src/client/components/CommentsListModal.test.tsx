@@ -255,7 +255,7 @@ describe('CommentsListModal', () => {
 
   it('navigates when clicking a thread', () => {
     const onClose = vi.fn();
-    const onNavigate = vi.fn();
+    const onNavigate = vi.fn(() => true);
 
     render(
       <CommentsListModal
@@ -278,9 +278,47 @@ describe('CommentsListModal', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("shows an outdated thread's saved code when a click cannot reach its line", () => {
+    const onClose = vi.fn();
+    // An unnamed review keeps no earlier captures, only the code saved with the comment.
+    const outdated: CommentThread = {
+      id: 'outdated',
+      file: 'src/file1.ts',
+      line: [10, 11],
+      side: 'new',
+      isOutdated: true,
+      codeContent: 'const value = 1;\nconst other = 2;',
+      createdAt: '2024-01-01T00:00:00Z',
+      updatedAt: '2024-01-01T00:00:00Z',
+      messages: mockThreads[0]!.messages,
+    };
+
+    render(
+      <CommentsListModal
+        isOpen={true}
+        onClose={onClose}
+        onNavigate={() => false}
+        comments={[outdated]}
+        onToggleThreadResolved={mockToggleThreadResolved}
+        onGenerateThreadPrompt={mockGenerateThreadPrompt}
+        onReplyToThread={mockReplyToThread}
+        onRemoveMessage={mockRemoveMessage}
+        onUpdateMessage={mockUpdateMessage}
+      />,
+      { wrapper },
+    );
+    expect(screen.queryByRole('figure')).toBeNull();
+
+    fireEvent.click(screen.getByText('First root comment'));
+
+    expect(onClose).not.toHaveBeenCalled();
+    const excerpt = screen.getByRole('figure', { name: 'When commented, lines 10–11' });
+    expect(excerpt).toHaveTextContent('10const value = 1;11const other = 2;');
+  });
+
   it('keeps the modal open when the click finishes a text selection inside a thread', () => {
     const onClose = vi.fn();
-    const onNavigate = vi.fn();
+    const onNavigate = vi.fn(() => true);
 
     render(
       <CommentsListModal

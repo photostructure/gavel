@@ -102,7 +102,7 @@ describe('useCommentLinks', () => {
       side: 'new',
       lineNumber: Number.MAX_SAFE_INTEGER,
     };
-    expect(calls.canShowLine).toHaveBeenCalledWith(anchor);
+    expect(calls.canShowLine).toHaveBeenCalledWith(anchor, false);
     expect(calls.jumpToLine).toHaveBeenCalledWith(anchor);
     expect(window.location.hash).toBe(`#file=src/a.ts&line=1-${Number.MAX_SAFE_INTEGER}`);
   });
