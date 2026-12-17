@@ -285,7 +285,7 @@ the changes since their last comment, reply, or verdict.
 
 Commit only the approved capture and requested fixes, using the saved message.
 End that message with the approval trailer the repository's AGENTS.md names,
-such as `Reviewed-by:`. Shared-tree edits gain no approval. Commit independent parts in dependency order;
+such as `Approved-in:`. Shared-tree edits gain no approval. Commit independent parts in dependency order;
 parts that must land together need every approval before their single commit.
 Clearing a verdict ends button approval; after restart, only fresh state counts.
 Chat approval is independent. Silence or tab closure is not approval. Approval

@@ -59,6 +59,15 @@ Agents restarted the server to rename a review, which dropped every review's com
 Changelog: `gavel review rename <name> <new-name>` and `gavel review delete <name>` rename or remove a named review without restarting the server.
 ```
 
+Every commit an agent makes ends with trailers that say where it was approved and which session wrote it, in the same final paragraph as any `Changelog:` trailer:
+
+```text
+Approved-in: gavel <review name> at <approval time>
+Session: claude <session id>
+```
+
+Write one `Approved-in:` line per gavel review the commit's diff came through, with that review's `approval.updatedAt` from `comment snapshot`; for approval given in chat, write `Approved-in: chat at <time>`. `Session:` is `claude $CLAUDE_CODE_SESSION_ID` or `codex $CODEX_THREAD_ID`, which `claude --resume` and `codex resume` open. A commit made without the user's approval carries only `Session:`. Check the trailers with `git interpret-trailers --parse`. They replace the `Reviewed-by:` trailer that older commits carry, which named the same person on every commit and pointed at no approval.
+
 When adding or changing a feature, update any affected README, documentation, and agent skills in the same change.
 
 ## Reviews After Approval
