@@ -1,7 +1,7 @@
-import { chmodSync, mkdirSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
-import type { Socket } from 'node:net';
-import { join } from 'node:path';
+import { connect, type Socket } from 'node:net';
+import { dirname, join } from 'node:path';
 
 import type { Express } from 'express';
 
@@ -21,7 +21,10 @@ export async function startLocalControl(
   connections: WeakSet<Socket>,
 ): Promise<Server> {
   const path = localControlPath(id);
-  if (process.platform !== 'win32') mkdirSync(join(path, '..'), { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    await removeDeadSockets(dirname(path));
+  }
   const server = createServer(app);
   server.on('connection', (socket) => connections.add(socket));
   try {
@@ -39,6 +42,38 @@ export async function startLocalControl(
     throw error;
   }
   return server;
+}
+
+// A server binds its socket file before it listens; one this new may be in between.
+const DEAD_SOCKET_MIN_AGE_MS = 10_000;
+
+/**
+ * Removes the sockets that servers killed outright left behind: a server that shuts down removes
+ * its own. Only a socket that refuses connections has no server; a full backlog fails otherwise.
+ * Windows pipes close with their process.
+ */
+export async function removeDeadSockets(directory: string): Promise<void> {
+  const now = Date.now();
+  await Promise.all(
+    readdirSync(directory).map(async (name) => {
+      const path = join(directory, name);
+      // Another server starting at the same time may remove it first.
+      const stat = lstatSync(path, { throwIfNoEntry: false });
+      if (!stat?.isSocket() || now - stat.mtimeMs < DEAD_SOCKET_MIN_AGE_MS) return;
+      if (await refusesConnections(path)) rmSync(path, { force: true });
+    }),
+  );
+}
+
+function refusesConnections(path: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect(path);
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once('error', (error: NodeJS.ErrnoException) => resolve(error.code === 'ECONNREFUSED'));
+  });
 }
 
 /** JSON request over the local control socket, never over TCP or a reverse proxy. */
