@@ -47,7 +47,7 @@ jobs:
         if: steps.changes.outputs.run_benchmark == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 12.25.1
+          package_json_file: head/package.json
 
       - name: Checkout base branch
         if: steps.changes.outputs.run_benchmark == 'true'
