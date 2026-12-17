@@ -5,7 +5,8 @@ import type { DiffSelection, ReviewContext } from '../../types/diff';
 import { diffSelectionsEqual, getDiffSelectionKey } from '../../utils/diffSelection';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { buildResumePrompt } from '../utils/resumePrompt';
-import { needsVerdict, nextReviewNeedingVerdict } from '../utils/verdict';
+import { needsVerdict } from '../../utils/reviewTabs';
+import { nextReviewNeedingVerdict } from '../utils/verdict';
 
 // The length of the verdict-pulse animation in global.css: 4 iterations of 1.6s.
 const PULSE_MS = 6400;

@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { ReviewApproval, ReviewWithdrawal } from '../../types/conversation';
 import type { DiffSelection } from '../../types/diff';
 import { diffSelectionsEqual, getDiffSelectionKey } from '../../utils/diffSelection';
-import { approvalOutdated, needsVerdict } from '../utils/verdict';
+import { approvalOutdated, needsVerdict } from '../../utils/reviewTabs';
 
 import { HeaderMenu, headerButtonClasses } from './HeaderMenu';
 import { describeVerdict } from './VerdictControl';

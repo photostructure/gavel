@@ -95,7 +95,7 @@ import {
 } from './services/userSettings';
 import { saveAutoViewedPatterns } from './services/autoViewedPatterns';
 import { celebrateApproval } from './utils/approvalCelebration';
-import { needsVerdict } from './utils/verdict';
+import { needsVerdict } from '../utils/reviewTabs';
 import { renderBidiText } from './utils/bidiControls';
 import { getFileElementId, resetEmptyCommentFormsOutside } from './utils/domUtils';
 import { findCommentPosition, findSidePosition } from './utils/navigation/positionHelpers';

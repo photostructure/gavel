@@ -1,4 +1,8 @@
-import type { ConversationSnapshotReview } from '../types/conversation.js';
+import type {
+  ConversationSnapshotReview,
+  ReviewApproval,
+  ReviewWithdrawal,
+} from '../types/conversation.js';
 
 import { isWorkingTreeTarget } from './diffSelection.js';
 
@@ -29,3 +33,22 @@ export function verdictTabReviews(
           newestWorkingTree.get(review.selection.targetCommitish) === review.id)),
   );
 }
+
+/** The reviewer approved an earlier capture of the review than the one it now holds. */
+export const approvalOutdated = ({ verdict, approvedVersion, captureVersion }: ReviewApproval) =>
+  verdict === 'approve' &&
+  approvedVersion !== undefined &&
+  captureVersion !== undefined &&
+  approvedVersion < captureVersion;
+
+export interface VerdictState {
+  approval: ReviewApproval;
+  withdrawal?: ReviewWithdrawal;
+}
+
+/**
+ * The review still asks for a verdict: the reviewer has given none, or approved an earlier
+ * capture, and its agent has not withdrawn it.
+ */
+export const needsVerdict = ({ approval, withdrawal }: VerdictState) =>
+  (approval.verdict === undefined || approvalOutdated(approval)) && !withdrawal;

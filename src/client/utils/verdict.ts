@@ -1,25 +1,6 @@
-import type { ReviewApproval, ReviewWithdrawal } from '../../types/conversation';
 import type { DiffSelection } from '../../types/diff';
 import { diffSelectionsEqual } from '../../utils/diffSelection';
-
-interface VerdictState {
-  approval: ReviewApproval;
-  withdrawal?: ReviewWithdrawal;
-}
-
-/** The reviewer approved an earlier capture of the review than the one it now holds. */
-export const approvalOutdated = ({ verdict, approvedVersion, captureVersion }: ReviewApproval) =>
-  verdict === 'approve' &&
-  approvedVersion !== undefined &&
-  captureVersion !== undefined &&
-  approvedVersion < captureVersion;
-
-/**
- * The review still asks for a verdict: the reviewer has given none, or approved an earlier
- * capture, and its agent has not withdrawn it.
- */
-export const needsVerdict = ({ approval, withdrawal }: VerdictState) =>
-  (approval.verdict === undefined || approvalOutdated(approval)) && !withdrawal;
+import { needsVerdict, type VerdictState } from '../../utils/reviewTabs';
 
 /**
  * The first review after the open one, in creation order and wrapping around, that needs a
