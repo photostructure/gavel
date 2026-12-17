@@ -15,6 +15,14 @@ minimumReleaseAgeExclude:
   - body-parser@2.4.0
   - qs@6.16.1
 
+# While the release-age gate holds back a package's newest release, `pnpm update --latest` moves
+# it to a prerelease of that release's major instead (pnpm/pnpm#16407). mermaid 13.0.0 passes the
+# gate on 2026-12-30; remove this then, when its update also needs MermaidDiagram.test.tsx's mock
+# to gain RenderResult's width, height, and warnings.
+updateConfig:
+  ignoreDependencies:
+    - mermaid
+
 # Mermaid uses the stable renderToString API; keep its math renderer on a patched version.
 overrides:
   'mermaid>katex': 0.18.2
