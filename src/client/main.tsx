@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 
 import App from './App';
+import { RunningServersPage } from './components/RunningServersPage';
 import { sweepExpiredDrafts } from './hooks/useCommentDrafts';
 import './styles/fonts';
 import './styles/global.css';
@@ -18,7 +19,7 @@ sweepExpiredDrafts();
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <HotkeysProvider initiallyActiveScopes={['navigation']}>
-      <App />
+      {window.location.pathname === '/servers' ? <RunningServersPage /> : <App />}
     </HotkeysProvider>
   </React.StrictMode>,
 );

@@ -24,6 +24,7 @@ import { inboxTargetFromEnv } from '../server/session-inbox.js';
 import { detectAgentSession, readAgentSessionName } from './agent-session.js';
 import { createCommentCommand } from './comment.js';
 import { createApprovalCommand } from './approval.js';
+import { createListCommand } from './list.js';
 import { createPendingCommand } from './pending.js';
 import { createSchemaCommand } from './schema.js';
 import { serverFetch } from './server-url.js';
@@ -127,6 +128,7 @@ program
   .addCommand(createWaitCommand())
   .addCommand(createPendingCommand())
   .addCommand(createApprovalCommand())
+  .addCommand(createListCommand())
   .argument(
     '[commit-ish]',
     'Git commit, tag, branch, HEAD~n reference, or "working"/"staged"/"."',

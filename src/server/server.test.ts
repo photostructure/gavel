@@ -2568,6 +2568,8 @@ describe('Server Integration Tests', () => {
       '/api/local-control': '/api/local-control',
       '/api/inbox': '/api/inbox',
       '/api/presence': '/api/presence',
+      '/api/server': '/api/server',
+      '/api/servers': '/api/servers',
       '/api/conversation/snapshot': '/api/conversation/snapshot',
       '/api/conversation/events': '/api/conversation/events?wait=0',
     };

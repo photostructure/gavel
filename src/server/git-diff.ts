@@ -51,6 +51,16 @@ export class GitDiffParser {
     return basename(resolve(this.repoPath)) || resolve(this.repoPath);
   }
 
+  /** The checked-out branch, or undefined on a detached HEAD or when Git cannot read it. */
+  async getCurrentBranch(): Promise<string | undefined> {
+    try {
+      return (await this.git.raw(['branch', '--show-current'])).trim() || undefined;
+    } catch {
+      // A deleted worktree must not hide its server from the list of running servers.
+      return undefined;
+    }
+  }
+
   private normalizeRepositoryRelativePath(filepath: string): string {
     if (filepath.length === 0) {
       throw new Error('Invalid file path');

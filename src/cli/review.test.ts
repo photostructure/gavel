@@ -281,7 +281,7 @@ describe('named review CLI', () => {
       'http://127.0.0.1:4983/api/local-control',
       expect.anything(),
     );
-    const body = JSON.parse(vi.mocked(localControlFetch).mock.calls[0]![2]) as { inbox: unknown };
+    const body = JSON.parse(vi.mocked(localControlFetch).mock.calls[0]![2]!) as { inbox: unknown };
     expect(body.inbox).toEqual({ kind: 'codex', sessionId, home: '/home/test/.codex' });
   });
 
@@ -292,7 +292,7 @@ describe('named review CLI', () => {
     fetchMock.mockResolvedValue(Response.json({ id: 'local-server' }));
     vi.mocked(localControlFetch).mockResolvedValue(Response.json({ updated: true }));
     await run('create', 'task-b', '--port', '4983');
-    const body = JSON.parse(vi.mocked(localControlFetch).mock.calls[0]![2]) as { inbox: unknown };
+    const body = JSON.parse(vi.mocked(localControlFetch).mock.calls[0]![2]!) as { inbox: unknown };
     expect(body.inbox).toEqual({
       sessionId: 'session-b',
       socket: '/run/user/1000/cc-socks/7.sock',

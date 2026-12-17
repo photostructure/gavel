@@ -124,7 +124,9 @@ unnamed `.`, `working`, and `staged` targets remain available.
 
 Retain a foreground server's process handle. Read `server.ready` for the API
 port, PID, and review identity; give the user `launchUrl` unchanged. Use that
-host/API port for companion commands, never Vite's UI port.
+host/API port for companion commands, never Vite's UI port. If you lost it,
+`<gavel-command> list` prints each running server's URL, directory, branch, session, and
+first review needing a verdict.
 JSONL is the default; diagnostics go to stderr. Named reviews and JSONL require
 conversation APIs; unnamed reviews can disable both with `--no-jsonl --no-conversation`.
 Use `--keep-alive` for review rounds and `--no-lgtm` for read-only reviews.

@@ -5,14 +5,37 @@ import { dirname, join } from 'node:path';
 
 import type { Express } from 'express';
 
-/** The identifier is public; access comes from the host OS's socket or pipe permissions. */
-export function localControlPath(id: string): string {
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))
-    throw new Error('Invalid local control server identifier');
-  if (process.platform === 'win32') return `\\\\.\\pipe\\gavel-${id}`;
+const SERVER_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const WINDOWS_PIPES = '\\\\.\\pipe\\';
+
+function socketDirectory(): string {
   // Keep below the UNIX socket path limit, including on macOS with its long TMPDIR.
   const uid = (process.getuid as () => number)();
-  return join('/tmp', `gavel-${uid}-control`, `${id}.sock`);
+  return join('/tmp', `gavel-${uid}-control`);
+}
+
+/** The identifier is public; access comes from the host OS's socket or pipe permissions. */
+export function localControlPath(id: string): string {
+  if (!SERVER_ID.test(id)) throw new Error('Invalid local control server identifier');
+  if (process.platform === 'win32') return `${WINDOWS_PIPES}gavel-${id}`;
+  return join(socketDirectory(), `${id}.sock`);
+}
+
+/** The IDs of the servers with a local control socket or pipe, including dead ones. */
+export function localControlIds(): string[] {
+  const windows = process.platform === 'win32';
+  let names: string[];
+  try {
+    names = readdirSync(windows ? WINDOWS_PIPES : socketDirectory());
+  } catch (error) {
+    // No server has run since /tmp was last cleared.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+  const pattern = windows ? /^gavel-(.*)$/ : /^(.*)\.sock$/;
+  return names
+    .map((name) => pattern.exec(name)?.[1])
+    .filter((id): id is string => id !== undefined && SERVER_ID.test(id));
 }
 
 export async function startLocalControl(
@@ -76,11 +99,14 @@ function refusesConnections(path: string): Promise<boolean> {
   });
 }
 
-/** JSON request over the local control socket, never over TCP or a reverse proxy. */
+/**
+ * Request over the local control socket, never over TCP or a reverse proxy: a POST of the JSON
+ * `body`, or a GET without one.
+ */
 export function localControlFetch(
   id: string,
   path: string,
-  body: string,
+  body: string | undefined,
   signal: AbortSignal,
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
@@ -88,7 +114,7 @@ export function localControlFetch(
       {
         socketPath: localControlPath(id),
         path,
-        method: 'POST',
+        method: body === undefined ? 'GET' : 'POST',
         agent: false,
         signal,
         headers: { 'Content-Type': 'application/json' },

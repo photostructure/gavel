@@ -19,6 +19,7 @@ import type {
   ReviewVerdict,
   ConversationStreamEvent,
 } from '../types/conversation.js';
+import type { RunningServer, RunningServers } from '../types/servers.js';
 import type { ServerEvent, ServerShutdownEvent } from '../types/events.js';
 import { writeJsonl } from './event-output.js';
 import type { NamedReviewStart, ReviewCapture } from '../types/review.js';
@@ -75,6 +76,7 @@ import {
   type InboxTarget,
 } from './session-inbox.js';
 import { startLocalControl } from './local-control.js';
+import { listRunningServers, summarizeReviews } from './running-servers.js';
 import { emptyReviewSummary, parseReviewSummaryInput } from './review-summary.js';
 import { GitDiffParser } from './git-diff.js';
 import {
@@ -438,6 +440,7 @@ export async function startServer(options: ServerOptions): Promise<{
     options.onEvent?.(event);
   };
   const liveServerId = randomUUID();
+  const startedAt = new Date().toISOString();
   const localConnections = new WeakSet<Socket>();
   let localControl: Server | undefined;
   const isLocalControl = (req: express.Request) => localConnections.has(req.socket);
@@ -2456,6 +2459,32 @@ export async function startServer(options: ServerOptions): Promise<{
     res.json({ id: liveServerId });
   });
 
+  // gavel list and the servers page ask each server on this machine what it reviews.
+  app.get('/api/server', async (_req, res) => {
+    const branch = reviewContext.source === 'git' ? await parser.getCurrentBranch() : undefined;
+    const description: RunningServer = {
+      id: liveServerId,
+      url,
+      pid: process.pid,
+      startedAt,
+      context: await currentReviewContext(),
+      presence: presence.snapshot(),
+      ...(branch ? { branch } : {}),
+      reviews: summarizeReviews(
+        verdictTabReviews(conversation?.snapshot().reviews ?? []),
+        url,
+        options.shipIt === true,
+      ),
+    };
+    res.json(description);
+  });
+
+  app.get('/api/servers', async (_req, res) => {
+    const listing: RunningServers = { self: liveServerId, ...(await listRunningServers()) };
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(listing);
+  });
+
   app.get('/api/inbox', (_req, res) => {
     res.json({
       reviews: (conversation?.snapshot().reviews ?? []).map((review) => ({
@@ -2877,7 +2906,8 @@ export async function clientSnapshot(directory: string): Promise<express.Request
     files.set(`/${relative(directory, path).split(sep).join('/')}`, await readFile(path));
   }
   return (req, res, next) => {
-    const path = req.path === '/' ? '/index.html' : req.path;
+    // The servers page is the same app, which picks its view from the path.
+    const path = req.path === '/' || req.path === '/servers' ? '/index.html' : req.path;
     const body = req.method === 'GET' || req.method === 'HEAD' ? files.get(path) : undefined;
     if (body === undefined) {
       next();

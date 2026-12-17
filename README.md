@@ -91,11 +91,17 @@ GitHub PRs require an authenticated GitHub CLI (`gh`). You can also run
 `npx @photostructure/gavel` without a global install. See `gavel --help` or the
 [CLI reference](docs/cli.md) for more options.
 
+To find a review you lost track of, run `gavel list`, or open **About** and choose
+**Running gavels** in any gavel tab. Both list every gavel server on the machine with
+its repository, branch, agent session, and the first review that needs a verdict.
+
 ### Who can open a review
 
 gavel has no login: anyone who can reach a server's address can read every review
-on it and use its controls, including **Approve**. A web page on another site can
-link to a review but cannot read it, change it, or frame it.
+on it and use its controls, including **Approve**. Its `/servers` page also lists
+every other gavel server on the machine, with its repository path, branch, agent
+session, and the name of a review that needs a verdict, but not their contents. A web
+page on another site can link to a review but cannot read it, change it, or frame it.
 
 ### HTTPS and remote browsers
 

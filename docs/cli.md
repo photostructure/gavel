@@ -82,6 +82,20 @@ comments stay in **Conversation**, marked "(deleted)", until the server stops. A
 also removes the saved capture that unapply and reapply read, so undo a change before
 deleting its review.
 
+### List running servers
+
+```sh
+gavel list
+```
+
+This prints one line per gavel server on the machine, newest first: its URL, start time,
+open browser tabs, repository, branch, and agent session; how many of its review tabs need
+a verdict (`35/70`); and the first of those with its status. Each server also shows this
+list at `/servers`, linked from **About** as **Running gavels**, where a click on a server
+opens it in a new tab.
+Servers started with `--no-conversation` are not listed. Servers from gavel builds older
+than this command answer HTTP 404 or 401, and `gavel list` counts them on one line.
+
 ### Stop finished servers
 
 ```sh

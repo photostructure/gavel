@@ -1,4 +1,4 @@
-import { BookOpen, Keyboard, MessageSquare, ScrollText, X } from 'lucide-react';
+import { BookOpen, Keyboard, MessageSquare, ScrollText, Server, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useHotkeysContext } from 'react-hotkeys-hook';
 
@@ -187,6 +187,13 @@ export function AboutPanel({
               </a>
             </li>
           )}
+          <li>
+            <a href="/servers" target="_blank" rel="noopener noreferrer" className={linkRow}>
+              <Server size={16} aria-hidden="true" className={linkIcon} />
+              Running gavels
+              <span className={linkHint}>this machine</span>
+            </a>
+          </li>
           <li>
             <button
               type="button"

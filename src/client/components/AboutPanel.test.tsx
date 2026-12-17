@@ -223,7 +223,7 @@ describe('AboutPanel', () => {
       />,
     );
     const links = screen.getByRole('list', { name: 'Gavel links' });
-    expect(within(links).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(links).getAllByRole('listitem')).toHaveLength(5);
     const details = screen.getByRole('region', { name: 'Review context' });
     expect(links.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -286,6 +286,13 @@ describe('AboutPanel', () => {
       />,
     );
     expect(screen.queryByRole('link', { name: /Open session in Claude/ })).toBeNull();
+  });
+
+  it("opens the list of this machine's running servers in a new tab", () => {
+    renderPanel();
+    const link = screen.getByRole('link', { name: /Running gavels/ });
+    expect(link).toHaveAttribute('href', '/servers');
+    expect(link).toHaveAttribute('target', '_blank');
   });
 
   it('links to the introduction on photostructure.com', () => {
