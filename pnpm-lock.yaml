@@ -302,8 +302,8 @@ importers:
         specifier: ^6.50.0
         version: 6.50.0
       mermaid:
-        specifier: ^13.0.0-alpha.4
-        version: 13.0.0-alpha.4
+        specifier: ^12.4.1
+        version: 12.4.1
       oxfmt:
         specifier: ^0.81.0
         version: 0.81.0
@@ -346,6 +346,9 @@ packages:
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
+
+  '@antfu/install-pkg@2.1.0':
+    resolution: {integrity: sha512-sdg9NxU3zR4Mnawfbc/x6GB5Wf17WYud5qOuEuxXjaKpYpMkISSJEjItGebXJ2bQ4DIcly4NYH23mtkGJjvKUw==}
 
   '@babel/code-frame@7.29.17':
     resolution: {integrity: sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA==}
@@ -418,11 +421,29 @@ packages:
     resolution: {integrity: sha512-kzo3lZUbI0gARA4QvhmOTH/aws2SrZ880ECQRIjPPSrdfBM0bZCkj1U7UN2fB0GNeXayqCiLVXa2+1jAhn377Q==}
     engines: {node: '>=6.9.0'}
 
+  '@braintree/sanitize-url@7.1.2':
+    resolution: {integrity: sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA==}
+
   '@cacheable/memory@2.2.0':
     resolution: {integrity: sha512-CTLKqLItRCEixEAewD3/j9DB3/o96gpTPD4eJ1v+DGOlxZRZncRQkGYqqnAGCscYd6RNeXfGeiuCphsPtqyIfQ==}
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
+
+  '@chevrotain/cst-dts-gen@13.2.0':
+    resolution: {integrity: sha512-bA9dvWlhAUcHkNwU+8w9yiUxJPlj/Lm3VqS7MD+NbIR/7LmpNLuK/AWNFdCo/T3SK5ND0/UHf3IJvl/Jn/i6yg==}
+
+  '@chevrotain/gast@13.2.0':
+    resolution: {integrity: sha512-bCARdAsG+eEbOveSXcOAC7pVxA04I1ionzeMOwIYf5NX7SaS7zgn4Dgug2BSqoL+iyKeMNSorQjsFSHJHsCNwg==}
+
+  '@chevrotain/regexp-to-ast@13.2.0':
+    resolution: {integrity: sha512-kxpUkLtiaK09ph+dib+Yvm+3sWSnuwlo25gqfKRgTPNmF6H7uW4gVkMjaRdtnN783S9sM6vUNWh9CsxYX4QwKw==}
+
+  '@chevrotain/types@13.2.0':
+    resolution: {integrity: sha512-7qrYHRlKfWf2AvBfJi5eVOrKAkbxvMFsy/iIHTGIiApNcEecCaVIdR+mIQhyCBsTDJxBz4JWXHMo6krbhR9hVg==}
+
+  '@chevrotain/utils@13.2.0':
+    resolution: {integrity: sha512-SzKYY68rseOrb9KILVzPsl6SjkQtdWw01SRGB5aCVI5kFcHltQsOYV3JB0Ffst72DgkvHCyDQ0NLwxtmCCf97Q==}
 
   '@emnapi/core@1.11.2':
     resolution: {integrity: sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA==}
@@ -513,6 +534,12 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
+  '@iconify/types@2.0.0':
+    resolution: {integrity: sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg==}
+
+  '@iconify/utils@3.1.7':
+    resolution: {integrity: sha512-JZHlwdID+dy+lTgbYC8NEC4zeugqeYsc6jewvzb4c58kHauJn+X7rNwQjxz5p2qSjqaEeQoLkCIQ9v/H4PK0/w==}
+
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
@@ -547,239 +574,9 @@ packages:
   '@kwsites/promise-deferred@1.1.1':
     resolution: {integrity: sha512-GaHYm+c0O9MjZRu0ongGBRbinu8gVAMd2UZjji6jVmqKtZluZnptXGWhz1E8j8D2HJ3f/yMxKAUC0b+57wncIw==}
 
-  '@mermaid-js/core@13.0.0-alpha.4':
-    resolution: {integrity: sha512-zKj0U3UlydWRJ7zZbN9w6D4XSI9hZkAzOXo8oLDIOC66Nci9liFU+AMoA8wYYJePWWM0qQomuV+eIWmiXHwuxQ==}
-    engines: {node: '>=20'}
-
-  '@mermaid-js/diagram-agentflow@13.0.0-alpha.2':
-    resolution: {integrity: sha512-myG6Vq+pT81WuX68rvKiIPBuv0q5Gm5fu2/fsIZtzXpD8fs6iZpfyjQDDEvRjrRcRcvRM+bg5gbBvP6q5it7ng==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-architecture@13.0.0-alpha.2':
-    resolution: {integrity: sha512-XRWcLP21r0XOwuuJ6M+8A/7XV8q0mm/XV5h+v7/Nf4TJaD6l+zwfwUZKO0kWF/FiqIO1p8iPn7FuC5DVln42Bw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-block@13.0.0-alpha.2':
-    resolution: {integrity: sha512-F+8aw81PBY1i6c76Jf098687wpLPqZnf04H5faqPk5qmZzML6YUEmYlKyl/9PZJ7PMkC/lRFtah4PHWW63nEBA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-c4@13.0.0-alpha.2':
-    resolution: {integrity: sha512-zja6TF8mm8oIeyyU5YhvF8DYDYQnhSxyoAd3b0yjcbxAVcfzQwOGQbM+JKGvY+FQoQ2ULUbchmm9FAxv589r+A==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-class@13.0.0-alpha.4':
-    resolution: {integrity: sha512-8Su+61HXrjEUQakgAUPbwQymfVKO2jwp+M8bJp8XI0zrx5okQI0OcY2/O2aOFoiu9qLyGwn+E9MT6Gz55EjX7w==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-cynefin@13.0.0-alpha.4':
-    resolution: {integrity: sha512-bA05b5F8dOTJRaOzuMuFXb2uvdfawfoyTFSvaJkh9mwbHIRgzQxn4W0zDXhawtPkVrCEeVRzmmPAv9gARKxOvA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-er@13.0.0-alpha.4':
-    resolution: {integrity: sha512-Njxe1axX3Ayl8eeJFepla5Yi27Gf9Ws/hFVThES/2lhZa5ZO5h4WvlVpZYOw74WUMa0crnvOIbTmCoBf5gEIaQ==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-eventmodeling@13.0.0-alpha.2':
-    resolution: {integrity: sha512-3naNK0w587rjfP15KLpmIMDo6DJCJs8gc4wI1DK9sza8JCYy6fM5SWkrjluz6hsx40ZlWT7L8+PdMtQJYagifw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-flowchart@13.0.0-alpha.4':
-    resolution: {integrity: sha512-O3h+jaKnpGygklJ3kxqnmFlRdmCnOBMNnftiFpRrg4JHKUFHm6XJBabsoX2CBKj+lWGBGl/6HzzfK3YE/CZAuA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-gantt@13.0.0-alpha.3':
-    resolution: {integrity: sha512-TX0GicLwYgOs/fRy41MsHCaPPLIWUveqxSUG2oHWZIF8LAkesJD2Yv4PYA6yTJGkZPQEXW+DkV8hJZupbD/FBg==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-gitgraph@13.0.0-alpha.3':
-    resolution: {integrity: sha512-Qh4mCc6RcKO+4nRJO/TqLOJ64DZiHoJ5POFYKgLgimvkmp9RZBfKD0TU2K+HhEX9wUrdWZElaa7wPjRb9w532Q==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-info@13.0.0-alpha.3':
-    resolution: {integrity: sha512-LXj9eKbudKa1vh0R8RRqX7YpW10ZqsdoEr/GFrolPEQg1if+bbPtxXFNR0XxTXjvQoNzq3ca5VlFLldBBbYr6Q==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-ishikawa@13.0.0-alpha.2':
-    resolution: {integrity: sha512-jEAgR9uacJw4Qfj3cUj0pXxx5F21iTIYudNed/N7aOJQ9O1uM96IAfQNkW3tRVAHUjnj1Bp3cHODOqOwHENLTw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-journey@13.0.0-alpha.4':
-    resolution: {integrity: sha512-6F5w/RORQo7aYXwO+vC+VtbOyov6z5Y+Krhg089NHpCX0AXDvQw/1ik4DB/fe+8NGnppN+nd/RfNtVboUnPTUA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-kanban@13.0.0-alpha.3':
-    resolution: {integrity: sha512-GvcGo8aX7cBRN6inlrFdvRApE1uYrhfSvyvIQX3B4T/D3IZDgdFIvo+gU2ATnLBF0cglbVT2Qr2f1cdqV/QwiA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-mindmap@13.0.0-alpha.3':
-    resolution: {integrity: sha512-mDvFuEvfeFlY5qAgjGdlE1ue26ODDLp0gTzjej2LbHWDpkEukcsbHN5FBv4h4JNUT72GWYDAZ/Ep+VxCYqPO6Q==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-packet@13.0.0-alpha.3':
-    resolution: {integrity: sha512-DS8hISyNqBmQjNdPCYd6QPB1XhEUuoUI6lyg2JkhLYwe9/0wpWvSpbxyAon6gQkJNx7URDxfNF8cVD4wmefmrw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-pie@13.0.0-alpha.4':
-    resolution: {integrity: sha512-y8bWCBvgFbkJ7v/XIJHiCr9BNkytTiGP3hl2sUhptN6+4gSyw5yclAPlXiqmSyv5qEYXJECHYOAMKnupUH4VdQ==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-quadrant@13.0.0-alpha.4':
-    resolution: {integrity: sha512-rC9O4C0/KQcaDnh5JkW3bTlTLV1ksOb7AwW2R8uVwDjan8FKurGXjOkjHbNsJDssag9nwcIuiczRQbMg3zjqnA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-radar@13.0.0-alpha.3':
-    resolution: {integrity: sha512-KQwNP3OKhrrkt+MKFKEySWp1reh01dHWqYVqGv2Pbgfq8Kev5i/zyt3BdGKWax3PB0kC8cmAPm7TXO9W1KtGfA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-railroad@13.0.0-alpha.2':
-    resolution: {integrity: sha512-TCfygHWH5Qv5fVeJILsPhR2eHzWe6KQ4JQipBrBgaRLKYXWvPyyTNLparIcC400O7X/sZljK2CLWsK9QEidSig==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-requirement@13.0.0-alpha.2':
-    resolution: {integrity: sha512-FCk9EQ3tBBNKdfLwT+GIVJKIwo8SlFxvUGBmjmRTXXi/zapj5rXE5bcOWYG5jcKlOUHREyvsLhXUT51Ct2rtZw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-sankey@13.0.0-alpha.3':
-    resolution: {integrity: sha512-cx1aO7cT+YX8b/yViKQ5omtJNp/ghT5UH2Uplq5WB1A6NAezUHwYCFbWGW8S3b6LBjsQyahOxrALVN+6j+fzqg==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-sequence@13.0.0-alpha.4':
-    resolution: {integrity: sha512-3IaxPHH1+JT4q/qtz02oViykijxQSZsBihRt0QStoBqRoMTRi7BRq6gQ24wz7AYD1BNQ5VCDejt02AwShGmuRg==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-state@13.0.0-alpha.4':
-    resolution: {integrity: sha512-qBucvnAURFSycdimtMnEvaxHhSlAJ7PH4178gYUTCwPCQmbzgYWNUSovWEyrGpGvsvyWCb+Gh7a/flpZ0EcDFg==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-timeline@13.0.0-alpha.4':
-    resolution: {integrity: sha512-8MUrTI622y+dbu+UjrsykQ9Zg1eEwOR/TTsOIjNTZPfdi7l/hmZ7RWKRyEaP+KNasthGjD1aNNMgjWCXG9zASg==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-treemap@13.0.0-alpha.3':
-    resolution: {integrity: sha512-KCPQf1+osH5nqn4Or2LrsORUOEJP+5nhQPU+ChlekKtbPoBYjlmRG2R1ck3XZJgyYvKnl2NjPMhFRceOUZGbAw==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-treeview@13.0.0-alpha.2':
-    resolution: {integrity: sha512-K48wEcCuuEfq5PIsl7Mjot9IZC4oJuhtDYE9tDfPBIbsnlyRVCuTzsw51D6qkfXJWNj0CSY+zqxbM/gshrJ1DA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-usecase@13.0.0-alpha.2':
-    resolution: {integrity: sha512-p4ZvaTtI8n/ruLY6YcP0lva6XtNmbsFzef5paegadx+tK1NCuEtaQJEJG8j5BNsOgv18crMNo92xa1MJTQkofQ==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-venn@13.0.0-alpha.3':
-    resolution: {integrity: sha512-gpaOw+BdnvwG5xzuqVlZZ2mmPr+hYX1jAYD4+GcvhU4Adp3TZs99Hd+oXMcwpZ4Y8PSeifjfCoY3QmKVrjKdqA==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-wardley@13.0.0-alpha.3':
-    resolution: {integrity: sha512-n3qP6VVux6aEA5DsuNxYwVvHQYszZGekKrJNbix6tqmVEnnqwhGt3dlCBjcZfCn2NErsElFBoeStH7hniqtV2A==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/diagram-xychart@13.0.0-alpha.3':
-    resolution: {integrity: sha512-mt1DURf4IiT4/tE3k4HXwYgrqbT6jZumFlieWz9+BByQstlq5b96aFlDoEuqkdPbppI1Cj2B0Dr3CXANx7qWKg==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1
-
-  '@mermaid-js/shared@13.0.0-alpha.1':
-    resolution: {integrity: sha512-1AaEZdHQ+V8hat3Ibk33y27oNNeVGrcC+vzfLbqGA9q6WjHKmeYY7rTD+4fVHPRJWQwKVHMCSJyrqtKp748SNQ==}
-    engines: {node: '>=20'}
-    peerDependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
+  '@mermaid-js/parser@2.0.1':
+    resolution: {integrity: sha512-j37dj/h6p6pots1L7pLPPNuABEEu9WP4OYg9pW1g+nYG331j0+3canE9OagtYdytYvdSAMG+2fKU5cxep6LgjA==}
+    engines: {node: '>=22.12.0'}
 
   '@napi-rs/wasm-runtime@1.2.7':
     resolution: {integrity: sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ==}
@@ -1653,6 +1450,99 @@ packages:
   '@types/connect@3.4.38':
     resolution: {integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==}
 
+  '@types/d3-array@3.2.2':
+    resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
+
+  '@types/d3-axis@3.0.6':
+    resolution: {integrity: sha512-pYeijfZuBd87T0hGn0FO1vQ/cgLk6E1ALJjfkC0oJ8cbwkZl3TpgS8bVBLZN+2jjGgg38epgxb2zmoGtSfvgMw==}
+
+  '@types/d3-brush@3.0.6':
+    resolution: {integrity: sha512-nH60IZNNxEcrh6L1ZSMNA28rj27ut/2ZmI3r96Zd+1jrZD++zD3LsMIjWlvg4AYrHn/Pqz4CF3veCxGjtbqt7A==}
+
+  '@types/d3-chord@3.0.6':
+    resolution: {integrity: sha512-LFYWWd8nwfwEmTZG9PfQxd17HbNPksHBiJHaKuY1XeqscXacsS2tyoo6OdRsjf+NQYeB6XrNL3a25E3gH69lcg==}
+
+  '@types/d3-color@3.1.3':
+    resolution: {integrity: sha512-iO90scth9WAbmgv7ogoq57O9YpKmFBbmoEoCHDB2xMBY0+/KVrqAaCDyCE16dUspeOvIxFFRI+0sEtqDqy2b4A==}
+
+  '@types/d3-contour@3.0.6':
+    resolution: {integrity: sha512-BjzLgXGnCWjUSYGfH1cpdo41/hgdWETu4YxpezoztawmqsvCeep+8QGfiY6YbDvfgHz/DkjeIkkZVJavB4a3rg==}
+
+  '@types/d3-delaunay@6.0.4':
+    resolution: {integrity: sha512-ZMaSKu4THYCU6sV64Lhg6qjf1orxBthaC161plr5KuPHo3CNm8DTHiLw/5Eq2b6TsNP0W0iJrUOFscY6Q450Hw==}
+
+  '@types/d3-dispatch@3.0.7':
+    resolution: {integrity: sha512-5o9OIAdKkhN1QItV2oqaE5KMIiXAvDWBDPrD85e58Qlz1c1kI/J0NcqbEG88CoTwJrYe7ntUCVfeUl2UJKbWgA==}
+
+  '@types/d3-drag@3.0.7':
+    resolution: {integrity: sha512-HE3jVKlzU9AaMazNufooRJ5ZpWmLIoc90A37WU2JMmeq28w1FQqCZswHZ3xR+SuxYftzHq6WU6KJHvqxKzTxxQ==}
+
+  '@types/d3-dsv@3.0.7':
+    resolution: {integrity: sha512-n6QBF9/+XASqcKK6waudgL0pf/S5XHPPI8APyMLLUHd8NqouBGLsU8MgtO7NINGtPBtk9Kko/W4ea0oAspwh9g==}
+
+  '@types/d3-ease@3.0.2':
+    resolution: {integrity: sha512-NcV1JjO5oDzoK26oMzbILE6HW7uVXOHLQvHshBUW4UMdZGfiY6v5BeQwh9a9tCzv+CeefZQHJt5SRgK154RtiA==}
+
+  '@types/d3-fetch@3.0.7':
+    resolution: {integrity: sha512-fTAfNmxSb9SOWNB9IoG5c8Hg6R+AzUHDRlsXsDZsNp6sxAEOP0tkP3gKkNSO/qmHPoBFTxNrjDprVHDQDvo5aA==}
+
+  '@types/d3-force@3.0.10':
+    resolution: {integrity: sha512-ZYeSaCF3p73RdOKcjj+swRlZfnYpK1EbaDiYICEEp5Q6sUiqFaFQ9qgoshp5CzIyyb/yD09kD9o2zEltCexlgw==}
+
+  '@types/d3-format@3.0.4':
+    resolution: {integrity: sha512-fALi2aI6shfg7vM5KiR1wNJnZ7r6UuggVqtDA+xiEdPZQwy/trcQaHnwShLuLdta2rTymCNpxYTiMZX/e09F4g==}
+
+  '@types/d3-geo@3.1.1':
+    resolution: {integrity: sha512-65Emv9fQiQQqphLlRkuQ5ypPsOmWPhtBGCMv61JDPEPMvsx+gzhGf74yw1a78xFKPj6zw4AgQICJoQv0vK9M2w==}
+
+  '@types/d3-hierarchy@3.1.7':
+    resolution: {integrity: sha512-tJFtNoYBtRtkNysX1Xq4sxtjK8YgoWUNpIiUee0/jHGRwqvzYxkq0hGVbbOGSz+JgFxxRu4K8nb3YpG3CMARtg==}
+
+  '@types/d3-interpolate@3.0.4':
+    resolution: {integrity: sha512-mgLPETlrpVV1YRJIglr4Ez47g7Yxjl1lj7YKsiMCb27VJH9W8NVM6Bb9d8kkpG/uAQS5AmbA48q2IAolKKo1MA==}
+
+  '@types/d3-path@3.1.1':
+    resolution: {integrity: sha512-VMZBYyQvbGmWyWVea0EHs/BwLgxc+MKi1zLDCONksozI4YJMcTt8ZEuIR4Sb1MMTE8MMW49v0IwI5+b7RmfWlg==}
+
+  '@types/d3-polygon@3.0.2':
+    resolution: {integrity: sha512-ZuWOtMaHCkN9xoeEMr1ubW2nGWsp4nIql+OPQRstu4ypeZ+zk3YKqQT0CXVe/PYqrKpZAi+J9mTs05TKwjXSRA==}
+
+  '@types/d3-quadtree@3.0.6':
+    resolution: {integrity: sha512-oUzyO1/Zm6rsxKRHA1vH0NEDG58HrT5icx/azi9MF1TWdtttWl0UIUsjEQBBh+SIkrpd21ZjEv7ptxWys1ncsg==}
+
+  '@types/d3-random@3.0.4':
+    resolution: {integrity: sha512-UHYId5WTCx4L4YNel7NU00XUXXgvgpgZOvp10PuvsQENjMDXhh2RyFc0KBjO7B45ne4Ha1yVH7ii0vnzKkuzWA==}
+
+  '@types/d3-scale-chromatic@3.1.0':
+    resolution: {integrity: sha512-iWMJgwkK7yTRmWqRB5plb1kadXyQ5Sj8V/zYlFGMUBbIPKQScw+Dku9cAAMgJG+z5GYDoMjWGLVOvjghDEFnKQ==}
+
+  '@types/d3-scale@4.0.9':
+    resolution: {integrity: sha512-dLmtwB8zkAeO/juAMfnV+sItKjlsw2lKdZVVy6LRr0cBmegxSABiLEpGVmSJJ8O08i4+sGR6qQtb6WtuwJdvVw==}
+
+  '@types/d3-selection@3.0.13':
+    resolution: {integrity: sha512-oXz0iHVpWOhurycj7P8KehdevbbwQfdOyYPd6u5TUcrk6ofXeQfY0e4Ow+0/35arZ24gs6ubpjJX0CuZHV5fdw==}
+
+  '@types/d3-shape@3.2.0':
+    resolution: {integrity: sha512-kVd74ta9eof3eJOvbNd1vGKS/XERRyQbT26Og63hIsvDO84cjD5gEOhsXf26w3FSoNlPVz84DOFcKv/oou+fMw==}
+
+  '@types/d3-time-format@4.0.3':
+    resolution: {integrity: sha512-5xg9rC+wWL8kdDj153qZcsJ0FWiFt0J5RB6LYUNZjwSnesfblqrI/bJ1wBdJ8OQfncgbJG5+2F+qfqnqyzYxyg==}
+
+  '@types/d3-time@3.0.4':
+    resolution: {integrity: sha512-yuzZug1nkAAaBlBBikKZTgzCeA+k1uy4ZFwWANOfKw5z5LRhV0gNA7gNkKm7HoK+HRN0wX3EkxGk0fpbWhmB7g==}
+
+  '@types/d3-timer@3.0.2':
+    resolution: {integrity: sha512-Ps3T8E8dZDam6fUyNiMkekK3XUsaUEik+idO9/YjPtfj2qruF8tFBXS7XhtE4iIXBLxhmLjP3SXpLhVf21I9Lw==}
+
+  '@types/d3-transition@3.0.9':
+    resolution: {integrity: sha512-uZS5shfxzO3rGlu0cC3bjmMFKsXv+SmZZcgp0KD22ts4uGXp5EVYGzu/0YdwZeKmddhcAccYtREJKkPfXkZuCg==}
+
+  '@types/d3-zoom@3.0.9':
+    resolution: {integrity: sha512-0sE1406XBYJGiqD3AusTl9ZqC//2mIXix51tbom25gDCA8ri4xnSZg28CaSE8Srl6FClqABUKfsn0qghgdepMA==}
+
+  '@types/d3@7.4.3':
+    resolution: {integrity: sha512-lZXZ9ckh5R8uiFVt8ogUNf+pIrK4EsWrx2Np75WvF/eTpJ0FMHNhjXk8CKEx/+gpHbNQyJWehbFaTvqmHWB3ww==}
+
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
 
@@ -1673,6 +1563,9 @@ packages:
 
   '@types/express@5.0.6':
     resolution: {integrity: sha512-sKYVuV7Sv9fbPIt/442koC7+IIwK5olP1KWeD88e/idgoJqDm3JV/YUiPwkoKK92ylff2MGxSz1CSjsXelx0YA==}
+
+  '@types/geojson@7946.0.16':
+    resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
 
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
@@ -1714,6 +1607,9 @@ packages:
 
   '@types/serve-static@2.2.0':
     resolution: {integrity: sha512-8mam4H1NHLtu7nmtalF7eyBH14QyOASmcxHhSfEoRyr0nP/YdoesEtU+uSRvMe96TW/HPTtkoKqQLl53N7UXMQ==}
+
+  '@types/trusted-types@2.0.7':
+    resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
 
   '@types/unist@2.0.11':
     resolution: {integrity: sha512-CmBKiL6NNo/OqgmMn95Fk9Whlp2mtvIv+KNpQKN2F4SjvrEesubTRWGYSg+BnWZOnlCaSTU1sMpsBOzgbYhnsA==}
@@ -1849,6 +1745,9 @@ packages:
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
+
+  '@upsetjs/venn.js@2.0.0':
+    resolution: {integrity: sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw==}
 
   '@vitejs/plugin-react@6.3.1':
     resolution: {integrity: sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw==}
@@ -1996,6 +1895,10 @@ packages:
   character-reference-invalid@2.0.1:
     resolution: {integrity: sha512-iBZ4F4wRbyORVsu0jPV7gXkOsGYjGHPmAyv+HiHG8gi5PtC9KI2j1+v8/tlibRvjoWX027ypmG/n0HtO5t7unw==}
 
+  chevrotain@13.2.0:
+    resolution: {integrity: sha512-GTouk5YzgBxlTPCaDn5q0q2EJKkrYmnPF+HmF8v0Qo4r3iyPG7HJivkN1wthCXZcm3sIcZFpGTRovLPNdJNRCA==}
+    engines: {node: '>=22.0.0'}
+
   clsx@2.1.1:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
     engines: {node: '>=6'}
@@ -2006,6 +1909,14 @@ packages:
   commander@15.1.0:
     resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
+
+  commander@7.2.0:
+    resolution: {integrity: sha512-QrWXB+ZQSVPmIWIhtEO9H+gwHaMGYiF5ChvoJ+K9ZGHG/sVsa6yiesAD1GC/x46sET00Xlwo1u49RVVVzvcSkw==}
+    engines: {node: '>= 10'}
+
+  commander@8.3.0:
+    resolution: {integrity: sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==}
+    engines: {node: '>= 12'}
 
   content-disposition@2.0.1:
     resolution: {integrity: sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog==}
@@ -2026,6 +1937,12 @@ packages:
     resolution: {integrity: sha512-yki5XnKuf750l50uGTllt6kKILY4nQ1eNIQatoXEByZ5dWgnKqbnqmTrBE5B4N7lrMJKQ2ytWMiTO2o0v6Ew/w==}
     engines: {node: '>= 0.6'}
 
+  cose-base@1.0.3:
+    resolution: {integrity: sha512-s9whTXInMSgAp/NVXVNuVxVKzGH2qck3aQlVHxDCdAEPgtMKwc4Wq6/QKhgdEdgbLSi9rBTAcPoRa6JpiG4ksg==}
+
+  cose-base@2.2.0:
+    resolution: {integrity: sha512-AzlgcsCbUMymkADOJtQm3wO9S3ltPfYOFD5033keQn9NJzIbtnZj+UdBJe7DYml/8TdbtHJW3j58SOnKhWY/5g==}
+
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
@@ -2035,6 +1952,165 @@ packages:
 
   csstype@3.2.4:
     resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
+
+  cytoscape-cose-bilkent@4.1.0:
+    resolution: {integrity: sha512-wgQlVIUJF13Quxiv5e1gstZ08rnZj2XaLHGoFMYXz7SkNfCDOOteKBE6SYRfA9WxxI/iBc3ajfDoc6hb/MRAHQ==}
+    peerDependencies:
+      cytoscape: ^3.2.0
+
+  cytoscape-fcose@2.2.0:
+    resolution: {integrity: sha512-ki1/VuRIHFCzxWNrsshHYPs6L7TvLu3DL+TyIGEsRcvVERmxokbf5Gdk7mFxZnTdiGtnA4cfSmjZJMviqSuZrQ==}
+    peerDependencies:
+      cytoscape: ^3.2.0
+
+  cytoscape@3.35.0:
+    resolution: {integrity: sha512-sMvBIXiGMnhkCaWz2R06FwF/27MNlS+Tqvi17foO9UhnUg3XGZccKjxsvEqQFAQYMSSZmN5SxYzUYlQ0DOJJ3g==}
+    engines: {node: '>=0.10'}
+
+  d3-array@2.12.1:
+    resolution: {integrity: sha512-B0ErZK/66mHtEsR1TkPEEkwdy+WDesimkM5gpZr5Dsg54BiTA5RXtYW5qTLIAcekaS9xfZrzBLF/OAkB3Qn1YQ==}
+
+  d3-array@3.2.5:
+    resolution: {integrity: sha512-Th8qGXoBalmWsstpkuhmBuTsBQIFqYOJtjlBvNVvBfJ8E3uYusBUwUR8HU20U0qKKQkgCvKyR1YjiozWadk5QA==}
+    engines: {node: '>=12'}
+
+  d3-axis@3.0.1:
+    resolution: {integrity: sha512-E5QCXfaf/uJZEHHiqoWRq+bQEm2PzoVFv2rDC7CZ3wwI0MjfMW3w83J3ubobG4IJj3lShAI5eiPJhOu/8wHofA==}
+    engines: {node: '>=12'}
+
+  d3-brush@3.0.1:
+    resolution: {integrity: sha512-L5Glqa/Gb7LU3ndIOMtA5mDzlJ0aXKp5ELP2X09ctWF23jO7+faIUVDbmaIi+D6k3EemXFWn1F3lkfguExoVhA==}
+    engines: {node: '>=12'}
+
+  d3-chord@3.0.2:
+    resolution: {integrity: sha512-cGmADo5M2PTi3ewJZ2lcE32eURd4JmHtQ5JwRIUcas5L1SXqufG9yPyjWp8fW0gRi7aZi9bgbZPFZO1eyZ+1CQ==}
+    engines: {node: '>=12'}
+
+  d3-color@3.1.1:
+    resolution: {integrity: sha512-lfab8x0Bj0UO7SNsY8dZSbNIA6ipbkE3X0NG9nqjCu6CfCHZseuDnOSJY7hidKrjpP++i1M2qT+FlAdPKYRilA==}
+    engines: {node: '>=12'}
+
+  d3-contour@4.0.3:
+    resolution: {integrity: sha512-5DYURc8KwXPOhSUBblU0P9rVcArsSPxPOxsfO0Eud0s28oU0sB2e80aRHRL9AZW3usT8ikFKyIHpHHLNWLdRVA==}
+    engines: {node: '>=12'}
+
+  d3-delaunay@6.0.6:
+    resolution: {integrity: sha512-DMQIEvSJhZCB6pwedcXaAlQ+MeKU5LlM2XakKtc73b/VM+RBiI1SRXycOEOKg2jsKj4zZ9F0KGYG6nCGwwWu/g==}
+    engines: {node: '>=12'}
+
+  d3-dispatch@3.0.2:
+    resolution: {integrity: sha512-sAzH4Y4nsLo8eSqw5jKiZt+LU2wZmL/qS+OkxQGjhwazB/D7TY34R/QK1eshfGr7cZEKymKZ/Haem7m+lu98Sg==}
+    engines: {node: '>=12'}
+
+  d3-drag@3.0.1:
+    resolution: {integrity: sha512-OWeoayCq8J69hUIjvL+Mb6Q6Oaj/fyHV5XaXByEUAG+JUjIfTGDnk3qGpcXrD3VmQ3BSV96fcbM6fqq7C0tbPA==}
+    engines: {node: '>=12'}
+
+  d3-dsv@3.0.2:
+    resolution: {integrity: sha512-FUnXhX7I4/AXyRCZzwfZTDGSq8PGZ4oR0tiCBqNGOZMsDrQ+6sIWNQnBzcCGhzJKZ6uCvCezTwflUqI209RRiQ==}
+    engines: {node: '>=12'}
+    hasBin: true
+
+  d3-ease@3.0.2:
+    resolution: {integrity: sha512-B5znKqRmKROAN4oHWQ50W/qisVjA9GXh2WMsVKdFVp4DxWmcrOsweqgUOUVsv5th96kwaZlokU6SlV4J3gak1w==}
+    engines: {node: '>=12'}
+
+  d3-fetch@3.0.2:
+    resolution: {integrity: sha512-1wGF62bgjMRbF6mqbD+6rRWBL2hwWVYQjFO2UP3Wm1nIAvJZKaQxXM5caVY7athoCa8wIq9lCf7g44lPWFk50g==}
+    engines: {node: '>=12'}
+
+  d3-force@3.0.1:
+    resolution: {integrity: sha512-kAaaHLFebBYwgi5cYBXAI8vKrQFMCD2MEswj2QuPKKbdU1wYLc8WXtS7O8F/b6POCIe3gJjY6hkDstHi1yMETQ==}
+    engines: {node: '>=12'}
+
+  d3-format@3.1.3:
+    resolution: {integrity: sha512-+F+/49swqmGuQJmSKnVMIDH/QkEFV5li9QRj0xm/KhyAUBv099O5PrvpQFxBp24PYph17Mnvt9mjKQV0ii0nMA==}
+    engines: {node: '>=12'}
+
+  d3-geo@3.1.2:
+    resolution: {integrity: sha512-5R8ZgDQorIxmauv7R6gpE/ndz+Z0qAZssigq0aXFdvPHdY41RqtW02jrRUQAL724NdPABYXo1+gQEGBBr7uKNg==}
+    engines: {node: '>=12'}
+
+  d3-hierarchy@3.1.3:
+    resolution: {integrity: sha512-GRajN5ZcnEwYFWqqdzhG1qJ3+fDg6WWzk47TJg7ePY7yvYAgRfD2r1mUx+wviBOWuCwamCUzjwMSdato43jbGA==}
+    engines: {node: '>=12'}
+
+  d3-interpolate@3.0.2:
+    resolution: {integrity: sha512-IRzGU62DtxhvsnSTWMQIdnoZ6gA+BCWwBon1EJI6SjoN595799b6z/QRBzXfFhE8iupUPp3042yBNo0STPqnzQ==}
+    engines: {node: '>=12'}
+
+  d3-path@1.0.9:
+    resolution: {integrity: sha512-VLaYcn81dtHVTjEHd8B+pbe9yHWpXKZUC87PzoFmsFrJqgFwDe/qxfp5MlfsfM1V5E/iVt0MmEbWQ7FVIXh/bg==}
+
+  d3-path@3.1.1:
+    resolution: {integrity: sha512-jsbgV8zIT38ReB9O7X7gcLndTQRONSqNNd+oGIaTBdUug4r5jFmp0N6RY9R5GWbdUDucn0qoTGyfjapT4tDhcg==}
+    engines: {node: '>=12'}
+
+  d3-polygon@3.0.2:
+    resolution: {integrity: sha512-WAUvPudGU1Dn4mDPfb6+JnnbeVEV53hG/BoT+bxts6AkZsOpTEiV1jHYX+2vtwCICNFG9Wxv8QS+eW1zE/Dwfg==}
+    engines: {node: '>=12'}
+
+  d3-quadtree@3.0.2:
+    resolution: {integrity: sha512-9Lu9mqJKRbIk0d6mKDjpvPURaPdwHVK5CYbcdd0/4vBgz4ldz/7TIOse3kNERsByGNfld58KEco507AztJWyTQ==}
+    engines: {node: '>=12'}
+
+  d3-random@3.0.2:
+    resolution: {integrity: sha512-PxJi9LNV+7mulaYO77nd+oGurXGL1fhedXjHnB3pWLUcqDnQtF4VASoqnQGHgoXLByVdv5QJ/2kfwkGn5HTS8g==}
+    engines: {node: '>=12'}
+
+  d3-sankey@0.12.3:
+    resolution: {integrity: sha512-nQhsBRmM19Ax5xEIPLMY9ZmJ/cDvd1BG3UVvt5h3WRxKg5zGRbvnteTyWAbzeSvlh3tW7ZEmq4VwR5mB3tutmQ==}
+
+  d3-scale-chromatic@3.1.1:
+    resolution: {integrity: sha512-lA5gfN2yMvmChubmptnDiBfeGpHD7Yb1EbvCz0TZE0WHXhyR6W2allPuhKtzV5ILQRqeOdefF0qYtERReLUBDg==}
+    engines: {node: '>=12'}
+
+  d3-scale@4.0.3:
+    resolution: {integrity: sha512-66cWobCNzcMvlfoaDHCxuIv9TBUWG1BLOWdv9kHHFuCr1JdqAWPvTmsaEYDD5NRMyWZ5+7u0GqiCDfMXMqh3hg==}
+    engines: {node: '>=12'}
+
+  d3-selection@3.0.1:
+    resolution: {integrity: sha512-ODSf35vqCrlCfp7hrm0eZjvOosSXSYLjqvIlhMBV9q9VOx7EBJG6pc+uXBswEZNJgCGJ+qnKYcWutbZDIxe/Xg==}
+    engines: {node: '>=12'}
+
+  d3-shape@1.3.7:
+    resolution: {integrity: sha512-EUkvKjqPFUAZyOlhY5gzCxCeI0Aep04LwIRpsZ/mLFelJiUfnK56jo5JMDSE7yyP2kLSb6LtF+S5chMk7uqPqw==}
+
+  d3-shape@3.2.1:
+    resolution: {integrity: sha512-dm2o+lbKdzg9tY7GEag/dB9hcbodLfwkE/DkvqbELJXaMz0yKzWWhZqhbI7CKubukA7HnRyz0avdtvi7EPxPvw==}
+    engines: {node: '>=12'}
+
+  d3-time-format@4.1.1:
+    resolution: {integrity: sha512-22XaqjyCjpqgda20erhsOjGmC3vvYwTNYniKAd45W5UWLDF43moeOuV9qYpRqobIlsnK0UhnKZjUUJm3VgORUA==}
+    engines: {node: '>=12'}
+
+  d3-time@3.1.1:
+    resolution: {integrity: sha512-Ze7rjrhMzdeulh0/hjcfFj7XLAHOfowtEMfsoG6DU866HPynQNW7Wfen6hzXcqKTv8XzxvF6Hzr5XD6bMHr2ug==}
+    engines: {node: '>=12'}
+
+  d3-timer@3.0.2:
+    resolution: {integrity: sha512-1Il1aliroVSErrv5aulRBxAY+7+DnaoLIWGd1C6SsBTWDeobWiP/V69vwb8vT6abR1kKwaNe1196pmaQ1fK90A==}
+    engines: {node: '>=12'}
+
+  d3-transition@3.0.2:
+    resolution: {integrity: sha512-RcjCsdFgyFoDB+QXLC5m60ZkTN0k9zH+ovoLlTdJnDS1AbfbcuowiM4pCKSTOclNibS4f4J4cbv2m7O7y8NTOQ==}
+    engines: {node: '>=12'}
+    peerDependencies:
+      d3-selection: 2 - 3
+
+  d3-zoom@3.0.1:
+    resolution: {integrity: sha512-kfjD3BDQu/FOatpZ6JdMSyIoDwTxIpI29ySTI2J5ZlDaH1WbuJGQJ2Q9oJkWTEZEW98j6idezoomSD3Cn2zwiw==}
+    engines: {node: '>=12'}
+
+  d3@7.9.2:
+    resolution: {integrity: sha512-ZKb/mONPVKzaO5UlcWcwN8bS4ezvQaYu+bsou+XgNABdGC800kwH651ADTbbTxMPHW13UlvbQafdmJQDk1w7Mg==}
+    engines: {node: '>=12'}
+
+  dagre-d3-es@7.0.14:
+    resolution: {integrity: sha512-P4rFMVq9ESWqmOgK+dlXvOtLwYg0i7u0HBGJER0LZDJT2VHIPAMZ/riPxqJceWMStH5+E61QxFra9kIS3AqdMg==}
+
+  dayjs@1.11.23:
+    resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
@@ -2063,6 +2139,9 @@ packages:
     resolution: {integrity: sha512-N+MeXYoqr3pOgn8xfyRPREN7gHakLYjhsHhWGT3fWAiL4IkAt0iDw14QiiEm2bE30c5XX5q0FtAA3CK5f9/BUg==}
     engines: {node: '>=12'}
 
+  delaunator@5.1.0:
+    resolution: {integrity: sha512-AGrQ4QSgssa1NGmWmLPqN5NY2KajF5MqxetNEO+o0n3ZwZZeTmt7bBnvzHWrmkZFxGgr4HdyFgelzgi06otLuQ==}
+
   depd@2.0.0:
     resolution: {integrity: sha512-g7nH6P6dyDioJogAAGprGpCtVImJhpPk/roCzdb3fIh61/s/nPsfR6onyMwkCAR/OlC3yBC0lESvUoQEAssIrw==}
     engines: {node: '>= 0.8'}
@@ -2088,6 +2167,9 @@ packages:
   dom-accessibility-api@0.6.3:
     resolution: {integrity: sha512-7ZgogeTnjuHbo+ct10G9Ffp0mif17idi0IyWNVA/wcwcm7NPOD/WEHVP3n7n3MhXqxoIYm8d6MuZohYWIZ4T3w==}
 
+  dompurify@3.5.1:
+    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
+
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
@@ -2097,6 +2179,9 @@ packages:
 
   electron-to-chromium@1.5.499:
     resolution: {integrity: sha512-KL/e9LV9Mob963lR3AGbdrOT5YhPpCLu/0cnZe0MQrFxo7mwOyLxNab48rqRNxSF9U4UAZnz/uzlhwP8dGGv7g==}
+
+  elkjs@0.12.2:
+    resolution: {integrity: sha512-YC42gyUwsOeKWB/EVTr1abEnNhDEoz+qeLshCBufNW0qrJPcxk+/s1lih4Sbke4BOgjficJGvJ2D9jL/QTC/ew==}
 
   encodeurl@2.0.3:
     resolution: {integrity: sha512-mIteYONiEfc4xWf2F1WXovh1c8npzS00vNeiUPdwFF+QlVJni+gNvpQltLMQhob8rew/bWWc/bGTuUr0EUGt0w==}
@@ -2124,6 +2209,9 @@ packages:
   es-object-atoms@1.1.2:
     resolution: {integrity: sha512-HWcBoN6NileqtSydK2FqHbS/LoDd2pqrnQHLyJzBj4kOp/ky2MWMN694xOfkK8/SnUsW2DH7EfyVlydKCsm1Zw==}
     engines: {node: '>= 0.4'}
+
+  es-toolkit@1.53.2:
+    resolution: {integrity: sha512-iUqZ+NlwH4jUgRmXZUxFBsV/9762TQEa1O4IXLFBmDEjVHScBytKuseX23I0+v9ShZ5MYxEx6WKNzm6IPnex8g==}
 
   escalade@3.2.0:
     resolution: {integrity: sha512-WUj2qlxaQtO4g6Pq5c29GTcWGDyd8itL8zTlipgECz3JesAiiOKotd8JU6otB3PACgG6xkJUyVhboMS+bje/jA==}
@@ -2301,6 +2389,9 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
+  hachure-fill@0.5.2:
+    resolution: {integrity: sha512-3GKBOn+m2LX9iq+JC1064cSFprJY4jL1jCXTcpnfER5HYE2l/4EfWSGzkPa/ZDBmYI0ZOEj5VHV/eKnPGkHuOg==}
+
   happy-dom@21.0.4:
     resolution: {integrity: sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==}
     engines: {node: '>=20.0.0'}
@@ -2342,6 +2433,10 @@ packages:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
     engines: {node: '>= 0.8'}
 
+  iconv-lite@0.6.3:
+    resolution: {integrity: sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==}
+    engines: {node: '>=0.10.0'}
+
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
@@ -2352,6 +2447,9 @@ packages:
 
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
+
+  import-meta-resolve@4.2.0:
+    resolution: {integrity: sha512-Iqv2fzaTQN28s/FwZAoFq0ZSs/7hMAHJVX+w8PZl3cY19Pxk6jFFalxQoIfW2826i/fDLXv8IiEZRIT0lDuWcg==}
 
   imurmurhash@0.1.4:
     resolution: {integrity: sha512-JmXMZ6wuvDmLiHEml9ykzqO6lwFbof0GG4IkcGaENdCRDDmMVnny7s5HsIgHCbaq0w2MyPhDqkhTUgS2LU2PHA==}
@@ -2366,6 +2464,13 @@ packages:
 
   inline-style-parser@0.2.9:
     resolution: {integrity: sha512-IttN8BqKLxzUrnTqHI+/hwAJQItBAUjdoHERCDv+oOuX48VP6bzW8+QjOXSfoevzq3YrYAwX1uLHp8TqO9yIeg==}
+
+  internmap@1.0.1:
+    resolution: {integrity: sha512-lDB5YccMydFBtasVtxnZ3MRBHuaoE8GKsppq+EchKL2U4nK/DmEpPHNH8MZe5HkMtpSiTSOZwfN0tzYjO/lJEw==}
+
+  internmap@2.0.3:
+    resolution: {integrity: sha512-5Hh7Y1wQbvY5ooGgPbDaL5iYLAPzMTUrjMulskHLH6wnv/A+1q5rgEaiuqEjB+oxGXIVZs1FF+R/KPN3ZSQYYg==}
+    engines: {node: '>=12'}
 
   ipaddr.js@1.9.1:
     resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
@@ -2446,13 +2551,26 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
+  katex@0.18.2:
+    resolution: {integrity: sha512-3snve4y0SXTMequLim1FMiPvLGElySam0blN5xQZBqEY3lOJz1TnuaaiugnBZBqHzlSAGmFTYL7MCQkORuLKCA==}
+    hasBin: true
+
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
+
+  khroma@2.1.0:
+    resolution: {integrity: sha512-Ls993zuzfayK269Svk9hzpeGUKob/sIgZzyHYdjQoAdQetRKpOLj+k/QQQ/6Qi0Yz65mlROrfd+Ev+1+7dz9Kw==}
 
   knip@6.50.0:
     resolution: {integrity: sha512-Z7bBHdRKZoj/mXV7SRbvnoy8A/81z5GpJihjGX9r1OfUJw/LQv+E9PlQ7qkSrWIZ0DDnc87S9OvmsJQ2BxFGOg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  layout-base@1.0.2:
+    resolution: {integrity: sha512-8h2oVEZNktL4BH2JCOI90iD1yXwL6iNW7KcCKT2QZgQJR2vbqDsldCTPRU9NifTCqHZci57XvQQ15YTu+sTYPg==}
+
+  layout-base@2.0.1:
+    resolution: {integrity: sha512-dp3s92+uNI1hWIpPGH3jK2kxE2lMjdXdr+DH8ynZHpd6PUlH6x6cbuXnoMmiNumznqaNO31xu9e79F0uuZ0JFg==}
 
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
@@ -2542,6 +2660,9 @@ packages:
     resolution: {integrity: sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==}
     engines: {node: '>=10'}
 
+  lodash-es@4.18.1:
+    resolution: {integrity: sha512-J8xewKD/Gk22OZbhpOVSwcs60zhd95ESDwezOFuA3/099925PdHJ7OFHNTGtajL3AlZkykD32HykiMo+BIBI8A==}
+
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
 
@@ -2566,6 +2687,11 @@ packages:
 
   markdown-table@3.1.0:
     resolution: {integrity: sha512-xpeSCdM+B+6P3ncfgaB7FoDbtJ30xAe6Z18TGT7AgXJsHqCElCICZovQqdRMm7kHgpTyYv36EupqewoFFSB8vw==}
+
+  marked@16.4.2:
+    resolution: {integrity: sha512-TI3V8YYWvkVf3KJe1dRkpnjs68JUPyEa5vjKrp1XEEJUAOaQc+Qj+L1qWbPd0SJuAdQkFU0h73sXXqwDYxsiDA==}
+    engines: {node: '>= 20'}
+    hasBin: true
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -2627,10 +2753,9 @@ packages:
     resolution: {integrity: sha512-Snk314V5ayFLhp3fkUREub6WtjBfPdCPY1Ln8/8munuLuiYhsABgBVWsozAG+MWMbVEvcdcpbi9R7ww22l9Q3g==}
     engines: {node: '>=18'}
 
-  mermaid@13.0.0-alpha.4:
-    resolution: {integrity: sha512-2FHk39MpS/f8RrFNIC5Ncl1xg80Pz4igwscx3/4slS78Rf1Wy4CDRRDktXd+iUFkQyDqPDobPDZyUiNGdJO00g==}
-    engines: {node: '>=20'}
-    hasBin: true
+  mermaid@12.4.1:
+    resolution: {integrity: sha512-8uCLCSeow+N6CrNzAB54lbNFipC1DOPXZeOTeSlfvJaNUohg0A9eebmJNxs4Ik/OyEDqmF2thvyCzkwkmNnTtg==}
+    engines: {node: '>=22.12.0'}
 
   micromark-core-commonmark@2.0.4:
     resolution: {integrity: sha512-wxEeE8v8XVvOrxn1TZj74qYhAtTQsSqufHVS3uNVyT1MupXxhyaHk8/9xDNPh9BmL77QNDgWTkZ3RsYHB2ry7w==}
@@ -2853,6 +2978,9 @@ packages:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
     engines: {node: '>= 0.8'}
 
+  path-data-parser@0.1.0:
+    resolution: {integrity: sha512-NOnmBpt5Y2RWbuv0LMzsayp3lVylAHLPUTut412ZA3l+C4uw4ZVkQbjShYCQ8TCpUMdPapr4YjUqLYD6v68j+w==}
+
   path-exists@4.0.0:
     resolution: {integrity: sha512-ak9Qy5Q7jYb2Wwcey5Fpvg2KoAc/ZIhLSLOSBmRmygPsGwkVVt0fZa0qrtMz+m6tJTAHfZQ8FnmB4MG4LWy7/w==}
     engines: {node: '>=8'}
@@ -2880,6 +3008,12 @@ packages:
     resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
+
+  points-on-curve@0.2.0:
+    resolution: {integrity: sha512-0mYKnYYe9ZcqMCWhUjItv/oHjvgEsfKvnUTg8sAtnHr3GVy7rGkXCb6d5cSyqrWqL4k81b9CPg3urd+T7aop3A==}
+
+  points-on-path@0.2.1:
+    resolution: {integrity: sha512-25ClnWWuw7JbWZcgqY/gJ4FQWadKxGWk+3kR/7kD0tCaDtPPMj7oHu2ToLaVhfpnHrZzYby2w6tUA0eOIuUg8g==}
 
   postcss-value-parser@4.2.0:
     resolution: {integrity: sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==}
@@ -2985,10 +3119,16 @@ packages:
   resolve-pkg-maps@1.0.0:
     resolution: {integrity: sha512-seS2Tj26TBVOC2NIc2rOe2y2ZO7efxITtLZcGSOnHHNOQ7CkiUBfw0Iw2ck6xkIhPwLhKNLS8BO+hEpngQlqzw==}
 
+  robust-predicates@3.0.3:
+    resolution: {integrity: sha512-NS3levdsRIUOmiJ8FZWCP7LG3QpJyrs/TE0Zpf1yvZu8cAJJ6QMW92H1c7kWpdIHo8RvmLxN/o2JXTKHp74lUA==}
+
   rolldown@1.3.4:
     resolution: {integrity: sha512-p2rq4bfBmF0M6yaR8+A89fbkBQynZI2fxUW4G07eq9kpctAkpo7q5BZ4X4Mo4XZ7HHROu33cX9PeopUFN6u+2Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
+
+  roughjs@4.6.6:
+    resolution: {integrity: sha512-ZUz/69+SYpFN/g/lUlo2FXcIjRkSu3nDarreVdGGndHEBJ6cXPdKguS8JGxwj5HA5xIbVKSmLgr5b3AWxtRfvQ==}
 
   router@2.3.0:
     resolution: {integrity: sha512-bpowRfGjEPe8t9R6fJIzhwmyCGAXwKvxBUsgJm+bJukwdcWmUXbMo7p22w7aYmQBPQTUMNqMV39YX0kMou3z8w==}
@@ -2997,6 +3137,9 @@ packages:
   run-applescript@7.1.0:
     resolution: {integrity: sha512-DPe5pVFaAsinSaV6QjQ6gdiedWDcRCbUuiQfQa2wmWV7+xC9bGulGI8+TdRmoFkAPaBXk8CrAbnlY2ISniJ47Q==}
     engines: {node: '>=18'}
+
+  rw@1.3.3:
+    resolution: {integrity: sha512-PdhdWy89SiZogBLaw42zdeqtRJ//zFd2PgQavcICDUgJT5oW10QCRKbJ6bg4r0/UY2M6BWd5tkxuGFRvCkgfHQ==}
 
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
@@ -3087,6 +3230,9 @@ packages:
   style-to-object@2.0.2:
     resolution: {integrity: sha512-QmbXPUylqU80HAgTOJeEOdbA40W9KtxmjMhQy+tq+b8F2aoh3aQLuy82hh2jm2qsC9hR9eI0+eQidTMydKcqRA==}
 
+  stylis@4.4.0:
+    resolution: {integrity: sha512-5Z9ZpRzfuH6l/UAvCPAPUo3665Nk2wLaZU3x+TLHKVzIz33+sbJqbtrYoC3KD4/uVOr2Zp+L0LySezP9OHV9yA==}
+
   tabbable@6.5.2:
     resolution: {integrity: sha512-XgdnB1nGU6KU4VgMnZPaZCx7M1hBrLyEiZYau2G2gq9UT0d7d4FUBlNX7vvPlm/B1vk1PjrzJBx9Lbv4fsqS9g==}
 
@@ -3122,6 +3268,10 @@ packages:
 
   trough@2.2.0:
     resolution: {integrity: sha512-tmMpK00BjZiUyVyvrBK7knerNgmgvcV/KLVyuma/SC+TQN167GrMRciANTz09+k3zW8L8t60jWO1GpfkZdjTaw==}
+
+  ts-dedent@2.3.0:
+    resolution: {integrity: sha512-JfJeIHke7y2egdGGgRAvpCwYFUsHlM2gPcrVOxFkznt/4uzQ7HFmvE63iFHVLBJNDuyDOQgijDK/tXH/f6Msjg==}
+    engines: {node: '>=6.10'}
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
@@ -3346,6 +3496,11 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
+  '@antfu/install-pkg@2.1.0':
+    dependencies:
+      package-manager-detector: 1.10.0
+      tinyexec: 1.4.0
+
   '@babel/code-frame@7.29.17':
     dependencies:
       '@babel/helper-validator-identifier': 7.29.17
@@ -3448,6 +3603,8 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
+  '@braintree/sanitize-url@7.1.2': {}
+
   '@cacheable/memory@2.2.0':
     dependencies:
       '@cacheable/utils': 2.5.0
@@ -3459,6 +3616,21 @@ snapshots:
     dependencies:
       hashery: 1.5.1
       keyv: 5.6.0
+
+  '@chevrotain/cst-dts-gen@13.2.0':
+    dependencies:
+      '@chevrotain/gast': 13.2.0
+      '@chevrotain/types': 13.2.0
+
+  '@chevrotain/gast@13.2.0':
+    dependencies:
+      '@chevrotain/types': 13.2.0
+
+  '@chevrotain/regexp-to-ast@13.2.0': {}
+
+  '@chevrotain/types@13.2.0': {}
+
+  '@chevrotain/utils@13.2.0': {}
 
   '@emnapi/core@1.11.2':
     dependencies:
@@ -3553,6 +3725,14 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
+  '@iconify/types@2.0.0': {}
+
+  '@iconify/utils@3.1.7':
+    dependencies:
+      '@antfu/install-pkg': 2.1.0
+      '@iconify/types': 2.0.0
+      import-meta-resolve: 4.2.0
+
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -3590,171 +3770,9 @@ snapshots:
 
   '@kwsites/promise-deferred@1.1.1': {}
 
-  '@mermaid-js/core@13.0.0-alpha.4': {}
-
-  '@mermaid-js/diagram-agentflow@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
+  '@mermaid-js/parser@2.0.1':
     dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-architecture@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-block@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-c4@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-class@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-cynefin@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-er@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-eventmodeling@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-flowchart@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-gantt@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-gitgraph@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-info@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-ishikawa@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-journey@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-kanban@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-mindmap@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-packet@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-pie@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-quadrant@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-radar@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-railroad@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-requirement@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-sankey@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-sequence@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-state@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-timeline@13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-treemap@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-treeview@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-usecase@13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-venn@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-wardley@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/diagram-xychart@13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
-
-  '@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)':
-    dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
+      '@chevrotain/types': 13.2.0
 
   '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)':
     dependencies:
@@ -4292,6 +4310,123 @@ snapshots:
     dependencies:
       '@types/node': 26.6.11
 
+  '@types/d3-array@3.2.2': {}
+
+  '@types/d3-axis@3.0.6':
+    dependencies:
+      '@types/d3-selection': 3.0.13
+
+  '@types/d3-brush@3.0.6':
+    dependencies:
+      '@types/d3-selection': 3.0.13
+
+  '@types/d3-chord@3.0.6': {}
+
+  '@types/d3-color@3.1.3': {}
+
+  '@types/d3-contour@3.0.6':
+    dependencies:
+      '@types/d3-array': 3.2.2
+      '@types/geojson': 7946.0.16
+
+  '@types/d3-delaunay@6.0.4': {}
+
+  '@types/d3-dispatch@3.0.7': {}
+
+  '@types/d3-drag@3.0.7':
+    dependencies:
+      '@types/d3-selection': 3.0.13
+
+  '@types/d3-dsv@3.0.7': {}
+
+  '@types/d3-ease@3.0.2': {}
+
+  '@types/d3-fetch@3.0.7':
+    dependencies:
+      '@types/d3-dsv': 3.0.7
+
+  '@types/d3-force@3.0.10': {}
+
+  '@types/d3-format@3.0.4': {}
+
+  '@types/d3-geo@3.1.1':
+    dependencies:
+      '@types/geojson': 7946.0.16
+
+  '@types/d3-hierarchy@3.1.7': {}
+
+  '@types/d3-interpolate@3.0.4':
+    dependencies:
+      '@types/d3-color': 3.1.3
+
+  '@types/d3-path@3.1.1': {}
+
+  '@types/d3-polygon@3.0.2': {}
+
+  '@types/d3-quadtree@3.0.6': {}
+
+  '@types/d3-random@3.0.4': {}
+
+  '@types/d3-scale-chromatic@3.1.0': {}
+
+  '@types/d3-scale@4.0.9':
+    dependencies:
+      '@types/d3-time': 3.0.4
+
+  '@types/d3-selection@3.0.13': {}
+
+  '@types/d3-shape@3.2.0':
+    dependencies:
+      '@types/d3-path': 3.1.1
+
+  '@types/d3-time-format@4.0.3': {}
+
+  '@types/d3-time@3.0.4': {}
+
+  '@types/d3-timer@3.0.2': {}
+
+  '@types/d3-transition@3.0.9':
+    dependencies:
+      '@types/d3-selection': 3.0.13
+
+  '@types/d3-zoom@3.0.9':
+    dependencies:
+      '@types/d3-interpolate': 3.0.4
+      '@types/d3-selection': 3.0.13
+
+  '@types/d3@7.4.3':
+    dependencies:
+      '@types/d3-array': 3.2.2
+      '@types/d3-axis': 3.0.6
+      '@types/d3-brush': 3.0.6
+      '@types/d3-chord': 3.0.6
+      '@types/d3-color': 3.1.3
+      '@types/d3-contour': 3.0.6
+      '@types/d3-delaunay': 6.0.4
+      '@types/d3-dispatch': 3.0.7
+      '@types/d3-drag': 3.0.7
+      '@types/d3-dsv': 3.0.7
+      '@types/d3-ease': 3.0.2
+      '@types/d3-fetch': 3.0.7
+      '@types/d3-force': 3.0.10
+      '@types/d3-format': 3.0.4
+      '@types/d3-geo': 3.1.1
+      '@types/d3-hierarchy': 3.1.7
+      '@types/d3-interpolate': 3.0.4
+      '@types/d3-path': 3.1.1
+      '@types/d3-polygon': 3.0.2
+      '@types/d3-quadtree': 3.0.6
+      '@types/d3-random': 3.0.4
+      '@types/d3-scale': 4.0.9
+      '@types/d3-scale-chromatic': 3.1.0
+      '@types/d3-selection': 3.0.13
+      '@types/d3-shape': 3.2.0
+      '@types/d3-time': 3.0.4
+      '@types/d3-time-format': 4.0.3
+      '@types/d3-timer': 3.0.2
+      '@types/d3-transition': 3.0.9
+      '@types/d3-zoom': 3.0.9
+
   '@types/debug@4.1.13':
     dependencies:
       '@types/ms': 2.1.0
@@ -4318,6 +4453,8 @@ snapshots:
       '@types/body-parser': 2.2.0
       '@types/express-serve-static-core': 5.1.3
       '@types/serve-static': 2.2.0
+
+  '@types/geojson@7946.0.16': {}
 
   '@types/hast@3.0.5':
     dependencies:
@@ -4359,6 +4496,9 @@ snapshots:
     dependencies:
       '@types/http-errors': 2.0.5
       '@types/node': 26.6.11
+
+  '@types/trusted-types@2.0.7':
+    optional: true
 
   '@types/unist@2.0.11': {}
 
@@ -4431,6 +4571,11 @@ snapshots:
     optional: true
 
   '@ungap/structured-clone@1.4.0': {}
+
+  '@upsetjs/venn.js@2.0.0':
+    optionalDependencies:
+      d3-selection: 3.0.1
+      d3-transition: 3.0.2(d3-selection@3.0.1)
 
   '@vitejs/plugin-react@6.3.1(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
@@ -4563,11 +4708,23 @@ snapshots:
 
   character-reference-invalid@2.0.1: {}
 
+  chevrotain@13.2.0:
+    dependencies:
+      '@chevrotain/cst-dts-gen': 13.2.0
+      '@chevrotain/gast': 13.2.0
+      '@chevrotain/regexp-to-ast': 13.2.0
+      '@chevrotain/types': 13.2.0
+      '@chevrotain/utils': 13.2.0
+
   clsx@2.1.1: {}
 
   comma-separated-tokens@2.0.3: {}
 
   commander@15.1.0: {}
+
+  commander@7.2.0: {}
+
+  commander@8.3.0: {}
 
   content-disposition@2.0.1: {}
 
@@ -4579,6 +4736,14 @@ snapshots:
 
   cookie@0.7.2: {}
 
+  cose-base@1.0.3:
+    dependencies:
+      layout-base: 1.0.2
+
+  cose-base@2.2.0:
+    dependencies:
+      layout-base: 2.0.1
+
   cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
@@ -4588,6 +4753,193 @@ snapshots:
   css.escape@1.5.1: {}
 
   csstype@3.2.4: {}
+
+  cytoscape-cose-bilkent@4.1.0(cytoscape@3.35.0):
+    dependencies:
+      cose-base: 1.0.3
+      cytoscape: 3.35.0
+
+  cytoscape-fcose@2.2.0(cytoscape@3.35.0):
+    dependencies:
+      cose-base: 2.2.0
+      cytoscape: 3.35.0
+
+  cytoscape@3.35.0: {}
+
+  d3-array@2.12.1:
+    dependencies:
+      internmap: 1.0.1
+
+  d3-array@3.2.5:
+    dependencies:
+      internmap: 2.0.3
+
+  d3-axis@3.0.1: {}
+
+  d3-brush@3.0.1:
+    dependencies:
+      d3-dispatch: 3.0.2
+      d3-drag: 3.0.1
+      d3-interpolate: 3.0.2
+      d3-selection: 3.0.1
+      d3-transition: 3.0.2(d3-selection@3.0.1)
+
+  d3-chord@3.0.2:
+    dependencies:
+      d3-path: 3.1.1
+
+  d3-color@3.1.1: {}
+
+  d3-contour@4.0.3:
+    dependencies:
+      d3-array: 3.2.5
+
+  d3-delaunay@6.0.6:
+    dependencies:
+      delaunator: 5.1.0
+
+  d3-dispatch@3.0.2: {}
+
+  d3-drag@3.0.1:
+    dependencies:
+      d3-dispatch: 3.0.2
+      d3-selection: 3.0.1
+
+  d3-dsv@3.0.2:
+    dependencies:
+      commander: 7.2.0
+      iconv-lite: 0.6.3
+      rw: 1.3.3
+
+  d3-ease@3.0.2: {}
+
+  d3-fetch@3.0.2:
+    dependencies:
+      d3-dsv: 3.0.2
+
+  d3-force@3.0.1:
+    dependencies:
+      d3-dispatch: 3.0.2
+      d3-quadtree: 3.0.2
+      d3-timer: 3.0.2
+
+  d3-format@3.1.3: {}
+
+  d3-geo@3.1.2:
+    dependencies:
+      d3-array: 3.2.5
+
+  d3-hierarchy@3.1.3: {}
+
+  d3-interpolate@3.0.2:
+    dependencies:
+      d3-color: 3.1.1
+
+  d3-path@1.0.9: {}
+
+  d3-path@3.1.1: {}
+
+  d3-polygon@3.0.2: {}
+
+  d3-quadtree@3.0.2: {}
+
+  d3-random@3.0.2: {}
+
+  d3-sankey@0.12.3:
+    dependencies:
+      d3-array: 2.12.1
+      d3-shape: 1.3.7
+
+  d3-scale-chromatic@3.1.1:
+    dependencies:
+      d3-color: 3.1.1
+      d3-interpolate: 3.0.2
+      d3-scale: 4.0.3
+
+  d3-scale@4.0.3:
+    dependencies:
+      d3-array: 3.2.5
+      d3-format: 3.1.3
+      d3-interpolate: 3.0.2
+      d3-time: 3.1.1
+      d3-time-format: 4.1.1
+
+  d3-selection@3.0.1: {}
+
+  d3-shape@1.3.7:
+    dependencies:
+      d3-path: 1.0.9
+
+  d3-shape@3.2.1:
+    dependencies:
+      d3-path: 3.1.1
+
+  d3-time-format@4.1.1:
+    dependencies:
+      d3-time: 3.1.1
+
+  d3-time@3.1.1:
+    dependencies:
+      d3-array: 3.2.5
+
+  d3-timer@3.0.2: {}
+
+  d3-transition@3.0.2(d3-selection@3.0.1):
+    dependencies:
+      d3-color: 3.1.1
+      d3-dispatch: 3.0.2
+      d3-ease: 3.0.2
+      d3-interpolate: 3.0.2
+      d3-selection: 3.0.1
+      d3-timer: 3.0.2
+
+  d3-zoom@3.0.1:
+    dependencies:
+      d3-dispatch: 3.0.2
+      d3-drag: 3.0.1
+      d3-interpolate: 3.0.2
+      d3-selection: 3.0.1
+      d3-transition: 3.0.2(d3-selection@3.0.1)
+
+  d3@7.9.2:
+    dependencies:
+      d3-array: 3.2.5
+      d3-axis: 3.0.1
+      d3-brush: 3.0.1
+      d3-chord: 3.0.2
+      d3-color: 3.1.1
+      d3-contour: 4.0.3
+      d3-delaunay: 6.0.6
+      d3-dispatch: 3.0.2
+      d3-drag: 3.0.1
+      d3-dsv: 3.0.2
+      d3-ease: 3.0.2
+      d3-fetch: 3.0.2
+      d3-force: 3.0.1
+      d3-format: 3.1.3
+      d3-geo: 3.1.2
+      d3-hierarchy: 3.1.3
+      d3-interpolate: 3.0.2
+      d3-path: 3.1.1
+      d3-polygon: 3.0.2
+      d3-quadtree: 3.0.2
+      d3-random: 3.0.2
+      d3-scale: 4.0.3
+      d3-scale-chromatic: 3.1.1
+      d3-selection: 3.0.1
+      d3-shape: 3.2.1
+      d3-time: 3.1.1
+      d3-time-format: 4.1.1
+      d3-timer: 3.0.2
+      d3-transition: 3.0.2(d3-selection@3.0.1)
+      d3-zoom: 3.0.1
+
+  dagre-d3-es@7.0.14:
+    dependencies:
+      d3: 7.9.2
+      lodash-es: 4.18.1
+
+  dayjs@1.11.23: {}
 
   debug@4.4.3:
     dependencies:
@@ -4608,6 +4960,10 @@ snapshots:
 
   define-lazy-prop@3.0.0: {}
 
+  delaunator@5.1.0:
+    dependencies:
+      robust-predicates: 3.0.3
+
   depd@2.0.0: {}
 
   dequal@2.0.3: {}
@@ -4624,6 +4980,10 @@ snapshots:
 
   dom-accessibility-api@0.6.3: {}
 
+  dompurify@3.5.1:
+    optionalDependencies:
+      '@types/trusted-types': 2.0.7
+
   dunder-proto@1.0.1:
     dependencies:
       call-bind-apply-helpers: 1.0.2
@@ -4633,6 +4993,8 @@ snapshots:
   ee-first@1.1.1: {}
 
   electron-to-chromium@1.5.499: {}
+
+  elkjs@0.12.2: {}
 
   encodeurl@2.0.3: {}
 
@@ -4652,6 +5014,8 @@ snapshots:
   es-object-atoms@1.1.2:
     dependencies:
       es-errors: 1.3.0
+
+  es-toolkit@1.53.2: {}
 
   escalade@3.2.0: {}
 
@@ -4882,6 +5246,8 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
+  hachure-fill@0.5.2: {}
+
   happy-dom@21.0.4:
     dependencies:
       '@types/node': 26.6.11
@@ -4949,6 +5315,10 @@ snapshots:
       statuses: 2.0.2
       toidentifier: 1.0.1
 
+  iconv-lite@0.6.3:
+    dependencies:
+      safer-buffer: 2.1.2
+
   iconv-lite@0.7.3:
     dependencies:
       safer-buffer: 2.1.2
@@ -4957,6 +5327,8 @@ snapshots:
 
   immediate@3.0.6: {}
 
+  import-meta-resolve@4.2.0: {}
+
   imurmurhash@0.1.4: {}
 
   indent-string@4.0.0: {}
@@ -4964,6 +5336,10 @@ snapshots:
   inherits@2.0.4: {}
 
   inline-style-parser@0.2.9: {}
+
+  internmap@1.0.1: {}
+
+  internmap@2.0.3: {}
 
   ipaddr.js@1.9.1: {}
 
@@ -5018,9 +5394,15 @@ snapshots:
 
   json5@2.2.3: {}
 
+  katex@0.18.2:
+    dependencies:
+      commander: 8.3.0
+
   keyv@5.6.0:
     dependencies:
       '@keyv/serialize': 1.1.1
+
+  khroma@2.1.0: {}
 
   knip@6.50.0:
     dependencies:
@@ -5037,6 +5419,10 @@ snapshots:
       yaml: 2.9.1
     transitivePeerDependencies:
       - '@clack/prompts'
+
+  layout-base@1.0.2: {}
+
+  layout-base@2.0.1: {}
 
   levn@0.4.1:
     dependencies:
@@ -5104,6 +5490,8 @@ snapshots:
     dependencies:
       p-locate: 5.0.0
 
+  lodash-es@4.18.1: {}
+
   longest-streak@3.1.0: {}
 
   lru-cache@5.1.1:
@@ -5123,6 +5511,8 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   markdown-table@3.1.0: {}
+
+  marked@16.4.2: {}
 
   math-intrinsics@1.1.0: {}
 
@@ -5292,42 +5682,30 @@ snapshots:
 
   merge-descriptors@2.0.0: {}
 
-  mermaid@13.0.0-alpha.4:
+  mermaid@12.4.1:
     dependencies:
-      '@mermaid-js/core': 13.0.0-alpha.4
-      '@mermaid-js/diagram-agentflow': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-architecture': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-block': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-c4': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-class': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-cynefin': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-er': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-eventmodeling': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-flowchart': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-gantt': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-gitgraph': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-info': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-ishikawa': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-journey': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-kanban': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-mindmap': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-packet': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-pie': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-quadrant': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-radar': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-railroad': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-requirement': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-sankey': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-sequence': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-state': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-timeline': 13.0.0-alpha.4(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-treemap': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-treeview': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-usecase': 13.0.0-alpha.2(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-venn': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-wardley': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/diagram-xychart': 13.0.0-alpha.3(@mermaid-js/core@13.0.0-alpha.4)(@mermaid-js/shared@13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4))
-      '@mermaid-js/shared': 13.0.0-alpha.1(@mermaid-js/core@13.0.0-alpha.4)
+      '@braintree/sanitize-url': 7.1.2
+      '@iconify/utils': 3.1.7
+      '@mermaid-js/parser': 2.0.1
+      '@types/d3': 7.4.3
+      '@upsetjs/venn.js': 2.0.0
+      chevrotain: 13.2.0
+      cytoscape: 3.35.0
+      cytoscape-cose-bilkent: 4.1.0(cytoscape@3.35.0)
+      cytoscape-fcose: 2.2.0(cytoscape@3.35.0)
+      d3: 7.9.2
+      d3-sankey: 0.12.3
+      dagre-d3-es: 7.0.14
+      dayjs: 1.11.23
+      dompurify: 3.5.1
+      elkjs: 0.12.2
+      es-toolkit: 1.53.2
+      katex: 0.18.2
+      khroma: 2.1.0
+      marked: 16.4.2
+      roughjs: 4.6.6
+      stylis: 4.4.0
+      ts-dedent: 2.3.0
 
   micromark-core-commonmark@2.0.4:
     dependencies:
@@ -5714,6 +6092,8 @@ snapshots:
 
   parseurl@1.3.3: {}
 
+  path-data-parser@0.1.0: {}
+
   path-exists@4.0.0: {}
 
   path-key@3.1.1: {}
@@ -5729,6 +6109,13 @@ snapshots:
   playwright@1.65.2:
     dependencies:
       playwright-core: 1.65.2
+
+  points-on-curve@0.2.0: {}
+
+  points-on-path@0.2.1:
+    dependencies:
+      path-data-parser: 0.1.0
+      points-on-curve: 0.2.0
 
   postcss-value-parser@4.2.0: {}
 
@@ -5864,6 +6251,8 @@ snapshots:
 
   resolve-pkg-maps@1.0.0: {}
 
+  robust-predicates@3.0.3: {}
+
   rolldown@1.3.4:
     dependencies:
       '@oxc-project/types': 0.160.0
@@ -5886,6 +6275,13 @@ snapshots:
       '@rolldown/binding-win32-arm64-msvc': 1.3.4
       '@rolldown/binding-win32-x64-msvc': 1.3.4
 
+  roughjs@4.6.6:
+    dependencies:
+      hachure-fill: 0.5.2
+      path-data-parser: 0.1.0
+      points-on-curve: 0.2.0
+      points-on-path: 0.2.1
+
   router@2.3.0:
     dependencies:
       debug: 4.4.3
@@ -5897,6 +6293,8 @@ snapshots:
       - supports-color
 
   run-applescript@7.1.0: {}
+
+  rw@1.3.3: {}
 
   safer-buffer@2.1.2: {}
 
@@ -6004,6 +6402,8 @@ snapshots:
     dependencies:
       inline-style-parser: 0.2.9
 
+  stylis@4.4.0: {}
+
   tabbable@6.5.2: {}
 
   tailwindcss@4.3.5: {}
@@ -6026,6 +6426,8 @@ snapshots:
   trim-lines@3.0.1: {}
 
   trough@2.2.0: {}
+
+  ts-dedent@2.3.0: {}
 
   tslib@2.9.1:
     optional: true
