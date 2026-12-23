@@ -7,15 +7,12 @@ metadata:
 
 # Draft gavel's release notes
 
-Feature and fix commits do not edit `CHANGELOG.md`; their messages carry a
-suggested entry in a `Changelog:` trailer (see [AGENTS.md](../../../AGENTS.md)).
-This skill turns those into the release notes, as step 1 of
-[RELEASE.md](../../../RELEASE.md). It edits only the top Unreleased section of
-`CHANGELOG.md`, and never commits, tags, or pushes. Rerunning it is safe: it
-rebuilds the section from the same sources.
+This is step 1 of [RELEASE.md](../../../RELEASE.md). Edit only the top Unreleased section of
+`CHANGELOG.md`, and never commit, tag, or push. Rerunning is safe: it rebuilds the section
+from the same sources.
 
-Readers skim release notes. A short section that names every change a user
-would notice beats a complete one nobody reads.
+Readers skim release notes, so prefer a short section that names every change a user
+would notice.
 
 ## 1. Collect the changes
 
@@ -28,29 +25,25 @@ git -C "$PROJECT_ROOT" diff "$LAST"..HEAD -- package.json
 
 Use these sources, most trusted first:
 
-1. `Changelog:` trailers.
-2. Entries already under the `## [Unreleased…]` heading, written by hand before
-   this skill existed or by an earlier run.
-3. The subject and body of `feat`, `fix`, and `perf` commits that have no
-   trailer. Read the commit's diff when the message does not say what a user
-   sees.
+1. `Changelog:` trailers, which carry each commit's suggested entry.
+2. Entries already under the `## [Unreleased…]` heading.
+3. The subject and body of `feat`, `fix`, and `perf` commits without a trailer. Read the
+   diff when the message does not say what a user sees.
 4. TPPs added to `_done/` since `$LAST`, for the problem a user had.
 
 Users see the CLI, the server's HTTP and JSON output, the web UI, the `docs/`
 pages and README, and the shipped skill in `skills/gavel/`. Leave out tests, CI,
-refactors, TPPs, formatting, and dependency bumps that change nothing users see.
-Leave out a bug that a commit after `$LAST` introduced and a later one fixed: it
-never shipped. When in doubt, leave it out.
+refactors, TPPs, formatting, and dependency bumps that change nothing users see, and
+any bug both introduced and fixed after `$LAST`. When in doubt, leave it out.
 
 ## 2. Write the entries
 
-- Write one entry per change a user would notice. Merge commits that changed
-  the same thing, and describe what ships at HEAD: a feature added and later
-  renamed is one entry under its final name.
-- Keep each entry to one or two sentences, about 40 words at most. Say what a
-  user can now do, or what changed and what they must do about it. Leave out
-  implementation detail, test results, and how the change evolved during the
-  cycle; link to the page in `docs/` that explains more.
+- Write one entry per change a user would notice, merging commits that changed the same
+  thing. Describe what ships at HEAD: a feature added and later renamed is one entry under
+  its final name.
+- Keep each entry to one or two sentences, about 40 words at most: what a user can now do,
+  or what changed and what they must do about it. Leave out implementation detail and test
+  results; link to the page in `docs/` that explains more.
 - Write in the present tense: "`gavel review rename <name> <new-name>` renames
   a named review on a running server and keeps its comments."
 - Put UI labels in **bold** as the page shows them, and commands, flags,
@@ -59,26 +52,23 @@ never shipped. When in doubt, leave it out.
 
 Use these sections, in this order, and omit empty ones:
 
-- `### Breaking changes`: every entry that forces a major bump (step 3), such as
-  a removed command, endpoint, or JSON field, or a new error from a call that
-  used to work.
+- `### Breaking changes`: every entry that forces a major bump (step 3).
 - `### New features`: something a user can now do, or a workflow that now works
   differently, such as a new command, panel, or keyboard shortcut.
 - `### Bug fixes and polish`: fixes first, then smaller changes to existing
   behavior, such as a moved control, a color, a label, or a docs correction.
 
-Released sections keep the Keep a Changelog headings they were written with;
-drop the `### Added`, `### Changed`, `### Removed`, `### Fixed`, and
-`### Documentation` sections older Unreleased notes used.
+In the Unreleased section, replace any `### Added`, `### Changed`, `### Removed`,
+`### Fixed`, or `### Documentation` headings. Leave released sections as they are.
 
 ## 3. Choose the bump
 
 - **major**: an existing user's script, hook, or integration stops working until
   they change it. That covers a removed or renamed command, flag, HTTP endpoint,
-  JSON field, or event; a changed JSON shape or exit code; a higher
-  `engines.node` minimum in `package.json`; and any commit whose subject has `!`
-  just before the colon, as in `feat(conversation.ts)!:`, or whose body has a
-  `BREAKING CHANGE:` footer.
+  JSON field, or event; a changed JSON shape or exit code; a new error from a call that
+  used to work; a higher `engines.node` minimum in `package.json`; and any commit whose
+  subject has `!` just before the colon, as in `feat(conversation.ts)!:`, or whose body has
+  a `BREAKING CHANGE:` footer.
 - **minor**: a new command, flag, field, event, or UI feature, or any other
   change a working caller could observe.
 - **patch**: everything else, such as fixes that restore documented behavior
@@ -90,18 +80,11 @@ bump, keep it, and say in your report why you would lower it.
 ## 4. Edit CHANGELOG.md
 
 Replace the top `## [Unreleased]` or `## [Unreleased (…)]` heading, and
-everything under it up to the next `## [` heading, with the new section:
+everything under it up to the next `## [` heading, with the new section under
+`## [Unreleased (<bump>)]`.
 
-```markdown
-## [Unreleased (minor)]
-
-### New features
-
-- `gavel review rename <name> <new-name>` renames a named review on a running server and keeps its comments.
-```
-
-Leave released sections as they are. Format only the changelog, because other
-sessions may have unformatted edits in the same checkout:
+Format only the changelog, because other sessions may have unformatted edits in the same
+checkout:
 
 ```bash
 PROJECT_ROOT=$(git rev-parse --show-toplevel)
@@ -116,5 +99,4 @@ as a whole to remove repeats.
 
 Report the bump and the entries that forced it, then in one line each: changes
 you left out that a reader might expect, commits you could not classify, and
-trailers you rewrote substantially. The maintainer reviews the rest in the
-diff.
+trailers you rewrote substantially.
