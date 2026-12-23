@@ -175,7 +175,7 @@ export function CommentForm({
           className={`w-full bg-github-bg-secondary border border-github-border rounded px-3 text-github-text-primary text-sm leading-6 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/30 disabled:opacity-50 ${
             compact
               ? `block resize-none overflow-hidden py-1.5 ${showControls ? 'mb-2' : ''}`
-              : 'mb-2 min-h-[60px] resize-y py-2 focus:min-h-[80px]'
+              : 'mb-2 min-h-[80px] resize-y py-2'
           }`}
           value={body}
           onChange={(e) => setBody(e.target.value)}

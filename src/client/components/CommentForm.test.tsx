@@ -42,4 +42,12 @@ describe('CommentForm', () => {
     await user.tab();
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
+
+  // Pressing Send blurs the textarea. If that shrinks it, Send moves up before the mouse button is
+  // released, and the browser sends the click to the form instead of Send. happy-dom does no
+  // layout, so this checks the classes that set the height.
+  it('keeps the textarea the same height with and without focus', () => {
+    render(<CommentForm onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole('textbox').className).not.toMatch(/focus:(min-h|max-h|h|p[ytb]?)-/);
+  });
 });
